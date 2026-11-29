@@ -433,7 +433,10 @@ function renderFooter(s, extraLinks = [], off = new Set()) {
     </section>`), fillContent(getSettings()).catch(() => {}); // the page's content was filled before this section existed
   $('.newsletter')?.classList.toggle('newsletter--lead', kind === 'signup');
   const links = orderMenu([...FOOTER_LINKS, ...(chatOn(s) ? [{ href: '#chat', label: 'Chat with us' }] : []), ...extraLinks], s.footer_order ?? []).filter((l) => !off.has(l.href)).map((l) => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`).join('');
-  const legal = `<p class="container footer__legal">${esc(s.copyright_text ? s.copyright_text.replaceAll('{year}', new Date().getFullYear()) : `© ${new Date().getFullYear()} ${s.shop_name}`)} · ${COVER_NOTICE} · ${POWERED_BY}</p>`;
+  // A shop whose own copyright text already credits the cover images doesn't get COVER_NOTICE a second time.
+  const own = s.copyright_text ? s.copyright_text.replaceAll('{year}', new Date().getFullYear()) : `© ${new Date().getFullYear()} ${s.shop_name}`;
+  const notice = /cover images/i.test(own) ? '' : ` · ${COVER_NOTICE}`;
+  const legal = `<p class="container footer__legal">${esc(own)}${notice} · ${POWERED_BY}</p>`;
   const visit = visitLine(s, off);
   if (kind === 'simple') {
     footer.innerHTML = `
