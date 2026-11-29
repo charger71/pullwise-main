@@ -32,7 +32,7 @@ const NAV = [
 
 /** The one mention of Pullwise a shop's customers see: the footer's last line, and the foot of the app's Account tab
  * (app.html). Everything else carries the shop's own name. */
-const POWERED_BY = 'Powered by Pullwise';
+const POWERED_BY = '<a href="https://getpullwise.com" target="_blank" rel="noopener">Powered by Pullwise</a>';
 /** The publishers' notice for the cover art, right before POWERED_BY in the footer and the app's Account foot. */
 const COVER_NOTICE = 'All cover images © &amp; ™ their respective publisher.';
 
