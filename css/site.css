@@ -1632,6 +1632,7 @@ body[data-page="app"]:not(:has([aria-busy="true"]))::before, body[data-page="app
 .app-view > .app-section + .app-section { margin-top: var(--sp-32); }
 .app-look { margin-top: var(--sp-32); }   /* Appearance, under the Account view */
 .app-powered { margin: var(--sp-32) 0 0; text-align: center; font-size: var(--fs-xs); color: var(--muted); }   /* last on the Account view */
+.app-powered a { color: inherit; }   /* the Pullwise link stays a quiet credit */
 /* Hot: rows of cards to swipe through, running to the screen's edges. */
 .app-shelf + .app-shelf { margin-top: var(--sp-32); }
 .app-shelf__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
