@@ -13,8 +13,8 @@ import { prhApiItem } from '../../js/import/distributors.js';
 const PAGE = 50;
 let state = { q: '', status: '', category: '', flag: '', visibility: '', sort: 'updated', dir: 'desc', offset: 0, foc: '', release: '' };
 // Direction a sort starts in when picked from the Sort menu (headers toggle it).
-const DEFAULT_DIR = { updated: 'desc', release: 'desc', staff_pick: 'desc', featured: 'desc', hidden: 'desc' };
-const SORT_COLUMN = { updated: 'updated_at', foc: 'foc_date', release: 'release_date', status: 'status', staff_pick: 'staff_pick', featured: 'featured', hidden: 'hidden' };
+const DEFAULT_DIR = { updated: 'desc', orders: 'desc', release: 'desc', staff_pick: 'desc', featured: 'desc', hidden: 'desc' };
+const SORT_COLUMN = { updated: 'updated_at', orders: 'order_count', foc: 'foc_date', release: 'release_date', status: 'status', staff_pick: 'staff_pick', featured: 'featured', hidden: 'hidden' };
 let categories = [];
 let sb;
 let isOwner = false;
@@ -82,6 +82,7 @@ export async function mount(el, ctx) {
         <option value="release">Release date</option>
         <option value="title">Title</option>
         <option value="publisher">Publisher</option>
+        ${IS_CATALOG ? '' : '<option value="orders">Most orders</option>'}
         <option value="status">Status</option>
         <option value="staff_pick">Staff pick</option>
         <option value="featured">On homepage</option>
