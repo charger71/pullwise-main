@@ -205,7 +205,9 @@ async function fetchItems(f) {
   // Keep an issue's covers together, main cover (no variant / CVR A) first.
   const desc = f.order === 'title_desc';
   query = query.order('title', { ascending: !desc }).order('issue_number', { ascending: !desc, nullsFirst: true }).order('variant', { nullsFirst: true }).order('id');
-  if (f.limit) query = query.range(f.offset ?? 0, (f.offset ?? 0) + f.limit - 1);
+  // A count asks for no rows, so no range: a page's offset past the matches (the open part of a search, on page 2)
+  // would otherwise be answered 416 Range Not Satisfiable.
+  if (f.limit && !f.countOnly) query = query.range(f.offset ?? 0, (f.offset ?? 0) + f.limit - 1);
   const res = await query;
   const data = unwrap(res);
   const count = counting || f.countOnly ? res.count : f.knownCount;
