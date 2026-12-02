@@ -577,10 +577,12 @@ address { font-style: normal; margin-bottom: 1em; }
 .locations-grid { display: grid; gap: var(--sp-20); }
 @media (min-width: 800px) { .locations-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } }
 .location .map { margin-bottom: 0; }
-.hours { margin: 0; }
-.hours div { display: flex; justify-content: space-between; gap: var(--sp-16); max-width: 280px; }
+/* Opening hours (hoursList in js/site.js): days and times in two columns sized to their text, so a long day list or
+   time never squeezes; times stay on one line, a long day list may wrap. Days with no hours read "Closed". */
+.hours { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: var(--sp-24); margin: 0; }
+.hours div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .hours dt { font-weight: 700; }
-.hours dd { margin: 0; }
+.hours dd { margin: 0; white-space: nowrap; }
 /* Holiday hours under the weekly ones (hoursList in js/site.js): the date, the holiday's name under it, "Closed" or the times. */
 .hours__title { margin: var(--sp-12) 0 var(--sp-4); font-weight: 700; }
 .hours--holiday div { align-items: baseline; }
@@ -1766,7 +1768,7 @@ body[data-page="app"]:not(:has([aria-busy="true"]))::before, body[data-page="app
 .app-shop__email a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .app-shop__address { font-style: normal; margin: 0 0 var(--sp-16); }
 .app-shop__sub { font-size: var(--fs-compact); margin: var(--sp-16) 0 var(--sp-6); }
-.app-shop .hours div { margin-inline: auto; }
+.app-shop .hours { justify-content: center; }
 .app-shop .socials { justify-content: center; }
 .app-shop__links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); }
 .app-shop__links a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: var(--sp-8); background: var(--surface); border: var(--border); border-radius: var(--radius); font-weight: 700; text-decoration: none; }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validHoliday, futureHolidays, upcomingHolidays, tidyHoliday, todayHours, HOLIDAY_LOOKAHEAD_DAYS } from './holiday-hours.js';
+import { validHoliday, futureHolidays, upcomingHolidays, tidyHoliday, todayHours, weekHours, HOLIDAY_LOOKAHEAD_DAYS } from './holiday-hours.js';
 
 const xmas = { date: '2026-12-25', label: 'Christmas Day', closed: true };
 const eve = { date: '2026-12-24', label: 'Christmas Eve', open: '10:00', close: '15:00' };
@@ -40,4 +40,15 @@ assert.deepEqual(todayHours(wk, [{ date: '2026-12-02', open: '12:00', close: '16
 assert.deepEqual(todayHours(wk, [{ date: '2026-12-02', open: '12:00' }], '2026-12-02'), { open: '10:00', close: '20:00' }, 'a malformed holiday is ignored');
 assert.equal(todayHours([], [], '2026-12-02'), null, 'no hours at all');
 assert.equal(todayHours(undefined, undefined, '2026-12-02'), null);
+
+// The week as customers read it: days with no hours show as closed, in runs, Monday first.
+const tueSat = { days: ['Tu', 'We', 'Th', 'Fr', 'Sa'], open: '11:00', close: '19:00' };
+const sun = { days: ['Su'], open: '12:00', close: '17:00' };
+assert.deepEqual(weekHours([sun, tueSat]), [{ days: ['Mo'], closed: true }, tueSat, sun]);
+assert.deepEqual(weekHours([{ days: ['Mo', 'Tu', 'We', 'Th', 'Fr'], open: '10:00', close: '18:00' }]).at(-1), { days: ['Sa', 'Su'], closed: true });
+assert.deepEqual(weekHours([{ days: ['Mo', 'We'], open: '10:00', close: '18:00' }]).map((h) => h.closed ? h.days.join() : 'open'),
+  ['open', 'Tu', 'Th,Fr,Sa,Su']);
+assert.deepEqual(weekHours([{ days: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], open: '11:00', close: '19:00' }, sun]).filter((h) => h.closed), [], 'every day open');
+assert.deepEqual(weekHours([]), [], 'no hours: nothing listed, not a closed week');
+assert.deepEqual(weekHours(undefined), []);
 console.log('holiday-hours ok');

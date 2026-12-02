@@ -46,3 +46,24 @@ export function todayHours(hours, holidays, today) {
   const entry = hours.find((h) => h.days?.includes(day));
   return entry ? { open: entry.open, close: entry.close } : { closed: true };
 }
+
+const WEEK = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+/**
+ * The weekly hours as customers read them, Monday first: each entry ({ days, open, close }) in the order of its first
+ * day, plus a { days, closed: true } entry for each run of days no entry covers. [] for a shop with no hours at all.
+ */
+export function weekHours(hours) {
+  const list = (Array.isArray(hours) ? hours : []).filter((h) => h?.days?.length);
+  if (!list.length) return [];
+  const covered = new Set(list.flatMap((h) => h.days));
+  const closed = [];
+  for (const d of WEEK) {
+    if (covered.has(d)) continue;
+    const prev = closed.at(-1);
+    if (prev && WEEK.indexOf(prev.days.at(-1)) === WEEK.indexOf(d) - 1) prev.days.push(d);
+    else closed.push({ days: [d], closed: true });
+  }
+  const first = (h) => Math.min(...h.days.map((d) => WEEK.indexOf(d)));
+  return [...list, ...closed].sort((a, b) => first(a) - first(b));
+}
