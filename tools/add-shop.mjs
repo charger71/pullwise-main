@@ -154,12 +154,12 @@ export async function addShop(o, deps) {
     let org = o.org;
     if (!org) {
       const orgs = await api('GET', '/organizations');
-      if (orgs.length !== 1) throw new Error(`You belong to ${orgs.length} Supabase organizations; pick one with --org (${orgs.map((x) => x.id).join(', ')})`);
-      org = orgs[0].id;
+      if (orgs.length !== 1) throw new Error(`You belong to ${orgs.length} Supabase organizations; pick one with --org (${orgs.map((x) => x.slug).join(', ')})`);
+      org = orgs[0].slug;
     }
     result.dbPassword = randomSecret(24);
     log(`Creating Supabase project pullwise-${o.id} in ${o.region}…`);
-    ref = (await api('POST', '/projects', { name: `pullwise-${o.id}`, organization_id: org, db_pass: result.dbPassword, region: o.region })).id;
+    ref = (await api('POST', '/projects', { name: `pullwise-${o.id}`, organization_slug: org, db_pass: result.dbPassword, region_selection: { type: 'specific', code: o.region } })).id;
     result.created = true;
   }
   log(`Project ${ref}: waiting for it to be ready…`);

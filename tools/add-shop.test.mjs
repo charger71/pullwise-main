@@ -53,7 +53,7 @@ assert.equal(shopEntry({ ...o, locations: true }, REF, 'anon').locations, true);
 assert.equal(shopEntry(o, REF, 'anon').locations, false, 'one location unless asked for, but the line is there to flip');
 
 // The flow, against fakes
-function fakes({ shops = { shops: [] }, orgs = [{ id: 'org' }], projects = [], userExists = false } = {}) {
+function fakes({ shops = { shops: [] }, orgs = [{ id: 'org', slug: 'org' }], projects = [], userExists = false } = {}) {
   const log = [];
   let written = null;
   const deps = {
@@ -62,7 +62,7 @@ function fakes({ shops = { shops: [] }, orgs = [{ id: 'org' }], projects = [], u
       log.push(`${method} ${p}`);
       if (method === 'GET' && p === '/projects') return projects;
       if (p === '/organizations') return orgs;
-      if (method === 'POST' && p === '/projects') { assert.equal(body.organization_id, orgs[0].id); assert.ok(body.db_pass.length >= 24); return { id: REF }; }
+      if (method === 'POST' && p === '/projects') { assert.equal(body.organization_slug, orgs[0].slug); assert.deepEqual(body.region_selection, { type: 'specific', code: 'us-east-1' }); assert.ok(body.db_pass.length >= 24); return { id: REF }; }
       if (p === `/projects/${REF}`) return { status: 'ACTIVE_HEALTHY' };
       if (p.startsWith(`/projects/${REF}/api-keys`)) return [{ name: 'anon', api_key: 'anon' }, { name: 'service_role', api_key: 'svc' }];
       return {};
@@ -107,7 +107,7 @@ function fakes({ shops = { shops: [] }, orgs = [{ id: 'org' }], projects = [], u
   const f = fakes({ projects: [{ id: REF, name: 'pullwise-main-street' }] });
   assert.equal((await addShop(o, f.deps)).created, false);
 }
-await assert.rejects(addShop(o, fakes({ orgs: [{ id: 'a' }, { id: 'b' }] }).deps), /--org \(a, b\)/);
+await assert.rejects(addShop(o, fakes({ orgs: [{ id: 'a', slug: 'a' }, { id: 'b', slug: 'b' }] }).deps), /--org \(a, b\)/);
 await assert.rejects(addShop(o, fakes({ shops: { shops: [shopEntry({ ...o, id: 'other' }, REF, 'x')] } }).deps), /Already used by another shop: mainstreet\.com \(other\)/);
 
 {
