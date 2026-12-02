@@ -13,7 +13,7 @@ import { readCache, writeCache, sameData } from './cache.js';
 import { esc, itemTitle, heroHeadlineHtml, sizedImage, LOGO_WIDTH, HERO_WIDTH, formatPhone, prefersReducedMotion, chatOn, price } from './util.js';
 import { ITEM_STATUS, ITEM_BADGES } from './labels.js';
 import { offHrefs, slugOfPage, orderMenu, customHref, customSlugHere } from './optional-pages.js';
-import { upcomingHolidays, todayHours } from './holiday-hours.js';
+import { upcomingHolidays, todayHours, weekHours } from './holiday-hours.js';
 import { layoutOf } from './layouts.js';
 import { localDate, addDays, todayIn, lastReserveDay, setShopTimeZone, shopTimeZone, shopToday, daysUntil, cutoffPassed, fmtDateIn, fmtTimeIn } from './dates.js';
 
@@ -158,11 +158,12 @@ export const dayLabel = (days) => {
   return idx.map((i) => DAY_NAMES[DAY_ORDER[i]]).join(', ');
 };
 
-/** The weekly opening hours, then any holiday dates coming up soon (closed, or their own times) from `holidays`. */
+/** The weekly opening hours (days with none say Closed), then any holiday dates coming up soon (closed, or their own
+ *  times) from `holidays`. */
 export const hoursList = (hours, holidays = []) => {
   const soon = upcomingHolidays(holidays, shopToday());
-  return `<dl class="hours">${hours
-    .map((h) => `<div><dt>${esc(dayLabel(h.days))}</dt><dd>${esc(time12(h.open))} – ${esc(time12(h.close))}</dd></div>`)
+  return `<dl class="hours">${weekHours(hours)
+    .map((h) => `<div><dt>${esc(dayLabel(h.days))}</dt><dd>${h.closed ? 'Closed' : `${esc(time12(h.open))} – ${esc(time12(h.close))}`}</dd></div>`)
     .join('')}</dl>${soon.length ? `<p class="hours__title">Holiday hours</p><dl class="hours hours--holiday">${soon
     .map((h) => `<div><dt>${esc(fmtDateIn(h.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${h.label ? `<span class="hours__note">${esc(h.label)}</span>` : ''}</dt><dd>${h.closed ? 'Closed' : `${esc(time12(h.open))} – ${esc(time12(h.close))}`}</dd></div>`)
     .join('')}</dl>` : ''}`;
