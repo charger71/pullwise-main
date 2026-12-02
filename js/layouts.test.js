@@ -57,7 +57,7 @@ for (const area of Object.keys(LAYOUTS)) {
 // Colors that follow their ground. The shop name's "&" (.brand__name span) is gold text, readable on the page but not
 // on the Bold bar's accent fill or a footer colored apart from the page; the bar's hover must stay readable too.
 const flat = css.replace(/\s+/g, ' ');
-assert.match(flat, /\[data-header="bold"\] \.brand__name span[^{]*\{[^}]*color: inherit/, 'Bold bar: the "&" follows the bar text');
+assert.match(flat, /\[data-header="bold"\] #site-header \.brand__name span[^{]*\{[^}]*color: inherit/, 'Bold bar: the "&" follows the bar text');
 assert.match(flat, /\[data-header="bold"\] \.nav a:hover[^{]*\{[^}]*color: var\(--on-accent\)/, 'Bold bar: menu hover stays on-accent');
 assert.match(flat, /\.footer__brand \.brand__name[^{]*\{[^}]*color: var\(--footer-text\)/, 'Simple footer: the shop name follows the footer text');
 
@@ -73,4 +73,8 @@ for (const [area, opts] of Object.entries(LAYOUTS)) {
   for (const o of opts) assert.ok(existsSync(new URL(`../admin/layouts/${area}-${o.id}.svg`, import.meta.url)), `admin/layouts/${area}-${o.id}.svg is missing`);
 }
 
+
+// Header layout rules for the logo stay in the header: the footer's logo uses the same .brand classes, so an unscoped
+// [data-header] .brand rule (Centered's grid column, Bold's margin) knocked the Simple footer's logo off center.
+assert.doesNotMatch(flat, /\[data-header="[a-z]+"\] \.brand/, 'header layout .brand rules are scoped to #site-header');
 console.log('layouts ok');
