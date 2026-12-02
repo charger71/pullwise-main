@@ -75,7 +75,7 @@
       "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImltZWFrbXNoZ2lmZHV0a3lvZW14Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxODk1NTYsImV4cCI6MjExMTc2NTU1Nn0.AI05nrVTHRdBhBW9EQ93HuUHTovWhm6pzQ7eoZfLMrk",
       "projectRef": "imeakmshgifdutkyoemx",
       "gaMeasurementId": "",
-      "app": false,
+      "app": true,
       "locations": false
     }
   ]
