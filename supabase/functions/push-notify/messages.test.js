@@ -1,6 +1,6 @@
 // node supabase/functions/push-notify/messages.test.js
 import assert from 'node:assert/strict';
-import { itemTitle, nameList, arrivalMessage, newTitlesMessage, testMessage, notificationIcon, subscriptionGone, addDays, shopToday, dayLabel, lastChangeDay, focsChangingOn, pickupDue, pickupReminderMessage, cutoffMessage, inStockMessage, IN_STOCK, staffChatMessage, staffTestMessage, chatReplyMessage, charCount, validNewsUrl, checkNews, newsMessage, eachAtOnce, NEWS_AT_ONCE } from './messages.js';
+import { closeTimeLabel, itemTitle, nameList, arrivalMessage, newTitlesMessage, testMessage, notificationIcon, subscriptionGone, addDays, shopToday, dayLabel, lastChangeDay, focsChangingOn, pickupDue, pickupReminderMessage, cutoffMessage, inStockMessage, IN_STOCK, staffChatMessage, staffTestMessage, chatReplyMessage, charCount, validNewsUrl, checkNews, newsMessage, eachAtOnce, NEWS_AT_ONCE } from './messages.js';
 
 const line = (title, issue, id) => ({ item: { id, title, issue_number: issue } });
 
@@ -50,6 +50,10 @@ assert.equal(lastChangeDay('2026-11-09'), '2026-11-07', 'a Monday FOC: the Satur
 assert.equal(lastChangeDay('2026-11-07'), '2026-10-31', 'a Saturday FOC: the Saturday a week before');
 assert.deepEqual(focsChangingOn('2026-11-07'), ['2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14']);
 for (const foc of focsChangingOn('2026-11-07')) assert.equal(lastChangeDay(foc), '2026-11-07');
+// A shop that closes on Sunday: a Monday FOC's last day is the day before.
+assert.equal(lastChangeDay('2026-11-09', 0), '2026-11-08');
+assert.deepEqual(focsChangingOn('2026-11-08', 0), ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15']);
+assert.deepEqual(focsChangingOn('2026-11-07', 0), [], 'no cutoff closes on a Saturday then');
 
 // Pickup reminders: a week waiting, then two days of a 30-day hold left; each once; none after the hold
 const waiting = (arrived_on, pickup_reminders = 0) => ({ arrived_on, pickup_reminders });
@@ -78,6 +82,9 @@ const cut = cutoffMessage([line('Saga', '72'), line('Spawn', '401'), line('Batma
 assert.equal(cut.title, 'Last chance to change your pull list');
 assert.equal(cut.body, 'Saga #72, Spawn #401 and 1 more: change or remove them by tomorrow (Sat, Nov 7), before the shop places its order.');
 assert.equal(cut.url, '/app#list');
+assert.match(cutoffMessage([line('Saga', '72')], '2026-11-07', '18:00:00').body, /change or remove it by 6:00 PM tomorrow \(Sat, Nov 7\)/);
+assert.equal(closeTimeLabel(null), '');
+assert.equal(closeTimeLabel('09:30:00'), '9:30 AM');
 assert.equal('badge' in cut, false);
 
 // In stock again

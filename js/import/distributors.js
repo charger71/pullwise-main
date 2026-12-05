@@ -577,7 +577,7 @@ function parseFunko(header, body, today) {
     if (!name) continue;
     const release = isoDate(r[c.release]);
     const deadline = clean(r[c.deadline]) ?? '';
-    // Reservations close the Saturday before foc_date, same as comics:
+    // Reservations close on the shop's close day (settings) before foc_date, same as comics:
     //   a date      → that date
     //   "Closed"    → today (closed now; shows up on New Arrivals once released)
     //   "Open…"     → no deadline given, so the release date

@@ -3,6 +3,7 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY, LOCATIONS_ENABLED } from './config.js';
 import { squash, searchWords } from './util.js';
+import { setShopCloseDay } from './dates.js';
 
 export const DEMO = !SUPABASE_URL;
 
@@ -29,7 +30,7 @@ const unwrap = ({ data, error }) => {
 
 let settingsPromise;
 export function getSettings() {
-  settingsPromise ??= DEMO
+  settingsPromise ??= (DEMO
     ? demo().then((d) => d.settings)
     : supabase().then(async (sb) => {
         // Both at once: every page waits for this.
@@ -47,7 +48,12 @@ export function getSettings() {
           return { ...row, street, city, region, postal_code, country, phone, hours, holiday_hours, map_embed_url, locations: LOCATIONS_ENABLED && all.length > 1 ? all : [] };
         }
         return row;
-      });
+      })
+  ).then((s) => {
+    // Pages work out cutoffs (openFocFrom) as soon as settings arrive, before initPage paints them.
+    setShopCloseDay(s.reservations_close_day, s.reservations_close_time);
+    return s;
+  });
   return settingsPromise;
 }
 

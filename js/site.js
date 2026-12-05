@@ -15,7 +15,7 @@ import { ITEM_STATUS, ITEM_BADGES } from './labels.js';
 import { offHrefs, slugOfPage, orderMenu, customHref, customSlugHere } from './optional-pages.js';
 import { upcomingHolidays, todayHours, weekHours } from './holiday-hours.js';
 import { layoutOf } from './layouts.js';
-import { localDate, addDays, todayIn, lastReserveDay, setShopTimeZone, shopTimeZone, shopToday, daysUntil, cutoffPassed, fmtDateIn, fmtTimeIn } from './dates.js';
+import { localDate, addDays, todayIn, lastReserveDay, setShopTimeZone, setShopCloseDay, firstOpenFoc, timeIn, shopTimeZone, shopToday, daysUntil, cutoffPassed, fmtDateIn, fmtTimeIn } from './dates.js';
 
 export { esc, itemTitle, heroHeadlineHtml, sizedImage, HERO_WIDTH, localDate, addDays, lastReserveDay, price, ITEM_BADGES, shopToday, daysUntil, cutoffPassed };
 
@@ -119,12 +119,9 @@ export const isAllDay = (e) => {
 /** An event's time for a list: "6:00 PM–8:00 PM", or "All day". */
 export const eventTimes = (e) => (isAllDay(e) ? 'All day' : `${fmtTime(e.starts_at)}${e.ends_at ? `–${fmtTime(e.ends_at)}` : ''}`);
 
-/** Earliest FOC date still open for reservations today (shop time): the day after this Saturday. Pass the
- *  shop's timezone when calling before initPage has set it. */
-export const openFocFrom = (timeZone = shopTimeZone()) => {
-  const today = todayIn(timeZone);
-  return addDays(today, 7 - localDate(today).getDay());
-};
+/** Earliest FOC date still open for reservations now (shop time): the day after the next close day still to come
+ *  (Settings → Reservations close on). Pass the shop's timezone when calling before initPage has set it. */
+export const openFocFrom = (timeZone = shopTimeZone()) => firstOpenFoc(todayIn(timeZone), undefined, undefined, timeIn(timeZone));
 
 export const badge = (status) => {
   const s = STATUS[status] ?? { label: status, icon: '' };
@@ -797,6 +794,7 @@ export async function initPage() {
     const off = offHrefs(offList);
     document.documentElement.dataset.off = offList.join(' '); // css/site.css hides links to them in page text
     setShopTimeZone(s.timezone);
+    setShopCloseDay(s.reservations_close_day, s.reservations_close_time);
     // The built-in fallback has no colors or fonts: leave the Worker's theme alone until the real settings arrive.
     if (s !== FALLBACK_SETTINGS) applyTheme(s);
     // The layout picks on <body> (the Worker stamps them; the saved settings win once loaded): css/site.css and the

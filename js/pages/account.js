@@ -566,7 +566,7 @@ const SOURCE_NOTE = { variant: 'Added with all covers', series: 'You follow this
 const LIVE = ['open', 'ordered', 'reordered', 'arrived'];
 const PAST_SHOWN = 100; // picked up, released and so on: the most recent
 
-// Open lines can be changed until the order cutoff (the Saturday before FOC); after that, call the shop.
+// Open lines can be changed until the order cutoff (the close day and time before FOC, settings); after that, call the shop.
 const canEdit = (r) => r.status === 'open' && !cutoffPassed(r.item);
 
 /** Say what just happened on the list (a polite live region that isn't redrawn with it). */

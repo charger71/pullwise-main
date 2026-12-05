@@ -19,7 +19,7 @@ export default String.raw`
 
 > **Tip:** Split needs a banner photo and Sign-up first needs a newsletter sign-up (Emails → Weekly Email Signup). Without them the site shows the Banner and the Simple footer instead.
 - **Online**: social links, whether live chat is used at all, analytics, and footer code (such as an email signup form).
-- **Pre-Orders & Stock**: **Copies per customer per title**, **Hold reservations after arrival (days)**, and the shop's time zone.
+- **Pre-Orders & Stock**: **Copies per customer per title**, **Hold reservations after arrival (days)**, the shop's time zone, and **Reservations close on** / **At**: the day and time (midnight unless you set one) before each order cutoff (FOC) that customers' pull lists close. The Pre-Orders page, pull lists, the weekly email, reminders and any page text with \`{cutoff_day}\` and \`{cutoff_time}\` follow it.
 - **Pickups & Accounts**: pausing for unclaimed books and verifying new accounts. See [Approvals, unclaimed books and pauses](#help/accounts).
 
 ![Logo, Colors & Fonts](settings-look)

@@ -69,14 +69,18 @@ export const shopToday = (timeZone = 'America/New_York', now = new Date()) => ne
 /** "Sat, Nov 7" for a YYYY-MM-DD date. */
 export const dayLabel = (iso) => new Date(parse(iso)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-/** The last day a customer can change a title whose FOC is `foc`: the Saturday before it (js/dates.js lastReserveDay). */
-export const lastChangeDay = (foc) => {
+/**
+ * The last day a customer can change a title whose FOC is `foc`: the last close day before it (js/dates.js
+ * lastReserveDay). closeDay: the settings row's reservations_close_day, 0 = Sunday … 6 = Saturday (anything else).
+ */
+export const lastChangeDay = (foc, closeDay = 6) => {
   const dow = new Date(parse(foc)).getUTCDay();
-  return addDays(foc, -(dow === 6 ? 7 : dow + 1));
+  const day = Number.isInteger(closeDay) && closeDay >= 0 && closeDay <= 6 ? closeDay : 6;
+  return addDays(foc, -((dow - day + 7) % 7 || 7));
 };
 
 /** The FOC dates whose last day to change is `day` (the order cutoffs a reminder about `day` covers). */
-export const focsChangingOn = (day) => [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(day, n)).filter((foc) => lastChangeDay(foc) === day);
+export const focsChangingOn = (day, closeDay = 6) => [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(day, n)).filter((foc) => lastChangeDay(foc, closeDay) === day);
 
 /**
  * Which pickup reminder a waiting line is due today: 1 after a week, 2 when two days of the hold are left (or fewer),
@@ -110,12 +114,21 @@ export function pickupReminderMessage(lines, { stage, holdUntil, shopName = '', 
   };
 }
 
-/** The day before the last day to change the list (`day`): the open titles going into that order. */
-export function cutoffMessage(lines, day) {
+/** "6:00 PM" from the settings row's reservations_close_time ('18:00:00'), or '' for midnight (the end of the day). */
+export const closeTimeLabel = (time) => {
+  const m = /^(\d{2}):(\d{2})/.exec(time ?? '');
+  if (!m || m[0] === '00:00') return '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
+/** The day before the last day to change the list (`day`): the open titles going into that order. closeTime: as above. */
+export function cutoffMessage(lines, day, closeTime = null) {
+  const at = closeTimeLabel(closeTime);
   const names = titles(lines);
   return {
     title: 'Last chance to change your pull list',
-    body: `${nameList(names)}: change or remove ${names.length === 1 ? 'it' : 'them'} by tomorrow (${dayLabel(day)}), before the shop places its order.`,
+    body: `${nameList(names)}: change or remove ${names.length === 1 ? 'it' : 'them'} by ${at ? `${at} ` : ''}tomorrow (${dayLabel(day)}), before the shop places its order.`,
     url: '/app#list',
     tag: 'cutoff',
   };

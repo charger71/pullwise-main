@@ -5,6 +5,7 @@
 import { getPageContent } from './data.js';
 import { esc, formatPhone } from './util.js';
 import { readCache, writeCache } from './cache.js';
+import { closeDayName, closeTimeName } from './dates.js';
 
 // Videos staff can embed: only these players, nothing else in an <iframe>.
 const VIDEO_SRC = /^https:\/\/(www\.youtube-nocookie\.com\/embed\/|www\.youtube\.com\/embed\/|player\.vimeo\.com\/video\/)[\w-]+(\?[\w=&-]*)?$/;
@@ -29,11 +30,18 @@ const purify = () =>
   }));
 
 /** Placeholders staff can type in the editor, filled from settings. */
-export const PLACEHOLDERS = ['shop_name', 'website', 'phone', 'email', 'max_copies_per_title', 'hold_days', 'founded_year'];
+export const PLACEHOLDERS = ['shop_name', 'website', 'phone', 'email', 'max_copies_per_title', 'hold_days', 'founded_year', 'cutoff_day', 'cutoff_time'];
 
-/** What a placeholder shows: {website} is the address the visitor is on (no https://), the rest come from settings. */
+/**
+ * What a placeholder shows: {website} is the address the visitor is on (no https://), {cutoff_day} and
+ * {cutoff_time} when reservations close ("Saturday", "midnight" or "6:00 PM"), the rest come from settings.
+ */
 const placeholderValue = (key, settings) =>
-  key === 'phone' ? formatPhone(settings?.[key]) : key === 'website' ? (settings?.website ?? globalThis.location?.host ?? '') : settings?.[key];
+  key === 'phone' ? formatPhone(settings?.[key])
+  : key === 'website' ? (settings?.website ?? globalThis.location?.host ?? '')
+  : key === 'cutoff_day' ? closeDayName(settings?.reservations_close_day)
+  : key === 'cutoff_time' ? closeTimeName(settings?.reservations_close_time)
+  : settings?.[key];
 
 /** Plain-text fallback for rich text that couldn't be sanitized: tags dropped, paragraphs kept, everything escaped. */
 const asPlainText = (html) => {

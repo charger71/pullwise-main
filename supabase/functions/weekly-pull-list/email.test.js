@@ -15,6 +15,7 @@ const lines = [
 
 assert.equal(lastChangeDay('2026-10-12'), '2026-10-10'); // Monday FOC -> Saturday before
 assert.equal(lastChangeDay('2026-10-10'), '2026-10-03'); // Saturday FOC -> the week before
+assert.equal(lastChangeDay('2026-10-12', 0), '2026-10-11'); // closing Sunday: Monday FOC -> the day before
 assert.equal(addDays('2026-12-30', 3), '2027-01-02');
 
 const sec = sections(lines, { today, holdDays: 30 });
@@ -61,6 +62,15 @@ assert.match(mail.html, /Hi Jane,/);
 assert.match(mail.html, /Log in to edit your pull list/);
 assert.match(mail.html, /href="https:\/\/example\.com\/app"[^>]*>Get [^<]*’s app<\/a>/, 'the weekly email points to the app');
 assert.match(mail.text, /: https:\/\/example\.com\/app\n/);
+// The footer names the shop's close day.
+assert.match(mail.html, /Changes close at midnight the Saturday before each order cutoff/);
+assert.match(build({ customer: {}, sections: sec, shop: { ...shop, reservations_close_day: 0 }, today, manageUrl: 'x', unsubscribeUrl: 'y' }).html, /Changes close at midnight the Sunday before each order cutoff/);
+assert.match(build({ customer: {}, sections: sec, shop: { ...shop, reservations_close_day: 5, reservations_close_time: '17:30:00' }, today, manageUrl: 'x', unsubscribeUrl: 'y' }).html, /Changes close at 5:30 PM on the Friday before each order cutoff/);
+// A Sunday close moves each open line's "change by" day to the day before a Monday cutoff.
+const secSun = sections(lines, { today, holdDays: 30, closeDay: 0 });
+const sunLines = [...secSun.soon, ...secSun.later].filter((x) => x.changeBy);
+assert.ok(sunLines.length, 'some open line has a change-by day');
+for (const e of sunLines) assert.equal(new Date(`${e.changeBy}T00:00:00Z`).getUTCDay(), 0, e.title);
 const noApp = build({ customer: { first_name: 'Jane' }, sections: sec, shop, today, manageUrl: 'https://example.com/account.html', unsubscribeUrl: 'https://example.com/u?u=abc', app: false });
 assert.ok(!/’s app/.test(noApp.html) && !/’s app/.test(noApp.text), 'a shop without the app (shops.json) gets no app line');
 assert.match(noApp.text, /account\.html\n\n--/);
