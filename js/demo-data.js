@@ -43,6 +43,8 @@ export const settings = {
   max_copies_per_title: 10,
   hold_days: 30,
   timezone: 'America/New_York',
+  reservations_close_day: 6,
+  reservations_close_time: null,
 };
 
 export const categories = [

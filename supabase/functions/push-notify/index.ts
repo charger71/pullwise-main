@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
 });
 
 async function loadShop() {
-  const { data, error } = await admin.from('settings').select('shop_name,favicon_url,logo_url,hold_days,timezone').eq('id', 1).single();
+  const { data, error } = await admin.from('settings').select('shop_name,favicon_url,logo_url,hold_days,timezone,reservations_close_day,reservations_close_time').eq('id', 1).single();
   if (error) throw error;
   return data;
 }
@@ -267,7 +267,7 @@ async function sendAll() {
   const today = shopToday(shop.timezone || 'America/New_York');
   const holdDays = shop.hold_days ?? 30;
   const changeDay = addDays(today, 1); // remind the day before the last day to change
-  const cutoffFocs = focsChangingOn(changeDay);
+  const cutoffFocs = focsChangingOn(changeDay, shop.reservations_close_day ?? 6);
 
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK);
@@ -363,7 +363,7 @@ async function sendAll() {
       // Tomorrow is the last day to change these
       const changing = c.cutoff_pushed_on === changeDay ? [] : linesOf(closing.data, c.id);
       if (changing.length) {
-        const r = await sendTo(mine, { ...cutoffMessage(changing, changeDay), icon });
+        const r = await sendTo(mine, { ...cutoffMessage(changing, changeDay, shop.reservations_close_time), icon });
         out.cutoffReminders++;
         out.sent += r.sent;
         out.failed += r.failed;

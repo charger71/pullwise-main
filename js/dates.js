@@ -41,17 +41,61 @@ export const stampIn = (timeZone) => {
   return `${todayIn(timeZone)}-${t.replace(':', '')}`;
 };
 
+// ---------------------------------------------------------------------------
+// When reservations close (Settings → Pre-Orders & Stock): a day of the week (0 = Sunday … 6 = Saturday, the
+// default) and a time that day ('HH:MM', or '' for midnight, the end of the day), shop time, as in the settings row's
+// reservations_close_day and reservations_close_time. The site (getSettings, initPage) and the admin set them once
+// settings load.
+// ---------------------------------------------------------------------------
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+let closeDay = 6;
+let closeTime = '';
+
+/** 0 … 6; anything else means Saturday (6). */
+export const knownCloseDay = (day) => (day !== null && day !== '' && Number.isInteger(Number(day)) && Number(day) >= 0 && Number(day) <= 6 ? Number(day) : 6);
+/** 'HH:MM' from a time ('18:00:00' from the database, '18:00' from a form), or '' for midnight. */
+export const knownCloseTime = (time) => {
+  const m = /^(\d{2}):(\d{2})/.exec(time ?? '');
+  return m && m[0] !== '00:00' && Number(m[1]) < 24 && Number(m[2]) < 60 ? m[0] : '';
+};
+export const setShopCloseDay = (day, time) => {
+  closeDay = knownCloseDay(day);
+  closeTime = knownCloseTime(time);
+};
+export const shopCloseDay = () => closeDay;
+export const shopCloseTime = () => closeTime;
+
+/** "Saturday": the day reservations close, for wording. */
+export const closeDayName = (day = closeDay) => DAY_NAMES[knownCloseDay(day)];
+/** "midnight" or "6:00 PM": the time reservations close, for wording. */
+export const closeTimeName = (time = closeTime) => {
+  const t = knownCloseTime(time);
+  if (!t) return 'midnight';
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
 /**
- * Last day customers can reserve a title whose FOC is `foc`: the Saturday before it (the
- * reservation closes at midnight that night). FOC is usually a Monday, so that gives the
- * shop Sunday and Monday to collect the reservations and place the order. The database
- * (reservations_close_saturday migration) and the weekly email (email.js, which has its own
- * copy because the Edge Function deploys on its own) apply the same rule; dates.test.js
- * checks that they agree.
+ * Last day customers can reserve a title whose FOC is `foc`: the last close day before it; reservations close at the
+ * close time that day (midnight by default). FOC is usually a Monday, so Saturday gives the shop Sunday and Monday to
+ * collect the reservations and place the order, Sunday gives it Monday. A FOC on the close day itself closes a week
+ * before. The database (last_change_day, reservations_close_through), the weekly email (email.js) and push reminders
+ * (messages.js) have their own copies, because the Edge Functions deploy on their own; dates.test.js checks that
+ * they agree.
  */
-export const lastReserveDay = (foc) => {
-  const dow = localDate(foc).getDay(); // 0 = Sunday … 6 = Saturday
-  return addDays(foc, -(dow === 6 ? 7 : dow + 1));
+export const lastReserveDay = (foc, day = closeDay) => {
+  const back = (localDate(foc).getDay() - knownCloseDay(day) + 7) % 7;
+  return addDays(foc, -(back || 7));
+};
+
+/** Whether the close time on the last day has passed: `nowTime` is the shop's 'HH:MM' now. Midnight never has. */
+const pastCloseTime = (nowTime, time = closeTime) => !!knownCloseTime(time) && nowTime >= knownCloseTime(time);
+
+/** Earliest FOC still open to reserve on `today` at `nowTime`: the day after the next close day still to come. */
+export const firstOpenFoc = (today, day = closeDay, time = closeTime, nowTime = '00:00') => {
+  const k = (knownCloseDay(day) - localDate(today).getDay() + 7) % 7;
+  return addDays(today, (k === 0 && pastCloseTime(nowTime, time) ? 7 : k) + 1);
 };
 
 /** "Thu, Oct 1, 6:43 PM" for a timestamp, in `timeZone`. */
@@ -83,9 +127,26 @@ export const shopToday = () => todayIn(shopZone);
 /** Whole days from today (shop time) until an ISO date (negative if past). */
 export const daysUntil = (iso) => Math.round((localDate(iso) - localDate(shopToday())) / 86400000);
 
-// Reservations close at midnight (shop time) on the Saturday before a title's FOC (usually a Monday), so the shop has
-// time to collect and place the order. The database enforces the same rule in create_reservation_order().
-export const cutoffPassed = (item) => !!item?.foc_date && daysUntil(lastReserveDay(item.foc_date)) < 0;
+/** The time now in `timeZone`, as 'HH:MM' (24-hour). */
+export const timeIn = (timeZone, date = new Date()) => {
+  const opts = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  try {
+    return new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: timeZone || undefined }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('en-GB', opts).format(date);
+  }
+};
+
+/** The shop's time now, 'HH:MM'. */
+export const shopNowTime = () => timeIn(shopZone);
+
+// Reservations close at the close time (midnight unless set) on the close day before a title's FOC, shop time, so
+// the shop has time to collect and place the order. The database enforces the same rule (reservations_close_through).
+export const cutoffPassed = (item) => {
+  if (!item?.foc_date) return false;
+  const left = daysUntil(lastReserveDay(item.foc_date));
+  return left < 0 || (left === 0 && pastCloseTime(shopNowTime()));
+};
 
 /** A date for display. Plain YYYY-MM-DD dates are calendar days and shown as-is; timestamps in `timeZone` (undefined: the browser's). */
 export const fmtDateIn = (iso, opts = { month: 'short', day: 'numeric' }, timeZone) =>

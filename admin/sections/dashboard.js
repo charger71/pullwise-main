@@ -5,7 +5,7 @@
 // Read-only; links out to the sections where things get changed.
 
 import { $, esc, must, withCustomers, solidIcon, findGuestMatches, setStatus, fmtDate, fmtDateTime, sortableTable, friendlyError, setupTabs, listLocations, fmtTime, hintSlot, switchHtml } from '../lib.js';
-import { lastReserveDay } from '../../js/dates.js';
+import { lastReserveDay, closeTimeName } from '../../js/dates.js';
 import { lastBackup } from '../backup.js';
 import { LINE_STATUS_SHORT } from '../../js/labels.js';
 import { addDays } from '../../js/dates.js';
@@ -240,7 +240,7 @@ async function renderCutoff(box, summary, stale = () => false) {
   box.innerHTML = `
     <p class="dash-big">${fmtDate(foc, { weekday: 'short', month: 'short', day: 'numeric' })} <span>${daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`}</span></p>
     <ul class="dash-facts">
-      <li>Customer reservations close <strong>${fmtDate(lastReserveDay(foc), { weekday: 'short', month: 'short', day: 'numeric' })}</strong> at midnight</li>
+      <li>Customer reservations close <strong>${fmtDate(lastReserveDay(foc), { weekday: 'short', month: 'short', day: 'numeric' })}</strong> at ${closeTimeName()}</li>
       <li><strong>${titles.toLocaleString()}</strong> pre-order ${titles === 1 ? 'title' : 'titles'} on this cutoff</li>
       <li><strong>${copies.toLocaleString()}</strong> reserved ${copies === 1 ? 'copy' : 'copies'} to order, for ${plural(onFoc.orders, 'customer')}</li>
     </ul>`;

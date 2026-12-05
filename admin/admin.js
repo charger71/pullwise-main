@@ -9,7 +9,7 @@ import { DEMO, getSettings } from '../js/data.js';
 import { LOCATIONS_ENABLED, APP_ENABLED } from '../js/config.js';
 import { $, $$, db, esc, openEmailDialog, friendlyError } from './lib.js';
 import { sizedImage } from '../js/util.js';
-import { setShopTimeZone } from '../js/dates.js';
+import { setShopTimeZone, setShopCloseDay } from '../js/dates.js';
 import { VERSION } from './version.js';
 import { syncTheme } from './theme.js';
 import { watchForUpdates } from './update-check.js';
@@ -203,10 +203,11 @@ async function showApp() {
     // The unread count on the menu and the alerts while staff are on other screens.
     on ? startChatAlerts(sb, { current: () => parseAdminHash(location.hash, SECTIONS), onCount: setTitle }) : stopChatAlerts();
   };
-  const { data: shopSetting } = await sb.from('settings').select('chat_available,timezone').eq('id', 1).maybeSingle();
+  const { data: shopSetting } = await sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle();
   // "Today" and the order cutoffs on every screen follow the shop's timezone (js/dates.js), like the database does,
   // wherever this staff member is. Set before the first screen opens.
   setShopTimeZone(shopSetting?.timezone);
+  setShopCloseDay(shopSetting?.reservations_close_day, shopSetting?.reservations_close_time);
   showChat(shopSetting?.chat_available !== false);
   window.addEventListener('chat-available', (e) => showChat(e.detail));
   startSurveyAlerts(sb, { onCount: setTitle }); // the count of new survey responses on the Surveys menu item

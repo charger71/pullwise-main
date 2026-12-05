@@ -407,7 +407,7 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
   const locs = await loadLocations();
   const compose = (c: (typeof customers)[number], forStaff = false) => {
     const shop = withLocation(shopBase, locs.byId.get(c.home_location_id) ?? locs.fallback, { multi: locs.multi });
-    const sec = sections((lines.get(c.id) ?? []) as never[], { today, holdDays: shop.hold_days ?? 30, follows: follows.get(c.id) });
+    const sec = sections((lines.get(c.id) ?? []) as never[], { today, holdDays: shop.hold_days ?? 30, follows: follows.get(c.id), closeDay: shop.reservations_close_day ?? 6 });
     if (!sec) return null;
     const unsubscribeUrl = forStaff ? `${siteUrl}/account.html` : emailLink(`u=${c.unsubscribe_token}`);
     // Skip links carry the customer's private token, so a staff test or preview gets none.

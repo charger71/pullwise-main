@@ -12,6 +12,9 @@ import { imageField } from '../images.js';
 import { capField, trustRowFrom, settingChange, DAY_FIELDS } from '../trust.js';
 import { holidayEditor } from '../holiday-hours.js';
 import { LAYOUTS, layoutOf } from '../../js/layouts.js';
+import { setShopCloseDay, knownCloseDay, knownCloseTime } from '../../js/dates.js';
+
+const CLOSE_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const DAYS = [['Mo', 'Mon'], ['Tu', 'Tue'], ['We', 'Wed'], ['Th', 'Thu'], ['Fr', 'Fri'], ['Sa', 'Sat'], ['Su', 'Sun']];
 const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'];
@@ -146,7 +149,10 @@ export async function mount(el, { sb }) {
       <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Pre-Orders &amp; Stock</h2></div><div class="fold__body"><div class="form-grid form-grid--pairs">
         ${field('max_copies_per_title', 'Copies per customer per title', 'type="number" min="1" max="100" inputmode="numeric"')}
         ${field('hold_days', 'Hold reservations after arrival (days)', 'type="number" min="1" max="365" inputmode="numeric"')}
-        <div class="field field--full"><label for="s-timezone">Shop time zone</label><select id="s-timezone" name="timezone">${[...new Set([s.timezone, ...ZONES])].filter(Boolean).map((z) => `<option${z === s.timezone ? ' selected' : ''}>${z}</option>`).join('')}</select><p class="field__hint">Reservations close at midnight shop time on the Saturday before each order cutoff (FOC).</p></div>
+        <div class="field field--full"><label for="s-timezone">Shop time zone</label><select id="s-timezone" name="timezone">${[...new Set([s.timezone, ...ZONES])].filter(Boolean).map((z) => `<option${z === s.timezone ? ' selected' : ''}>${z}</option>`).join('')}</select><p class="field__hint">“Today” and every order cutoff follow this time zone.</p></div>
+        <div class="field"><label for="s-close-day">Reservations close on</label><select id="s-close-day" name="reservations_close_day">${CLOSE_DAYS.map((d, v) => `<option value="${v}"${v === knownCloseDay(s.reservations_close_day) ? ' selected' : ''}>The ${d} before each order cutoff</option>`).join('')}</select></div>
+        <div class="field"><label for="s-close-time">At (shop time)</label><input id="s-close-time" name="reservations_close_time" type="time" value="${esc(knownCloseTime(s.reservations_close_time))}"><p class="field__hint">Leave blank for midnight, the end of that day.</p></div>
+        <p class="field__hint span-2">The last moment customers can add, change or remove a title before its order cutoff (FOC). FOC is usually a Monday: closing Saturday gives you Sunday and Monday to place the order, closing Sunday gives you Monday. A cutoff on the day you pick closes a week before. Pre-Orders, pull lists, the weekly email, reminders and page text with <code>{cutoff_day}</code> and <code>{cutoff_time}</code> all follow it. Titles near their cutoff switch between Pre-Order and Coming Soon as soon as you save.</p>
         <div class="field span-2"><label for="s-pinned">Publishers pinned to the top of the Publisher filter</label><textarea id="s-pinned" name="pinned_publishers" rows="3">${esc((s.pinned_publishers ?? []).join(', '))}</textarea><p class="field__hint">Comma-separated, in order — spelled as they appear in the filter.</p></div>
       </div></div></section>
       <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Pull List Discount</h2></div><div class="fold__body">
@@ -272,6 +278,8 @@ export async function mount(el, { sb }) {
       hours, holiday_hours: holiday.list, socials, colors, fonts: fontPicks, logo_url: logo.get(), favicon_url: favicon.get(), show_name_with_logo: f.has('show_name_with_logo'), hero_image_url: hero.get(), show_map: f.has('show_map'), map_embed_url: mapUrl, ga_measurement_id: gaId,
       max_copies_per_title: int('max_copies_per_title', 10), hold_days: int('hold_days', 30),
       timezone: f.get('timezone'),
+      reservations_close_day: knownCloseDay(f.get('reservations_close_day')),
+      reservations_close_time: knownCloseTime(f.get('reservations_close_time')) || null,
       discount_enabled: f.has('discount_enabled'), discount_tiers: tiers,
       pinned_publishers: (text('pinned_publishers') ?? '').split(',').map((p) => p.trim()).filter(Boolean),
       // Without the app the fields aren't shown, so what's saved is left as it is.
@@ -287,6 +295,7 @@ export async function mount(el, { sb }) {
       if (!(await must(sb.from('trust_settings').update(trustRow).eq('id', 1).select('id')))?.length) throw notSaved();
       await refreshTrust(sb, form); // turning the ladder on moves its start date; the change history grows
       dirty = false;
+      setShopCloseDay(row.reservations_close_day, row.reservations_close_time); // the other screens' cutoffs follow at once
       window.dispatchEvent(new CustomEvent('admin-notice', { detail: adminNotice }));
       window.dispatchEvent(new CustomEvent('chat-available', { detail: row.chat_available }));
       setStatus(status, `Saved ${fmtTime()} — live on the site now.`, 'ok');

@@ -7,9 +7,9 @@ Pullwise follows the comic shop week. Here is which screen to open, and when. Yo
 - Open the [Dashboard](#help/dashboard). **Today** shows new orders, books ready for pickup and anything that **Needs Attention**.
 - Answer [Chat](#help/chat) if it's switched on, and serve customers at the counter from [Customers](#help/customers).
 
-## Saturday: customers' deadline
+## Saturday (or your day): customers' deadline
 
-Customers can reserve a title until **midnight on the Saturday before its order cutoff**. After that it drops off the Pre-Orders page, so your numbers stop changing before you order. Staff can still add a title to a customer's pull list past the cutoff.
+Customers can reserve a title until **midnight on the Saturday before its order cutoff**, unless you pick another day or time in **Shop Settings → Pre-Orders & Stock → Reservations close on** ([Settings](#help/settings)). After that it drops off the Pre-Orders page, so your numbers stop changing before you order. Staff can still add a title to a customer's pull list past the cutoff.
 
 ## Order cutoff day (usually Monday)
 

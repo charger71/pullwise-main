@@ -36,8 +36,24 @@ const fmt = (d) => d.toISOString().slice(0, 10);
 export const addDays = (iso, n) => fmt(new Date(parse(iso).getTime() + n * 86400000));
 const dow = (iso) => parse(iso).getUTCDay(); // 0 = Sunday
 
-/** Last day a customer can still change a title whose FOC is `foc`: the Saturday before it (as on the site). */
-export const lastChangeDay = (foc) => addDays(foc, -(dow(foc) === 6 ? 7 : dow(foc) + 1));
+const CLOSE_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** The settings row's reservations_close_day (0 = Sunday … 6 = Saturday); anything else is Saturday. */
+const closeDayOf = (day) => (Number.isInteger(day) && day >= 0 && day <= 6 ? day : 6);
+
+/**
+ * Last day a customer can still change a title whose FOC is `foc`: the last close day before it (as on the site,
+ * js/dates.js lastReserveDay). closeDay: the settings row's reservations_close_day.
+ */
+export const lastChangeDay = (foc, closeDay = 6) => addDays(foc, -((dow(foc) - closeDayOf(closeDay) + 7) % 7 || 7));
+
+/** "midnight the Saturday" or "6:00 PM on the Sunday": when changes close, from the shop's settings (js/dates.js). */
+export const closesWhen = (shop) => {
+  const m = /^(\d{2}):(\d{2})/.exec(shop?.reservations_close_time ?? '');
+  const day = CLOSE_DAY_NAMES[closeDayOf(shop?.reservations_close_day)];
+  if (!m || m[0] === '00:00') return `midnight the ${day}`;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'} on the ${day}`;
+};
 
 export const dayLabel = (iso, opts = { weekday: 'short', month: 'short', day: 'numeric' }) =>
   parse(iso).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
@@ -49,9 +65,10 @@ const SOURCE_NOTE = { variant: 'all covers', series: 'from a series you follow',
 /**
  * Sort a customer's active lines into the email's sections.
  * `lines`: [{ id, quantity, status, arrived_on, source, created_at, item: { title, issue_number, variant, release_date, foc_date, price, cover_url } }]
+ * closeDay: the day reservations close (settings reservations_close_day, 0 = Sunday … 6 = Saturday).
  * Returns null when there is nothing worth emailing about.
  */
-export function sections(lines, { today, holdDays = 30, follows = [] }) {
+export function sections(lines, { today, holdDays = 30, follows = [], closeDay = 6 }) {
   const ready = [];
   const soon = [];
   const later = [];
@@ -74,7 +91,7 @@ export function sections(lines, { today, holdDays = 30, follows = [] }) {
       entry.holdUntil = l.arrived_on ? addDays(l.arrived_on, holdDays) : null;
       ready.push(entry);
     } else if (['open', 'ordered', 'reordered'].includes(l.status)) {
-      const changeBy = l.status === 'open' && l.item.foc_date ? lastChangeDay(l.item.foc_date) : null;
+      const changeBy = l.status === 'open' && l.item.foc_date ? lastChangeDay(l.item.foc_date, closeDay) : null;
       entry.changeBy = changeBy && changeBy >= today ? changeBy : null;
       // A title a follow added this week, still open for changes: the email can offer a one-tap Skip.
       if (l.id && entry.isNew && entry.changeBy && l.status === 'open' && ['series', 'artist'].includes(l.source)) entry.skipId = l.id;
@@ -328,7 +345,7 @@ export function build({ customer, sections: sec, shop, today, manageUrl, unsubsc
         ${block('ready')}${block('soon')}${block('later')}
         ${tier.line ? `<p class="pw-text" style="margin:20px 0 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}"><strong>${esc(tier.line)}</strong></p>` : ''}
         <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">Log in to edit your pull list</a></p>
-        <p class="pw-muted" style="margin:12px 0 0;text-align:center;font:13px/1.4 Arial,Helvetica,sans-serif;color:${look.muted}">Change quantities, remove titles, or follow a series or artist. Changes close at midnight the Saturday before each order cutoff.</p>
+        <p class="pw-muted" style="margin:12px 0 0;text-align:center;font:13px/1.4 Arial,Helvetica,sans-serif;color:${look.muted}">Change quantities, remove titles, or follow a series or artist. Changes close at ${esc(closesWhen(shop))} before each order cutoff.</p>
         ${app ? `<p class="pw-text" style="margin:16px 0 0;text-align:center;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}">On your phone? <a href="${esc(appUrl)}" class="pw-text" style="color:${look.text};font-weight:bold">Get ${esc(shop.shop_name)}’s app</a>: your list in one tap, and a notification when your books are in.</p>` : ''}
       </td></tr>
       <tr><td class="pw-muted pw-rule pw-pad" style="padding:16px 24px;border-top:1px solid ${look.rule};font:12px/1.5 Arial,Helvetica,sans-serif;color:${look.muted}">
