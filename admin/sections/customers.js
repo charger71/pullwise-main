@@ -627,7 +627,7 @@ async function loadUnclaimed(el) {
           ${contactCells(r, r.customer_id)}
           <td class="center card-key card-label" data-label="Books" data-sort="${r.unclaimed_count}">${r.unclaimed_count}${r.unclaimed_copies !== r.unclaimed_count ? `<span class="card__meta"> (${r.unclaimed_copies} copies)</span>` : ''}</td>
           <td class="text-right nowrap card-label" data-label="Value" data-sort="${r.unclaimed_cents}">${dollars(r.unclaimed_cents)}</td>
-          <td class="nowrap card-label" data-label="Oldest" data-sort="${r.oldest_age_days}">${esc(ageLabel(r.oldest_age_days))}<span class="card__meta"> · since ${esc(fmtDate(r.oldest_received_on))}</span></td>
+          <td class="nowrap card-label" data-label="Oldest" data-sort="${r.oldest_age_days}">${esc(ageLabel(r.oldest_age_days))}</td>
           <td class="nowrap card__meta card-label" data-label="Last pickup" data-sort="${r.last_pickup_at ? Date.parse(r.last_pickup_at) : ''}">${r.last_pickup_at ? esc(fmtDate(r.last_pickup_at)) : 'Never'}</td>
           <td class="card-wide"><span class="cust-standing__pills">${standingPills(r)}</span></td>${trust.pickup_pause_enabled ? `<td class="card__meta card-label" data-label="Reminder & pause">${esc(r.pickup_cadence === 'exempt' ? 'Exempt' : ladderText(r) || '–')}</td>` : ''}</tr>`).join('')
     : `<tr><td colspan="${trust.pickup_pause_enabled ? 9 : 8}" class="empty">Nothing is waiting for pickup. Every received book has been picked up.</td></tr>`;
