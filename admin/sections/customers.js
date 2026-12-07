@@ -1064,18 +1064,19 @@ function groupedRows(lines, c, staffNames) {
 }
 
 function lineRow(l, c, staffNames, alt = false) {
+  const name = l.item ? itemName(l.item) : `Title #${l.item_id}`;
   const closed = cutoffPassed(l.item) && l.status === 'open';
   const tip = `Last updated ${fmtDateTime(l.updated_at)}${l.updated_via ? ` by ${whoLabel(l, c, staffNames)}` : ''}`;
   const rowClass = [l.status === 'cancelled' && 'is-hidden', alt && 'is-alt'].filter(Boolean).join(' ');
   return `<tr${rowClass ? ` class="${rowClass}"` : ''}${autoAddedRecently(l) ? ' data-auto-new' : ''} title="${esc(tip)}">
-    <td class="cl-title">${autoAddedRecently(l) ? `<span class="pill pill--new" title="Added automatically by a follow on ${esc(fmtDateTime(l.created_at))}">New</span> ` : ''}${esc(l.item ? itemName(l.item) : `Title #${l.item_id}`)}${l.updated_via && l.updated_via !== 'customer' ? `<br><span class="cust-updated">Updated ${esc(fmtDateTime(l.updated_at))} by ${esc(whoLabel(l, c, staffNames))}</span>` : ''}${closed ? '<br><span class="cust-warn">Order cutoff has passed — the order may already be in</span>' : ''}${l.cap === 'over_cap' ? `<br><span class="cust-warn">Over the weekly limit: not ordered until approved</span> <button class="admin-link-button" type="button" data-approve-cap="${l.id}">Approve</button>` : l.cap === 'approved' ? '<br><span class="cust-updated">Approved over the weekly limit</span>' : ''}</td>
+    <td class="cl-title">${autoAddedRecently(l) ? `<span class="pill pill--new" title="Added automatically by a follow on ${esc(fmtDateTime(l.created_at))}">New</span> ` : ''}${esc(name)}${l.updated_via && l.updated_via !== 'customer' ? `<br><span class="cust-updated">Updated ${esc(fmtDateTime(l.updated_at))} by ${esc(whoLabel(l, c, staffNames))}</span>` : ''}${closed ? '<br><span class="cust-warn">Order cutoff has passed — the order may already be in</span>' : ''}${l.cap === 'over_cap' ? `<br><span class="cust-warn">Over the weekly limit: not ordered until approved</span> <button class="admin-link-button" type="button" data-approve-cap="${l.id}">Approve</button>` : l.cap === 'approved' ? '<br><span class="cust-updated">Approved over the weekly limit</span>' : ''}</td>
     <td class="nowrap cl-out">${fmtDate(l.item?.release_date, { month: 'short', day: 'numeric' })}</td>
-    <td class="cl-qty"><label class="visually-hidden" for="cq-${l.id}">Copies of ${esc(l.item?.title ?? '')}</label>
+    <td class="cl-qty"><label class="visually-hidden" for="cq-${l.id}">Copies of ${esc(name)}</label>
       <input id="cq-${l.id}" class="cust-qty" type="number" inputmode="numeric" min="1" max="100" value="${l.quantity}" data-qty="${l.id}"></td>
-    <td class="cl-status"><label class="visually-hidden" for="cs-${l.id}">Status of ${esc(l.item?.title ?? '')}</label>
+    <td class="cl-status"><label class="visually-hidden" for="cs-${l.id}">Status of ${esc(name)}</label>
       <select id="cs-${l.id}" class="select--small" data-status="${l.id}">${lineStatusChoices(l.status).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select></td>
     <td class="card__meta cl-by">${esc(SOURCE[l.source] ?? l.source)}</td>
-    <td class="cl-rm">${l.status === 'cancelled' ? '' : `<button class="icon-btn icon-btn--remove" type="button" data-remove="${l.id}" aria-label="Remove ${esc(l.item?.title ?? '')} from pull list" title="Remove from pull list">${solidIcon('remove')}</button>`}</td>
+    <td class="cl-rm">${l.status === 'cancelled' ? '' : `<button class="icon-btn icon-btn--remove" type="button" data-remove="${l.id}" aria-label="Remove ${esc(name)} from pull list" title="Remove from pull list">${solidIcon('remove')}</button>`}</td>
   </tr>`;
 }
 

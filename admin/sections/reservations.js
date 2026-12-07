@@ -5,6 +5,7 @@
 import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
 import { LINE_STATUS, lineStatusChoices } from '../../js/labels.js';
 import { addDays, todayIn, dayIn, stampIn, holdUntil as holdDate } from '../../js/dates.js';
+import { orderHead, aboutCells } from '../order-columns.js';
 import { renderStoreOrder } from './store-order.js';
 import { generalGroups, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
 
@@ -12,6 +13,7 @@ const PAGE = 25;
 /** An order's kind as a pill: a customer's pull list, a re-order (ordered after the cutoff), or a guest order. */
 const kindPill = (kind) => (kind === 'pull_list' ? '<span class="pill pill--pull">Pull list</span>' : kind === 'reorder' ? '<span class="pill pill--info">Re-order</span>' : '<span class="pill pill--off">Guest order</span>');
 const ITEM_FIELDS = 'id,title,issue_number,variant,publisher,price,foc_date,release_date';
+const ORDER_ITEM = `${ITEM_FIELDS},upc,isbn,sku,distributor`; // with what the Ordering lists' columns show
 let sb;
 let settings;
 // The To order view is built from a snapshot of open reservations. Remember when it was taken, and
@@ -287,7 +289,7 @@ function orderPanelHtml(o) {
                 <td class="center col-qty">${l.quantity}</td>
                 <td class="nowrap col-out">${fmtDate(l.item?.release_date, { month: 'short', day: 'numeric' })}</td>
                 <td class="col-status">
-                  <label class="visually-hidden" for="line-${l.id}">Status of ${esc(l.item?.title ?? '')}</label>
+                  <label class="visually-hidden" for="line-${l.id}">Status of ${esc(l.item ? itemName(l.item) : `title #${l.item_id}`)}</label>
                   <select id="line-${l.id}" class="select--small" data-line="${l.id}">${lineStatusChoices(l.status).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select>
                   ${until && l.status === 'arrived' ? `<div class="card__meta">${overdue ? '<strong>Past pickup window</strong> — ' : ''}hold until ${fmtDate(until, { month: 'short', day: 'numeric' })}</div>` : ''}
                 </td>
@@ -489,7 +491,7 @@ async function exportCsv() {
  */
 async function renderReady(body) {
   // The instructions are long: folded away on phones, where they would fill the first screen.
-  setHint(body, `Every title releasing this week is listed, with the copies customers have reserved (open, ordered or reordered) and the store’s own copies on order. Titles with nothing coming can’t be ticked; tick Only titles with copies coming to hide them. Click a column heading to sort by it. Titles out this week start ticked; ones with no release date, from earlier weeks, or only reordered (the replacement comes later) you tick by hand. Tick the ones that are in the shop today and mark them Ready — customers see them as ready for pickup and the hold window starts today, and the store’s copies are marked received.`);
+  setHint(body, `Every title releasing this week is listed, with the copies customers have reserved (open, ordered or reordered) and the store’s own copies on order. Titles with nothing coming can’t be selected; turn on Only titles with copies coming to hide them. Click a column heading to sort by it. Titles out this week start selected; ones with no release date, from earlier weeks, or only reordered (the replacement comes later) you select by hand. Select the ones that are in the shop today and mark them Ready — customers see them as ready for pickup and the hold window starts today, and the store’s copies are marked received.`);
   body.innerHTML = `
     <form class="filters admin-filters" role="search" aria-label="Find titles">
       <div class="field field--search"><label for="rd-q">Title</label><input id="rd-q" type="search" placeholder="Filter by title or publisher"></div>
@@ -512,7 +514,7 @@ async function renderReady(body) {
     try {
       const lines = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await atLocation(sb.from('reservations').select(`id,quantity,order_id,status,item:items(${ITEM_FIELDS})`).in('status', WAITING_STATUSES)).order('id').range(from, from + 999);
+        const { data, error } = await atLocation(sb.from('reservations').select(`id,quantity,order_id,status,item:items(${ORDER_ITEM})`).in('status', WAITING_STATUSES)).order('id').range(from, from + 999);
         if (error) throw fromError(error);
         lines.push(...data);
         if (data.length < 1000) break;
@@ -529,7 +531,7 @@ async function renderReady(body) {
       }
       // The store's copies on order (ordered, not yet received).
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await atLocation(sb.from('shop_order_lines').select(`id,quantity,item:items(${ITEM_FIELDS})`).eq('status', 'ordered')).order('id').range(from, from + 999);
+        const { data, error } = await atLocation(sb.from('shop_order_lines').select(`id,quantity,item:items(${ORDER_ITEM})`).eq('status', 'ordered')).order('id').range(from, from + 999);
         if (error) throw fromError(error);
         for (const s of data) {
           if (!s.item) continue;
@@ -543,7 +545,7 @@ async function renderReady(body) {
       }
       // Every title releasing this week is listed, reserved or not.
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from('items').select(ITEM_FIELDS).gte('release_date', weekStart).lte('release_date', weekEnd).order('id').range(from, from + 999);
+        const { data, error } = await sb.from('items').select(ORDER_ITEM).gte('release_date', weekStart).lte('release_date', weekEnd).order('id').range(from, from + 999);
         if (error) throw fromError(error);
         for (const item of data) if (!byItem.has(item.id)) byItem.set(item.id, blank(item));
         if (data.length < 1000) break;
@@ -570,6 +572,7 @@ async function renderReady(body) {
   const SORT_VALUE = {
     title: (r) => itemName(r.item),
     publisher: (r) => r.item.publisher ?? '',
+    distributor: (r) => distributorName(r.item.distributor ?? null),
     out: (r) => r.item.release_date ?? '',
     customers: (r) => r.copies,
     store: (r) => r.store,
@@ -593,6 +596,14 @@ async function renderReady(body) {
   function draw() {
     // Titles whose customer list is open, so the redraw (a tick, a sort, a filter) can open them again.
     const openPeople = $$('[data-customers][aria-expanded="true"]', box).map((b) => b.dataset.customers);
+    // What has the keyboard focus, so a redraw doesn't drop it back to the top of the page.
+    const focused = box.contains(document.activeElement) ? document.activeElement : null;
+    const refocus = !focused ? null
+      : focused.id === 'rd-reserved' ? '#rd-reserved'
+      : focused.dataset.item ? `[data-item="${focused.dataset.item}"]`
+      : focused.dataset.pick ? `[data-pick="${focused.dataset.pick}"]`
+      : focused.matches('.media-toolbar__sort') ? '.media-toolbar__sort'
+      : focused.matches('.sort-btn') ? `th[data-sort="${focused.closest('th').dataset.sort}"] .sort-btn` : null;
     const list = visible();
     if (!seeded) {
       rows.filter(startTicked).forEach((r) => picked.add(r.item.id));
@@ -602,32 +613,34 @@ async function renderReady(body) {
     if (!list.length) {
       // Keep the tick-box when it is what emptied the list, so it can be unticked.
       box.innerHTML = `${onlyReserved ? `<div class="admin-actions ready-picks">${onlyBox}</div>` : ''}<p class="empty">${rows.length ? 'No titles match.' : 'Nothing is releasing this week and nothing is waiting.'}</p>`;
+      if (refocus) $(refocus, box)?.focus({ preventScroll: true });
       return;
     }
     const chosen = list.filter((r) => picked.has(r.item.id));
     const copies = chosen.reduce((n, r) => n + r.copies + r.store, 0);
     box.innerHTML = `<section class="fold fold--static fold--compact">
         <div class="fold__head">
-          <h2>Arriving This Week<span class="fold__note">${list.length} ${list.length === 1 ? 'title' : 'titles'} · ${chosen.length} ticked</span></h2>
+          <h2>Arriving This Week<span class="fold__note">${list.length} ${list.length === 1 ? 'title' : 'titles'} · ${chosen.length} selected</span></h2>
         </div>
         <div class="fold__body">
-        <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select all</button><button type="button" class="btn btn--ghost btn--small" data-pick="none">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button></div>
-      <table class="admin-table cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th><th scope="col" data-sort="title">Title</th><th scope="col" data-sort="publisher" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort="out">Out</th><th scope="col" class="col-qty" data-sort="customers" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="col-qty" data-sort="store" data-first="desc">Store</th><th scope="col" class="col-qty" data-sort="copies" data-first="desc">Copies</th></tr></thead>
+        <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select all</button><button type="button" class="btn btn--ghost btn--small" data-pick="none" aria-label="Clear selection">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button></div>
+      <table class="admin-table cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th>${orderHead(['title', 'code', 'publisher', 'distributor', 'out', 'customers', 'store', 'copies'], { named: true })}</tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td class="card-lead"><input type="checkbox" data-item="${r.item.id}" aria-label="Ready: ${esc(itemName(r.item))}"${picked.has(r.item.id) ? ' checked' : ''}${coming(r) ? '' : ' disabled title="Nothing is coming for this title: no reservations or store copies on order"'}>
         </td>
         <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
-        <td>${esc(r.item.publisher ?? '')}</td>
+        ${aboutCells(r.item, distributorName(r.item.distributor ?? null))}
         <td class="nowrap card-label">${r.item.release_date ? fmtDate(r.item.release_date, { month: 'short', day: 'numeric' }) : ''}</td>
-        <td class="center card-key card-label">${r.copies ? peopleBtn(r.item.id, r.copies, 'data-waiting') : '—'}</td>
-        <td class="center card-key card-label">${r.store || '—'}</td>
-        <td class="center card-key card-label">${r.copies + r.store ? `<strong>${r.copies + r.store}</strong>` : '—'}</td>
+        <td class="center card-key card-label">${r.copies ? peopleBtn(r.item.id, r.copies, 'data-waiting') : '–'}</td>
+        <td class="center card-key card-label">${r.store || '–'}</td>
+        <td class="center card-key card-label">${r.copies + r.store ? `<strong>${r.copies + r.store}</strong>` : '–'}</td>
         </tr>`).join('')}</tbody>
         </table>
         </div>
       </section>`;
     sortableTable($('table', box), { sort: sort.key, dir: sort.dir, onSort: (key, dir) => ((sort = { key, dir }), draw()) });
     openPeople.forEach((id) => { const b = $(`[data-customers="${id}"]`, box); if (b) toggleCustomers(b); });
+    if (refocus) $(refocus, box)?.focus({ preventScroll: true });
   }
 
   $('form', body).addEventListener('input', draw);
@@ -845,12 +858,10 @@ async function renderToOrder(body) {
         <div class="fold__body">
 ${rows.length ? `        <div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ordered title="${sentAny ? 'After you send the changes to the distributor: records each title’s new total as sent' : 'After you place this cutoff’s order with the distributor'}">${sentAny ? `Mark ${ordinal(rows.length, 'title', 'titles')} ordered` : `Mark ${copies} ${copies === 1 ? 'copy' : 'copies'} ordered`}</button></div>
         <table class="admin-table cards cards--slim" data-to-order>
-          <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sentAny ? '<th scope="col" data-sort="num" data-first="desc">Sent</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Change" title="Change">Chg.</th>' : ''}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
+          <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent', 'change'] : [])])}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
           <tbody>${rows.map((r) => `<tr>
             <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
-            <td>${esc(distributorName(r.distributor))}</td>
-            <td>${esc(r.publisher ?? '')}</td>
-            <td class="nowrap">${esc(r.upc || r.isbn || r.sku || '')}</td>
+            ${aboutCells(r, distributorName(r.distributor))}
             <td class="center card-key card-label">${customersCell(r, 'all')}
             </td>
             <td class="center card-key card-label">${storeCell(r)}</td>
@@ -861,12 +872,10 @@ ${rows.length ? `        <div class="admin-actions toorder__actions"><button cla
             </tr>`).join('')}</tbody>
         </table>
 ` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already ordered</h3>' : ''}<table class="admin-table cards cards--slim">
-          <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sentAny ? '<th scope="col" data-sort="num" data-first="desc">Sent</th>' : ''}</tr></thead>
+          <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent'] : [])])}</tr></thead>
           <tbody>${ordered.map((r) => `<tr>
             <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
-            <td>${esc(distributorName(r.distributor))}</td>
-            <td>${esc(r.publisher ?? '')}</td>
-            <td class="nowrap">${esc(r.upc || r.isbn || r.sku || '')}</td>
+            ${aboutCells(r, distributorName(r.distributor))}
             <td class="center card-key card-label">${customersCell(r, 'past')}</td>
             <td class="center card-key card-label">${storeCell(r)}</td>
             <td class="center card-key card-label"><strong>${r.total}</strong></td>
@@ -1140,9 +1149,10 @@ async function loadPastCutoff(d) {
     ].filter(Boolean).join(', ');
     out.innerHTML = rows.length
       ? `<table class="admin-table past-table cards">
-        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sent ? '<th scope="col" data-sort="num" data-first="desc">Sent</th>' : ''}<th scope="col">Status</th></tr></thead>
+        <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col">Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
           <td class="card-title">${titleLink(r.item_id, itemName(r))}</td>
+          ${aboutCells(r, distributorName(r.distributor))}
           <td class="center card-key card-label">${customersCell(r, 'past')}</td>
           <td class="center card-key card-label">${r.shop_copies || '–'}</td>
           <td class="center card-key card-label"><strong>${r.total}</strong></td>
@@ -1395,7 +1405,7 @@ function hookToOrderRefresh() {
 // Customer lines are reservations with reorder = true; shelf copies are stock_reorders rows.
 // ---------------------------------------------------------------------------
 
-const REORDER_ITEM = `${ITEM_FIELDS},upc,isbn,sku,distributor,status`;
+const REORDER_ITEM = `${ORDER_ITEM},status`;
 // Who the next re-order is for: null is the shelf, else { id, name } (kept while staff switch tabs).
 let reorderFor = null;
 
@@ -1533,16 +1543,14 @@ async function renderReorders(body) {
   const ordinal = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   const table = (rows, { action }) => `<table class="admin-table cards cards--slim">
-      <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc">Copies</th><th scope="col" data-sort="num" data-first="desc">Shelf</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Shelf copies in'}</span></th></tr></thead>
+      <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies'])}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
         <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
-        <td>${esc(distributorName(r.item.distributor ?? null))}</td>
-        <td>${esc(r.item.publisher ?? '')}</td>
-        <td class="nowrap">${esc(r.item.upc || r.item.isbn || r.item.sku || '')}</td>
+        ${aboutCells(r.item, distributorName(r.item.distributor ?? null))}
+        <td class="center card-key card-label">${r.copies - r.shelf ? peopleBtn(r.item.id, r.copies - r.shelf, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '–'}</td>
+        <td class="center card-key card-label">${r.shelf || '–'}</td>
         <td class="center card-key card-label"><strong>${r.copies}</strong></td>
-        <td class="center card-key card-label">${r.shelf || '—'}</td>
-        <td class="center card-key card-label">${r.orders.size ? peopleBtn(r.item.id, r.orders.size, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '—'}</td>
-        <td class="center card-action">${action === 'remove'
+        <td class="center nowrap card-action">${action === 'remove'
           ? `<button type="button" class="icon-btn icon-btn--remove" data-ro-remove="${r.item.id}" aria-label="Not re-ordering ${esc(itemName(r.item))}" title="We are not re-ordering this title">${solidIcon('skip')}</button>`
           : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" aria-label="Mark received: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="The shelf copies are in the shop">${solidIcon('check', 16)} Mark received</button>` : ''}</td>
         </tr>`).join('')}</tbody>
@@ -1685,7 +1693,7 @@ async function renderReorders(body) {
       const copies = rows.reduce((n, r) => n + r.copies, 0);
       if (btn.matches('[data-ro-remove]')) {
         const r = rows[0];
-        if (!confirm(`Take ${itemName(r.item)} off the re-order list?${r.shelf ? `\n\n${ordinal(r.shelf, 'shelf copy is', 'shelf copies are')} cancelled.` : ''}${lineIds.length ? `\n\n${ordinal(lineIds.length, 'customer re-order', 'customer re-orders')} will show "Not ordered" on their pull lists.` : ''}`)) return;
+        if (!confirm(`Take ${itemName(r.item)} off the re-order list?${r.shelf ? `\n\n${ordinal(r.shelf, 'shelf copy is', 'shelf copies are')} removed.` : ''}${lineIds.length ? `\n\n${ordinal(lineIds.length, 'customer re-order', 'customer re-orders')} will show "Not ordered" on their pull lists.` : ''}`)) return;
         if (stockIds.length) await must(sb.from('stock_reorders').update({ status: 'cancelled' }).in('id', stockIds).eq('status', 'open'));
         if (lineIds.length) await updateLines(lineIds, 'not_ordered', ['open']);
         toast(`${itemName(r.item)}: not re-ordering`);

@@ -9,14 +9,14 @@ Open **Ordering → Received**.
 ![Ordering → Received](received)
 
 1. Every title releasing this week is listed, with the copies customers reserved and the store's own copies on order. Tick **Only titles with copies coming** to hide the rest.
-2. Tick what came in. Titles out this week that have copies coming start ticked; **Select all** and **Clear** help with the rest. Untick anything that didn't arrive or came up short.
+2. Select what came in. Titles out this week that have copies coming start selected; **Select all** and **Clear** help with the rest. Unselect anything that didn't arrive or came up short.
 3. Click **Mark … ready**.
 
 ![The Mark ready button](received-mark-ready)
 
 Customers' copies become **Ready**, and the hold window starts today (its length is set in **Shop Settings → Pre-Orders & Stock**). The store's own copies are marked received.
 
-> **Tip:** titles with no release date, from earlier weeks, or only re-ordered aren't ticked for you. Tick them by hand when they arrive.
+> **Tip:** titles with no release date, from earlier weeks, or only re-ordered aren't selected for you. Select them by hand when they arrive.
 
 ## Hand books over
 
