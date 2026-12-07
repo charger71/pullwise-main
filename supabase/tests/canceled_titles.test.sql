@@ -28,7 +28,7 @@ begin
   assert st = 'title_canceled,title_canceled,arrived', st;
   select count(*) into n from public._order_rows(public.shop_today() + 14, 'lunar', null) r where r.item_id = v_item;
   assert n = 0, 'out of its cutoff';
-  assert exists (select 1 from public.pull_list_log where customer_id = v_cust and detail like '%Open → Title canceled'), 'logged';
+  assert exists (select 1 from public.pull_list_log where customer_id = v_cust and detail like '%Open → Canceled'), 'logged';
 
   -- When it was canceled, for the notices; marking one sent isn't an edit, and coming back clears them (below).
   select count(*) into n from public.reservations where item_id = v_item and canceled_at is not null and cancel_emailed_at is null;

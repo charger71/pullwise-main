@@ -1317,7 +1317,7 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
   .cust-title-row .cust-contact { flex: 1 1 100%; }
   .cust-title-row .cust-contact__phone, .cust-title-row .cust-contact .btn { display: inline-flex; align-items: center; }
   [data-back] { display: inline-flex; align-items: center; min-height: var(--tap); }
-  /* Pull List header: the heading on its own line, then "Show cancelled" and a small Export PDF on one row. */
+  /* Pull List header: the heading on its own line, then "Show removed" and a small Export PDF on one row. */
   .cust-main .fold--compact .fold__head { flex-wrap: wrap; row-gap: var(--sp-6); }
   .cust-main .fold--compact .fold__head .cust-toggle { flex: 1 1 auto; min-height: var(--tap); font-size: var(--fs-md); }
   .cust-main .fold--compact .fold__head .btn { flex: 0 0 auto; }

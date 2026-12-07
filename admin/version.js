@@ -1,2 +1,2 @@
 // Written by tools/stamp-version.js on commit; don't edit by hand.
-export const VERSION = 'v2026.12.07 · ed0b832';
+export const VERSION = 'v2026.12.07 · 9c9922a';

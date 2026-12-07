@@ -3,7 +3,7 @@
 // totals reserved copies per title for each order cutoff.
 
 import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
-import { LINE_STATUS } from '../../js/labels.js';
+import { LINE_STATUS, lineStatusChoices } from '../../js/labels.js';
 import { addDays, todayIn, dayIn, stampIn, holdUntil as holdDate } from '../../js/dates.js';
 import { renderStoreOrder } from './store-order.js';
 import { generalGroups, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
@@ -288,7 +288,7 @@ function orderPanelHtml(o) {
                 <td class="nowrap col-out">${fmtDate(l.item?.release_date, { month: 'short', day: 'numeric' })}</td>
                 <td class="col-status">
                   <label class="visually-hidden" for="line-${l.id}">Status of ${esc(l.item?.title ?? '')}</label>
-                  <select id="line-${l.id}" class="select--small" data-line="${l.id}">${Object.entries(LINE_STATUS).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select>
+                  <select id="line-${l.id}" class="select--small" data-line="${l.id}">${lineStatusChoices(l.status).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select>
                   ${until && l.status === 'arrived' ? `<div class="card__meta">${overdue ? '<strong>Past pickup window</strong> — ' : ''}hold until ${fmtDate(until, { month: 'short', day: 'numeric' })}</div>` : ''}
                 </td>
               </tr>`;

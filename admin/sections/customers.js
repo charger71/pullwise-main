@@ -7,7 +7,7 @@
 // The Unclaimed tab and the pickup indicator (account state, pause, books waiting) read staff_pickup_summary().
 
 import { $, $$, esc, uid, must, toast, setStatus, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, debounce, customerFilter, titleFilter, formatPhone, solidIcon, findGuestMatches, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, mountEmailForm, addLocationFilter, openDialog, loadScript, toListTop } from '../lib.js';
-import { LINE_STATUS, LINE_STATUS_SHORT } from '../../js/labels.js';
+import { LINE_STATUS, LINE_STATUS_SHORT, lineStatusChoices } from '../../js/labels.js';
 import { todayIn, stampIn, holdUntil as holdDate, cutoffPassed } from '../../js/dates.js';
 import { seriesFollowFacts, alsoText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
 import { adminHash } from '../route.js';
@@ -26,7 +26,7 @@ let state = { q: '', location: '', show: '', sort: 'name', dir: 'asc', offset: 0
 
 // What the Pull List panel is showing right now, so its Export button matches the screen.
 let shownLines = [];
-// When the pull list last changed and by whom (across every line, cancelled ones included).
+// When the pull list last changed and by whom (across every line, removed ones included).
 let lastUpdate = null;
 
 // Status icons for the list: only problems get an icon, so a clean row is blank. All are solid shapes (holes are cut out of the
@@ -229,7 +229,7 @@ function renderList(el) {
   // At most two buttons at the top (Scan pickup code, New customer); export and print go under the list. On phones they,
   // the icon key and the help text fold away so the list is on the first screen.
   const phone = isPhone();
-  const exportControls = `<label class="cust-export-opt" title="Also export picked-up, released and cancelled titles"><input type="checkbox" data-export-history> Include past titles</label>
+  const exportControls = `<label class="cust-export-opt" title="Also export picked-up, released and removed titles"><input type="checkbox" data-export-history> Include past titles</label>
         <button class="btn btn--ghost" type="button" data-export-all>Export all pull lists (CSV)</button>
         <button class="btn btn--ghost" type="button" data-export-customers title="One page per customer, to print and put in their bag">Print all pull lists (PDF)</button>`;
   el.innerHTML = `
@@ -741,7 +741,7 @@ async function renderCustomer(el) {
         </section>
         <section class="fold fold--compact fold--static">
           <div class="fold__head"><h2 id="cu-list">Pull List<span class="fold__note" data-list-count></span></h2>
-            <label class="cust-toggle"><input type="checkbox" data-cancelled${state.showCancelled ? ' checked' : ''}> Show cancelled</label>
+            <label class="cust-toggle"><input type="checkbox" data-cancelled${state.showCancelled ? ' checked' : ''}> Show removed</label>
             <button class="btn btn--ghost btn--small" type="button" data-export-pdf>Export PDF</button>
           </div>
           <div class="fold__body">
@@ -1042,14 +1042,14 @@ function toggleGroup(btn) {
   }
 }
 
-/** Rows grouped as Ready for pickup / Open & ordered / Not ordered / Title canceled / Past, one <tbody> each. When more than one group has
+/** Rows grouped as Ready for pickup / Open & ordered / Not ordered / Canceled / Past, one <tbody> each. When more than one group has
  *  titles each gets a heading in the accent color that folds it (Past starts folded). */
 function groupedRows(lines, c, staffNames) {
   const groups = [
     ['ready', 'Ready for pickup', (l) => l.status === 'arrived'],
     ['open', 'Open & ordered', (l) => ['open', 'ordered', 'reordered'].includes(l.status)],
     ['not_ordered', 'Not ordered', (l) => l.status === 'not_ordered'],
-    ['title_canceled', 'Title canceled', (l) => l.status === 'title_canceled'],
+    ['title_canceled', 'Canceled', (l) => l.status === 'title_canceled'],
     ['past', 'Past', (l) => !ACTIVE_STATUSES.includes(l.status) && !SET_ASIDE.includes(l.status)],
   ].map(([key, title, fn]) => [key, title, lines.filter(fn)]).filter(([, , rows]) => rows.length);
   const folded = foldedGroups();
@@ -1073,7 +1073,7 @@ function lineRow(l, c, staffNames, alt = false) {
     <td class="cl-qty"><label class="visually-hidden" for="cq-${l.id}">Copies of ${esc(l.item?.title ?? '')}</label>
       <input id="cq-${l.id}" class="cust-qty" type="number" inputmode="numeric" min="1" max="100" value="${l.quantity}" data-qty="${l.id}"></td>
     <td class="cl-status"><label class="visually-hidden" for="cs-${l.id}">Status of ${esc(l.item?.title ?? '')}</label>
-      <select id="cs-${l.id}" class="select--small" data-status="${l.id}">${Object.entries(LINE_STATUS).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select></td>
+      <select id="cs-${l.id}" class="select--small" data-status="${l.id}">${lineStatusChoices(l.status).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select></td>
     <td class="card__meta cl-by">${esc(SOURCE[l.source] ?? l.source)}</td>
     <td class="cl-rm">${l.status === 'cancelled' ? '' : `<button class="icon-btn icon-btn--remove" type="button" data-remove="${l.id}" aria-label="Remove ${esc(l.item?.title ?? '')} from pull list" title="Remove from pull list">${solidIcon('remove')}</button>`}</td>
   </tr>`;
