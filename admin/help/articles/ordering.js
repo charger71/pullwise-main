@@ -22,7 +22,7 @@ Each title on an order moves through these steps:
 3. **Ready**: in the shop and waiting for the customer (set for you when you mark it ready on **Received**).
 4. **Picked up**: the customer has it.
 
-A title can also be **released** (back to the shelf, for example after the hold time runs out) or **cancelled**. You can change any title's status by hand from the order or the customer's pull list.
+A title can also be **released** (back to the shelf, for example after the hold time runs out) or **removed** (taken off the customer's list). **Canceled** means the publisher canceled the title; it's set by the title's own status. You can change any title's status by hand from the order or the customer's pull list.
 
 ## The other Ordering tabs
 

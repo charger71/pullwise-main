@@ -5,6 +5,7 @@
 // Place Order and the exports use.
 
 import { $, esc, sortableTable, must, toast, itemName, friendlyError, fmtDate, fmtTime, fetchAll, debounce, setHint, titleLink } from '../lib.js';
+import { orderHead, aboutCells } from '../order-columns.js';
 
 const DISTRIBUTORS = { lunar: 'Lunar', prh: 'PRH', other: 'Other' };
 const KEEP_KEY = 'admin-store-order';
@@ -14,8 +15,6 @@ const SUMMARY_MS = 1200;
 /** "Thu, Nov 26" */
 const cutoffName = (foc) => fmtDate(foc, { weekday: 'short', month: 'short', day: 'numeric' });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-/** The product code the distributor goes by: Lunar's own code, else the UPC (comics) or ISBN (books). */
-const codeOf = (r) => (r.distributor === 'lunar' ? r.sku || r.upc || r.isbn : r.upc || r.isbn || r.sku) || '';
 
 function remembered() {
   try {
@@ -115,7 +114,7 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     const from = fromSeries ? 'the series’ every-issue number' : fromLast ? 'last issue’s number' : '';
     return `<tr data-item="${r.item_id}">
       <td class="card-title">${titleLink(r.item_id, name)}<span class="qty-help" data-help="${r.item_id}">${helpHtml(r)}</span><span class="admin-status admin-status--error qty-error" data-err="${r.item_id}" role="status"></span></td>
-      <td class="nowrap">${esc(codeOf(r))}</td>
+      ${aboutCells(r)}
       <td class="center card-key card-label">${r.customer_copies || '–'}</td>
       <td class="center card-key card-label"><label class="visually-hidden" for="so-q-${r.item_id}">Store copies, ${esc(name)}${from ? ` (${from})` : ''}</label><input id="so-q-${r.item_id}" class="cust-qty" type="number" inputmode="numeric" min="0" max="999" step="1" value="${r.shop_copies || (r.shop_saved ? '0' : '')}" data-qty="${r.item_id}"${from ? ` title="${from[0].toUpperCase()}${from.slice(1)}"` : ''}${needsLocation ? ' disabled' : ''}></td>
       <td class="center card-key card-label"><strong data-total="${r.item_id}">${r.total || '–'}</strong></td>
@@ -124,12 +123,12 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
 
   function drawRows() {
     const q = find.value.trim().toLowerCase();
-    const shown = q ? rows.filter((r) => `${itemName(r)} ${codeOf(r)}`.toLowerCase().includes(q)) : rows;
+    const shown = q ? rows.filter((r) => [itemName(r), r.upc, r.isbn, r.sku].filter(Boolean).join(' ').toLowerCase().includes(q)) : rows;
     const foc = focSel.value;
     list.innerHTML = `<section class="fold fold--compact fold--static">
       <div class="fold__head"><h2>Cutoff ${esc(cutoffName(foc))} · ${esc(DISTRIBUTORS[distSel.value])}<span class="fold__note">${q ? `${plural(shown.length, 'title', 'titles')} found` : 'every title, A to Z'}</span></h2></div>
       <div class="fold__body">${shown.length ? `<table class="admin-table cards cards--slim">
-        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col">UPC / SKU</th><th scope="col" class="center" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center" data-sort="num" data-first="desc">Store</th><th scope="col" class="center" data-sort="num" data-first="desc">Copies</th></tr></thead>
+        <thead><tr>${orderHead(['title', 'code', 'publisher', 'customers', 'store', 'copies'])}</tr></thead>
         <tbody>${shown.map(rowHtml).join('')}</tbody>
       </table>` : `<p class="empty">${q ? 'No titles match.' : 'No titles in this cutoff.'}</p>`}</div>
     </section>`;

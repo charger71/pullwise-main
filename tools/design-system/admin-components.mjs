@@ -291,7 +291,7 @@ Every admin list: a striped table under the slate header band, with sortable col
 - Sortable columns put \`data-sort\` on the \`<th>\`; \`sortableTable()\` adds the buttons and arrows. \`.center\` for numbers, \`.nowrap\` for dates, phones and ids.
 - **Row states** paint the \`<tr>\`, never its cells: \`tr.is-overdue\` (\`admin-danger-soft\`: overdue, failed, blocked), \`tr.is-hidden\` (muted text, faded pictures), \`tr.is-merge\` / \`tr.is-keep\` (Series merge), \`tr.is-open\` (\`admin-select-bg\`: the open order; \`aria-expanded\` goes on its View button). New states join the one row-colour block in admin.css, in priority order, without \`!important\`.
 - A status changed right in a row uses \`.select--small\`, which grows to 44px on phones.
-- Above a \`cards\` table on a screen sits \`.list-toolbar\`: a sort select (every sortable column, up or down) and the Grid / List \`view-switch\`. Grid (900px and wider) shows each row as a bordered card (\`.is-grid\`); Titles lays its cards out like its phone cards. A loading list shows a spinner over its wrap (\`data-loading\`), and Titles' headings stay sticky under the header.\n- On phones a \`cards\` table becomes AdminCardList.`,
+- Above a \`cards\` table on a screen sits \`.list-toolbar\`: a sort select (every sortable column, up or down) and the Grid / List \`view-switch\`. A list's main action (\`.toorder__actions\`: Mark ordered, Mark ready) sits left of the sort select; Received adds Select all and Clear at the start of the row (\`.ready-picks\`). Grid (900px and wider) shows each row as a bordered card (\`.is-grid\`); Titles lays its cards out like its phone cards. A loading list shows a spinner over its wrap (\`data-loading\`), and Titles' headings stay sticky under the header.\n- On phones a \`cards\` table becomes AdminCardList.`,
     html: page('AdminTable', `
 ${demo('<h3>List table'.slice(4))}
 ${h('Row states')}
@@ -358,7 +358,7 @@ The shop news form: staff write a notification and send it to every app user wit
 A state as a word in a rounded, upper-case pill: one component, a tone named for its meaning, never color alone.
 
 - \`.pill\`: \`admin-type-pill\`, \`admin-radius-pill\`, \`admin-neutral-bg\` by default (Guest order).
-- Line status: \`--open\` (\`admin-pill-open\`), \`--ordered\` (\`admin-pill-ordered\`), \`--arrived\` (\`admin-brand-accent\`), \`--picked_up\` (\`admin-pill-done\`), \`--not_ordered\` (\`admin-pill-warn\`), \`--title_canceled\` (\`admin-danger\`), \`--released\` / \`--cancelled\` (\`admin-pill-off\`).
+- Line status: \`--open\` (\`admin-pill-open\`), \`--ordered\` (\`admin-pill-ordered\`), \`--arrived\` (\`admin-brand-accent\`), \`--picked_up\` (\`admin-pill-done\`), \`--not_ordered\` (\`admin-pill-warn\`), \`--title_canceled\` (\`admin-danger\`; reads Canceled), \`--released\` / \`--cancelled\` (reads Removed; \`admin-pill-off\`).
 - Titles and roles: \`--pre_order\` and \`--coming_soon\` (\`--pill-open\`), \`--available\`, \`--low_stock\`, \`--sold_out\`, \`--canceled\` (\`admin-danger\`), \`--sale\` (\`admin-brand-primary\`), \`--clearance\` (\`admin-pill-pink\`), \`--pull\`, \`--owner\` (crown), \`--staff\` (person), \`--super\` (shield, dark with gold text), \`--failed\` (\`admin-danger\`).
 - Role pills carry a 14px **Admin action icons** glyph before the word.
 - A new state reuses a tone; a pill class with no style fails consistency.test.js.`,

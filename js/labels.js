@@ -15,10 +15,15 @@ export const ITEM_STATUS = {
   canceled: { label: 'Canceled', icon: '⊘' }, // won't come out; covers carry a red bar
 };
 
-/** Pull-list line statuses as staff see them. */
+/** Pull-list line statuses as staff see them. Canceled (title_canceled): the publisher canceled the title. Removed (cancelled): taken off this list. */
 export const LINE_STATUS = {
-  open: 'Open', ordered: 'Ordered', reordered: 'Reordered', arrived: 'Ready', picked_up: 'Picked up', released: 'Released to shelf', not_ordered: 'Not ordered', title_canceled: 'Title canceled', cancelled: 'Cancelled',
+  open: 'Open', ordered: 'Ordered', reordered: 'Reordered', arrived: 'Ready', picked_up: 'Picked up', released: 'Released to shelf', not_ordered: 'Not ordered', title_canceled: 'Canceled', cancelled: 'Removed',
 };
+
+/** The statuses staff can pick for a line. Canceled comes from the title's own status, so only a line that already has it
+    lists it. */
+export const lineStatusChoices = (current) =>
+  Object.entries(LINE_STATUS).filter(([v]) => v !== 'title_canceled' || current === v);
 
 /** Customers see their own list, so an open line is "On your list". */
 export const LINE_STATUS_CUSTOMER = { ...LINE_STATUS, open: 'On your list', not_ordered: 'Not ordered by the shop', title_canceled: 'Canceled by the publisher' };
