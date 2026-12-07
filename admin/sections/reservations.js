@@ -598,7 +598,7 @@ async function renderReady(body) {
       rows.filter(startTicked).forEach((r) => picked.add(r.item.id));
       seeded = true;
     }
-    const onlyBox = `<label class="cust-export-opt ready-picks__only" for="rd-reserved"><input type="checkbox" id="rd-reserved"${onlyReserved ? ' checked' : ''}> Only titles with copies coming</label>`;
+    const onlyBox = `<label class="cust-export-opt" for="rd-reserved"><input type="checkbox" id="rd-reserved"${onlyReserved ? ' checked' : ''}> Only titles with copies coming</label>`;
     if (!list.length) {
       // Keep the tick-box when it is what emptied the list, so it can be unticked.
       box.innerHTML = `${onlyReserved ? `<div class="admin-actions ready-picks">${onlyBox}</div>` : ''}<p class="empty">${rows.length ? 'No titles match.' : 'Nothing is releasing this week and nothing is waiting.'}</p>`;
@@ -609,10 +609,9 @@ async function renderReady(body) {
     box.innerHTML = `<section class="fold fold--static fold--compact">
         <div class="fold__head">
           <h2>Arriving This Week<span class="fold__note">${list.length} ${list.length === 1 ? 'title' : 'titles'} · ${chosen.length} ticked</span></h2>
-          <button type="button" class="btn btn--small btn--green" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button>
         </div>
         <div class="fold__body">
-        <div class="admin-actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Tick all shown</button><button type="button" class="btn btn--ghost btn--small" data-pick="none">Clear ticks</button>${onlyBox}</div>
+        <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select all</button><button type="button" class="btn btn--ghost btn--small" data-pick="none">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button></div>
       <table class="admin-table cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th><th scope="col" data-sort="title">Title</th><th scope="col" data-sort="publisher" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort="out">Out</th><th scope="col" class="col-qty" data-sort="customers" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="col-qty" data-sort="store" data-first="desc">Store</th><th scope="col" class="col-qty" data-sort="copies" data-first="desc">Copies</th></tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td class="card-lead"><input type="checkbox" data-item="${r.item.id}" aria-label="Ready: ${esc(itemName(r.item))}"${picked.has(r.item.id) ? ' checked' : ''}${coming(r) ? '' : ' disabled title="Nothing is coming for this title: no reservations or store copies on order"'}>
@@ -1545,7 +1544,7 @@ async function renderReorders(body) {
         <td class="center card-key card-label">${r.orders.size ? peopleBtn(r.item.id, r.orders.size, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '—'}</td>
         <td class="center card-action">${action === 'remove'
           ? `<button type="button" class="icon-btn icon-btn--remove" data-ro-remove="${r.item.id}" aria-label="Not re-ordering ${esc(itemName(r.item))}" title="We are not re-ordering this title">${solidIcon('skip')}</button>`
-          : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" title="The shelf copies are in the shop">Shelf copies in</button>` : ''}</td>
+          : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" aria-label="Mark received: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="The shelf copies are in the shop">${solidIcon('check', 16)} Mark received</button>` : ''}</td>
         </tr>`).join('')}</tbody>
     </table>`;
 
@@ -1669,9 +1668,9 @@ async function renderReorders(body) {
     try {
       if (btn.matches('[data-ro-received]')) {
         const r = ordered.get(Number(btn.dataset.roReceived));
-        if (!confirm(`Mark ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${itemName(r.item)} as in the shop?`)) return;
+        if (!confirm(`Mark ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${itemName(r.item)} received?`)) return;
         await must(sb.from('stock_reorders').update({ status: 'received', received_at: new Date().toISOString() }).in('id', r.stockIds).eq('status', 'ordered'));
-        toast(`${itemName(r.item)}: shelf copies in`);
+        toast(`${itemName(r.item)}: shelf copies received`);
         return void drawList();
       }
       // Read the database again so the change covers the latest re-orders, not what this page loaded earlier.

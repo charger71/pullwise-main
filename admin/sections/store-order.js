@@ -116,6 +116,7 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     return `<tr data-item="${r.item_id}">
       <td class="card-title">${titleLink(r.item_id, name)}<span class="qty-help" data-help="${r.item_id}">${helpHtml(r)}</span><span class="admin-status admin-status--error qty-error" data-err="${r.item_id}" role="status"></span></td>
       <td class="nowrap">${esc(codeOf(r))}</td>
+      <td>${esc(r.publisher ?? '')}</td>
       <td class="center card-key card-label">${r.customer_copies || '–'}</td>
       <td class="center card-key card-label"><label class="visually-hidden" for="so-q-${r.item_id}">Store copies, ${esc(name)}${from ? ` (${from})` : ''}</label><input id="so-q-${r.item_id}" class="cust-qty" type="number" inputmode="numeric" min="0" max="999" step="1" value="${r.shop_copies || (r.shop_saved ? '0' : '')}" data-qty="${r.item_id}"${from ? ` title="${from[0].toUpperCase()}${from.slice(1)}"` : ''}${needsLocation ? ' disabled' : ''}></td>
       <td class="center card-key card-label"><strong data-total="${r.item_id}">${r.total || '–'}</strong></td>
@@ -129,7 +130,7 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     list.innerHTML = `<section class="fold fold--compact fold--static">
       <div class="fold__head"><h2>Cutoff ${esc(cutoffName(foc))} · ${esc(DISTRIBUTORS[distSel.value])}<span class="fold__note">${q ? `${plural(shown.length, 'title', 'titles')} found` : 'every title, A to Z'}</span></h2></div>
       <div class="fold__body">${shown.length ? `<table class="admin-table cards cards--slim">
-        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col">UPC / SKU</th><th scope="col" class="center" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center" data-sort="num" data-first="desc">Store</th><th scope="col" class="center" data-sort="num" data-first="desc">Copies</th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" class="center" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center" data-sort="num" data-first="desc">Store</th><th scope="col" class="center" data-sort="num" data-first="desc">Copies</th></tr></thead>
         <tbody>${shown.map(rowHtml).join('')}</tbody>
       </table>` : `<p class="empty">${q ? 'No titles match.' : 'No titles in this cutoff.'}</p>`}</div>
     </section>`;

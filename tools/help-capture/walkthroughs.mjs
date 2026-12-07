@@ -89,7 +89,7 @@ export const WALKTHROUGHS = [
       { say: 'On new-release day, open Ordering → Received.', click: tab('Received'), shot: 'received' },
       { say: 'Every title out this week is listed, with the copies customers reserved and the store ordered.', point: '#section [data-ready] table' },
       { say: 'Only titles with copies coming hides the rest.', click: '#rd-reserved' },
-      { say: 'Tick what came in: Tick all shown, then untick anything that didn’t arrive.', click: '#section button:has-text("Tick all shown")' },
+      { say: 'Tick what came in: Select all, then untick anything that didn’t arrive.', click: '#section button:has-text("Select all")' },
       { say: 'Then Mark … ready. Customers see their books as ready for pickup.', point: '#section [data-go]', shot: 'received-mark-ready', highlight: '#section [data-go]' },
       { say: 'Re-order is for titles past their cutoff, like trades that stay in print.', click: tab('Re-order'), shot: 'reorder' },
     ],

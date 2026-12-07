@@ -9,7 +9,7 @@ Open **Ordering → Received**.
 ![Ordering → Received](received)
 
 1. Every title releasing this week is listed, with the copies customers reserved and the store's own copies on order. Tick **Only titles with copies coming** to hide the rest.
-2. Tick what came in. Titles out this week that have copies coming start ticked; **Tick all shown** and **Clear ticks** help with the rest. Untick anything that didn't arrive or came up short.
+2. Tick what came in. Titles out this week that have copies coming start ticked; **Select all** and **Clear** help with the rest. Untick anything that didn't arrive or came up short.
 3. Click **Mark … ready**.
 
 ![The Mark ready button](received-mark-ready)
