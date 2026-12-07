@@ -194,6 +194,8 @@ const SHOP_NOTE = {
   'on-sold-out': 'Text on shop-sold-out.',
   'swipe-remove': 'The Remove a swipe uncovers on a My List row in the app: the same red on every page, with shop-on-swipe-remove text.',
   'on-swipe-remove': 'Text on shop-swipe-remove.',
+  canceled: 'A canceled title: its badge and the bar across its cover, the same red on every page, with shop-on-canceled text.',
+  'on-canceled': 'Text on shop-canceled.',
 };
 
 const DERIVED = {
@@ -213,7 +215,7 @@ const SHOP_PAIRS = {
   ink: ['paper', 'surface', 'raised'], cream: ['paper', 'surface'], teal: ['paper', 'surface'],
   error: ['paper', 'surface'], ok: ['paper', 'surface'], 'on-primary': ['brand-primary'],
   paper: ['teal', 'ok', 'warn', 'clearance'],
-  'on-accent': ['gold'], 'gold-text': ['paper', 'surface'], 'on-sold-out': ['sold-out'], 'on-swipe-remove': ['swipe-remove'], violet: ['paper'],
+  'on-accent': ['gold'], 'gold-text': ['paper', 'surface'], 'on-sold-out': ['sold-out'], 'on-swipe-remove': ['swipe-remove'], 'on-canceled': ['canceled'], violet: ['paper'],
 };
 
 export function shopTokens() {

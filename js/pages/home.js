@@ -76,7 +76,7 @@ async function loadHome() {
     soft('fresh', getItems({ statuses: ['new_this_wednesday', 'just_arrived'], order: 'released', limit: SHELF })),
     // Whatever came out most recently tops up the shelf when this week's books are few or not imported yet.
     soft('fresh', getItems({ statuses: IN_STORE, order: 'released', limit: SHELF })),
-    soft('picks', getItems({ staffPick: true, excludeStatuses: ['sold_out'], limit: SHELF })),
+    soft('picks', getItems({ staffPick: true, excludeStatuses: ['sold_out', 'canceled'], limit: SHELF })),
     soft('events', getEvents({ from: new Date().toISOString() }).then((rows) => rows.filter((e) => !e.cancelled_at))),
     soft('news', getPosts(3)),
     ...SHELVES.flatMap(({ id, slug }) => [

@@ -4,7 +4,7 @@
 //   POST  x-cron-secret: <CRON_SECRET>  { "mode": "send" }   the hourly tick (public.push_notify_tick): one notice per
 //           customer for books newly ready for pickup, one for titles their follows added since the last, a reminder
 //           for books still waiting (after a week, and near the end of the hold), one the day before the last
-//           day to change the list, and one when titles they asked about ("tell me when it's in") are in the shop
+//           day to change the list, one when reserved titles were canceled by the publisher, and one when titles they asked about ("tell me when it's in") are in the shop
 //   POST  Authorization: Bearer <customer>  { "mode": "test" }   a test notice to the signed-in customer's own devices
 //   POST  x-cron-secret  { "mode": "chat", "conversation_id" }   a visitor wrote in live chat: tell every staff device
 //           that turned chat notifications on (public.chat_message_push asks, at most every 5 minutes for a chat)
@@ -25,7 +25,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
-import { arrivalMessage, newTitlesMessage, pickupReminderMessage, cutoffMessage, inStockMessage, IN_STOCK, testMessage, staffChatMessage, staffTestMessage, chatReplyMessage, checkNews, newsMessage, NEWS_AT_ONCE, eachAtOnce, notificationIcon, subscriptionGone, shopToday, addDays, focsChangingOn, pickupDue } from './messages.js';
+import { arrivalMessage, newTitlesMessage, pickupReminderMessage, cutoffMessage, inStockMessage, IN_STOCK, canceledMessage, CANCEL_WAIT_MS, CANCEL_STALE_MS, testMessage, staffChatMessage, staffTestMessage, chatReplyMessage, checkNews, newsMessage, NEWS_AT_ONCE, eachAtOnce, notificationIcon, subscriptionGone, shopToday, addDays, focsChangingOn, pickupDue } from './messages.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -263,7 +263,7 @@ async function sendAll() {
   const byCustomer = new Map<number, Device[]>();
   for (const d of devices) byCustomer.set(d.customer_id!, [...(byCustomer.get(d.customer_id!) ?? []), d]);
   const ids = [...byCustomer.keys()];
-  const out = { customers: ids.length, arrivals: 0, newTitles: 0, pickupReminders: 0, cutoffReminders: 0, inStock: 0, sent: 0, failed: 0, errors: [] as string[] };
+  const out = { customers: ids.length, arrivals: 0, newTitles: 0, pickupReminders: 0, cutoffReminders: 0, inStock: 0, canceled: 0, sent: 0, failed: 0, errors: [] as string[] };
   const today = shopToday(shop.timezone || 'America/New_York');
   const holdDays = shop.hold_days ?? 30;
   const changeDay = addDays(today, 1); // remind the day before the last day to change
@@ -286,12 +286,16 @@ async function sendAll() {
       .in('customer_id', chunk)
       .in('item.status', IN_STOCK)
       .order('id');
-    const [arrived, added, closing, inNow] = await Promise.all([
+    const [arrived, added, closing, inNow, canceled] = await Promise.all([
       lineQuery().eq('status', 'arrived'), // all of them: the new ones are announced, and the count goes on the icon
       lineQuery().eq('status', 'open').in('source', NEW_SOURCES).gt('created_at', since),
       lineQuery().eq('status', 'open').in('item.foc_date', cutoffFocs), // changes close tomorrow
       alerts,
+      lineQuery().eq('status', 'title_canceled').is('cancel_pushed_at', null)
+        .lte('canceled_at', new Date(Date.now() - CANCEL_WAIT_MS).toISOString())
+        .gte('canceled_at', new Date(Date.now() - CANCEL_STALE_MS).toISOString()),
     ]);
+    if (canceled.error) throw canceled.error;
     if (inNow.error) throw inNow.error;
     if (arrived.error) throw arrived.error;
     if (added.error) throw added.error;
@@ -312,6 +316,18 @@ async function sendAll() {
         if (r.sent || !r.retry) {
           const { error } = await admin.from('reservations').update({ arrival_pushed_at: new Date().toISOString() }).in('id', ready.map((l) => l.id));
           if (error) out.errors.push(`customer ${c.id} arrivals: ${error.message}`);
+        }
+      }
+      // Canceled by the publisher (with the "books are ready" switch: both are about books they reserved)
+      const gone = c.push_arrivals ? linesOf(canceled.data, c.id) : [];
+      if (gone.length) {
+        const r = await sendTo(mine, { ...canceledMessage(gone), icon });
+        out.canceled++;
+        out.sent += r.sent;
+        out.failed += r.failed;
+        if (r.sent || !r.retry) {
+          const { error } = await admin.from('reservations').update({ cancel_pushed_at: new Date().toISOString() }).in('id', gone.map((l) => l.id)).eq('status', 'title_canceled');
+          if (error) out.errors.push(`customer ${c.id} canceled: ${error.message}`);
         }
       }
       // New from what they follow, since the last notice (or a day back, for a customer who has never had one)

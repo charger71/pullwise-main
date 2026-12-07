@@ -6,7 +6,7 @@
 
 import { addDays } from '../js/dates.js';
 
-const NEVER_HELD = new Set(['cancelled', 'not_ordered']); // the customer backed out, or the shop never ordered it
+const NEVER_HELD = new Set(['cancelled', 'not_ordered', 'title_canceled']); // the customer backed out, the shop never ordered it, or it won't come out
 const DAY_MS = 86400000;
 
 const median = (nums) => {

@@ -8,7 +8,7 @@ export default String.raw`
 
 New titles arrive every hour from the Pullwise catalog, which brings in the Lunar and Penguin Random House lists for every shop. Incentive and ratio covers are never added. For anything the catalog doesn't carry, an owner can import a sheet on [Import](#help/import), or you can add a title by hand.
 
-Your own changes (shop price, status, category, staff pick, hidden) are never overwritten by the catalog.
+Your own changes (shop price, status, category, staff pick, hidden) are never overwritten by the catalog, with one exception: when the catalog marks a title **Canceled**, it becomes Canceled in your shop too.
 
 ## The tabs
 
@@ -23,6 +23,7 @@ Your own changes (shop price, status, category, staff pick, hidden) are never ov
 Click a title to see everything about it. From there you can:
 
 - change its **status** or **category**, or fix the **cover** or **price**;
+- mark it **Canceled** (a status) when it won't come out after all. A red bar goes across its cover, and it leaves pre-orders and your distributor orders. Customers who reserved it keep it on their pull list, marked Canceled by the publisher, and hear about it once in the next weekly email and in an app notification (an hour or more later, so a mistake can be changed back). Change the status back and their copies come back too;
 - mark it a **Staff Pick** (shown on your homepage);
 - **Hide** it from the website. Regular staff can hide a title; only owners can delete one.
 - see **Who ordered** it, and **Add to a pull list** for a customer who asks for it: find them by name, phone, email or #pickup code, choose the copies and press **Add**. A pre-order goes on their pull list as usual; a title that's already out goes on as a re-order (see [Re-order](#help/receiving)).

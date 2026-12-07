@@ -621,9 +621,10 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <div class="sg-demo"><div class="sg-row">
               <img class="thumb" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23c8ced6%22/%3E%3C/svg%3E" alt="">
               <a class="thumb thumb--fix" href="#tables" aria-label="Find a cover"><span>Fix</span></a>
+              <span class="thumb-box"><img class="thumb" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23c8ced6%22/%3E%3C/svg%3E" alt=""><span class="canceled-bar" aria-hidden="true"><span>Canceled</span></span></span>
               <img class="thumb thumb--sm" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23c8ced6%22/%3E%3C/svg%3E" alt="">
             </div></div>
-            <p class="admin-hint mt-8"><code>thumb</code> is a cover at list size (96×144); <code>thumb--fix</code> stands in when a title has no cover and links to a cover search; <code>thumb--sm</code> is for dense lists (Dashboard → Most Reserved, Series).</p>
+            <p class="admin-hint mt-8"><code>thumb</code> is a cover at list size (96×144); <code>thumb--fix</code> stands in when a title has no cover and links to a cover search; <code>thumb-box</code> around either one holds <code>canceled-bar</code>, the red bar across a canceled title’s cover (the status beside it says Canceled in words); <code>thumb--sm</code> is for dense lists (Dashboard → Most Reserved, Series).</p>
           </div>
           <div class="sg-item" data-code>
             <h3>Empty state</h3>
@@ -692,6 +693,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
               <span class="pill pill--arrived">Arrived</span>
               <span class="pill pill--picked_up">Picked up</span>
               <span class="pill pill--not_ordered">Not ordered</span>
+              <span class="pill pill--title_canceled">Title canceled</span>
               <span class="pill pill--released">Released</span>
               <span class="pill pill--cancelled">Cancelled</span>
             </div></div>
@@ -704,6 +706,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
               <span class="pill pill--available">Available</span>
               <span class="pill pill--low_stock">Low stock</span>
               <span class="pill pill--sold_out">Sold out</span>
+              <span class="pill pill--canceled">Canceled</span>
               <span class="pill pill--sale">Sale</span>
               <span class="pill pill--clearance">Clearance</span>
               <span class="pill pill--pull">Pull list</span>

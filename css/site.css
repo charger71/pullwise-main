@@ -61,6 +61,8 @@
   --on-sold-out: #d6cdbf;
   --swipe-remove: #b3261e;    /* the Remove a swipe uncovers in the app's My List: the same red on every page */
   --on-swipe-remove: #fff;    /* its label (6.5:1) */
+  --canceled: #c21a1a;        /* a canceled title's badge and the bar across its cover: red on every page, whatever the shop's colors */
+  --on-canceled: #fff;        /* its word (6:1) */
   --focus: var(--teal);
 
   --font-display: 'Archivo Black', 'Arial Black', sans-serif;
@@ -770,6 +772,11 @@ address { font-style: normal; margin-bottom: 1em; }
   color: var(--muted);
   font-size: var(--fs-base);
 }
+/* A canceled title's cover: a red bar corner to corner, its word sized to the cover (cqw), from a list row to the details window. */
+.cover-canceled { position: relative; display: block; flex: none; }
+.cover-canceled > img.cover { display: block; }
+.canceled-bar { position: absolute; inset: 0; overflow: hidden; container-type: inline-size; border-radius: inherit; pointer-events: none; }
+.canceled-bar > span { position: absolute; top: 50%; left: 50%; width: 200%; padding-block: 4cqw; transform: translate(-50%, -50%) rotate(-45deg); background: var(--canceled); color: var(--on-canceled); font: 800 15cqw/1 var(--font-body); letter-spacing: .06em; text-align: center; text-transform: uppercase; }
 /* ---------- Status badges (icon + text, never color alone) ---------- */
 .badge {
   display: inline-flex;
@@ -789,6 +796,7 @@ address { font-style: normal; margin-bottom: 1em; }
 .badge--available { background: var(--ok); }
 .badge--just_arrived, .badge--new_this_wednesday { background: var(--gold); color: var(--on-accent); }
 .badge--sold_out { background: var(--sold-out); color: var(--on-sold-out); }
+.badge--canceled { background: var(--canceled); color: var(--on-canceled); }
 .badge--backorder { background: var(--cream); }
 .badge--pre_order, .badge--coming_soon { background: var(--teal); }
 .badge--low_stock { background: var(--warn); }
@@ -1026,7 +1034,7 @@ a.card__title-open { text-decoration: none; } /* a series card's title links to 
 .title-modal__zoom { display: block; cursor: zoom-in; }
 .title-modal__zoom:hover .cover { filter: brightness(1.08); }
 .title-modal__covers { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-6); justify-content: center; padding: 0; margin: var(--sp-12) 0 var(--sp-4); }
-.title-modal__thumb { display: block; width: 52px; aspect-ratio: 6.625 / 10.25; padding: 0; background: var(--raised); border: 2px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; overflow: hidden; color: var(--muted); }
+.title-modal__thumb { position: relative; display: block; width: 52px; aspect-ratio: 6.625 / 10.25; padding: 0; background: var(--raised); border: 2px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; overflow: hidden; color: var(--muted); }
 .title-modal__thumb img { width: 100%; height: 100%; object-fit: cover; }
 .title-modal__thumb.is-on { border-color: var(--gold-text); }
 .title-modal__thumb:hover { border-color: var(--teal); }
@@ -1368,6 +1376,7 @@ details > div { padding: 0 var(--sp-16) var(--sp-14); }
 .account-line__status { flex: none; font-size: var(--fs-sm); font-weight: 700; text-align: right; }
 .account-line__status--arrived { color: var(--ok); }
 .account-line__status--not_ordered { color: var(--gold-text); }
+.account-line__status--title_canceled { color: var(--error); }
 .account-past { margin-top: var(--sp-16); }
 /* My Pull List → Export my comics */
 .account-export__actions { display: flex; flex-wrap: wrap; gap: var(--sp-12); }

@@ -114,6 +114,22 @@ export function pickupReminderMessage(lines, { stage, holdUntil, shopName = '', 
   };
 }
 
+// A cancellation is announced after an hour (one set by mistake can be changed back first), and not once it's two weeks
+// old (a device turned on since). The hourly tick (push_notify_tick) checks the same.
+export const CANCEL_WAIT_MS = 36e5;
+export const CANCEL_STALE_MS = 14 * 864e5;
+
+/** Reserved titles the publisher canceled. */
+export function canceledMessage(lines) {
+  const names = titles(lines);
+  return {
+    title: names.length === 1 ? 'Canceled by the publisher' : `${names.length} titles canceled by the publisher`,
+    body: `${nameList(names)} won’t be coming out.`,
+    url: linkFor(lines, names),
+    tag: 'canceled',
+  };
+}
+
 /** "6:00 PM" from the settings row's reservations_close_time ('18:00:00'), or '' for midnight (the end of the day). */
 export const closeTimeLabel = (time) => {
   const m = /^(\d{2}):(\d{2})/.exec(time ?? '');

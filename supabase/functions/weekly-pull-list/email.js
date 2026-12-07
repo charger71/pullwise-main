@@ -72,6 +72,7 @@ export function sections(lines, { today, holdDays = 30, follows = [], closeDay =
   const ready = [];
   const soon = [];
   const later = [];
+  const canceled = []; // the caller passes only the ones to tell about now (index.ts tellCanceled)
   const weekAhead = addDays(today, 6); // Thursday through next Wednesday
   const weekAgo = addDays(today, -7);
   for (const l of lines) {
@@ -97,15 +98,18 @@ export function sections(lines, { today, holdDays = 30, follows = [], closeDay =
       if (l.id && entry.isNew && entry.changeBy && l.status === 'open' && ['series', 'artist'].includes(l.source)) entry.skipId = l.id;
       if (l.status !== 'reordered' && l.item.release_date && l.item.release_date <= weekAhead) soon.push(entry);
       else later.push(entry);
+    } else if (l.status === 'title_canceled') {
+      canceled.push({ ...entry, id: l.id, out: null, isNew: false, note: 'won’t be coming out' });
     }
   }
-  if (!ready.length && !soon.length && !later.length) return null;
+  if (!ready.length && !soon.length && !later.length && !canceled.length) return null;
   const series = followedSeries(follows);
   const byTitle = (a, b) => a.title.localeCompare(b.title) || (a.variant ?? '').localeCompare(b.variant ?? '');
   ready.sort((a, b) => (a.holdUntil ?? '9').localeCompare(b.holdUntil ?? '9') || byTitle(a, b));
   soon.sort((a, b) => (a.out ?? '9').localeCompare(b.out ?? '9') || byTitle(a, b));
   later.sort((a, b) => (a.out ?? '9').localeCompare(b.out ?? '9') || byTitle(a, b));
-  return { ready, soon, later, series };
+  canceled.sort(byTitle);
+  return { ready, soon, later, canceled, series };
 }
 
 /** Discount tier for a series count: { pct, line } where line says what they have and what the next tier needs ('' when no series). */
@@ -251,6 +255,7 @@ export function subject(sec, shopName) {
   const parts = [];
   if (sec.ready.length) parts.push(`${sec.ready.length} ready for pickup`);
   if (sec.soon.length) parts.push(`${sec.soon.length} coming this week`);
+  if (!parts.length && !sec.later.length && sec.canceled?.length) parts.push(`${sec.canceled.length} canceled by the publisher`);
   if (!parts.length) parts.push(`${plural(sec.later.length, 'title')} coming up`);
   return `Your ${shopName} pull list: ${parts.join(', ')}`;
 }
@@ -306,6 +311,7 @@ const SECTION_TITLES = {
   ready: 'Ready for pickup',
   soon: 'Coming this week',
   later: 'Coming up',
+  canceled: 'Canceled by the publisher',
 };
 
 /** @returns {{ subject: string, html: string, text: string }} */
@@ -319,9 +325,9 @@ export function build({ customer, sections: sec, shop, today, manageUrl, unsubsc
   const appUrl = manageUrl.replace(/\/account\.html$/, '/app'); // the shop's pull list app, next to the account page
   const shipNote = customer.ship_arrivals ? 'We’ll ship your ready books to the address on your profile.' : null;
 
-  const showCovers = anyCover([...sec.ready, ...sec.soon, ...sec.later], siteUrl, mediaBase, storageBase);
+  const showCovers = anyCover([...sec.ready, ...sec.soon, ...sec.later, ...(sec.canceled ?? [])], siteUrl, mediaBase, storageBase);
   const block = (key) => {
-    if (!sec[key].length) return '';
+    if (!sec[key]?.length) return '';
     const rows = sec[key]
       .map((e) => {
         const l = line(e, key);
@@ -335,14 +341,14 @@ export function build({ customer, sections: sec, shop, today, manageUrl, unsubsc
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`;
   };
 
-  const html = `<!doctype html><html lang="en"><head>${emailHead(look, subj)}</head><body class="pw-page" style="margin:0;background:${look.page}">${preheader(sec.ready.length ? `${titlesBlurb(sec.ready)} ${sec.ready.length === 1 ? 'is' : 'are'} ready for pickup at ${shop.shop_name}` : sec.soon.length ? `Coming this week: ${titlesBlurb(sec.soon)}` : `Coming up: ${titlesBlurb(sec.later)}`)}
+  const html = `<!doctype html><html lang="en"><head>${emailHead(look, subj)}</head><body class="pw-page" style="margin:0;background:${look.page}">${preheader(sec.ready.length ? `${titlesBlurb(sec.ready)} ${sec.ready.length === 1 ? 'is' : 'are'} ready for pickup at ${shop.shop_name}` : sec.soon.length ? `Coming this week: ${titlesBlurb(sec.soon)}` : sec.later.length ? `Coming up: ${titlesBlurb(sec.later)}` : `Canceled by the publisher: ${titlesBlurb(sec.canceled ?? [])}`)}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="pw-page" style="background:${look.page}"><tr><td align="center" class="pw-outer" style="padding:16px">
     <table role="presentation" width="600" cellpadding="0" cellspacing="0" class="pw-body" style="max-width:600px;width:100%;background:${look.body};border-radius:6px">
       ${header(shop, look)}
       <tr><td class="pw-pad" style="padding:24px">
         <p class="pw-text" style="margin:0 0 8px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">${esc(hello)}</p>
         <p class="pw-text" style="margin:0;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">Here’s your pull list for the week of ${esc(dayLabel(today, { month: 'long', day: 'numeric' }))}.${shipNote ? ` ${esc(shipNote)}` : ''}</p>
-        ${block('ready')}${block('soon')}${block('later')}
+        ${block('ready')}${block('soon')}${block('later')}${block('canceled')}
         ${tier.line ? `<p class="pw-text" style="margin:20px 0 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}"><strong>${esc(tier.line)}</strong></p>` : ''}
         <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">Log in to edit your pull list</a></p>
         <p class="pw-muted" style="margin:12px 0 0;text-align:center;font:13px/1.4 Arial,Helvetica,sans-serif;color:${look.muted}">Change quantities, remove titles, or follow a series or artist. Changes close at ${esc(closesWhen(shop))} before each order cutoff.</p>
@@ -356,10 +362,10 @@ export function build({ customer, sections: sec, shop, today, manageUrl, unsubsc
   </td></tr></table></body></html>`;
 
   const textBlock = (key) =>
-    sec[key].length
+    sec[key]?.length
       ? `${SECTION_TITLES[key].toUpperCase()} (${sec[key].length})\n${sec[key].map((e) => { const l = line(e, key); return `- ${l.head}${l.bits ? `\n  ${l.bits}` : ''}${skipUrl && e.skipId ? `\n  Skip this one: ${skipUrl(e.skipId)}` : ''}`; }).join('\n')}\n\n`
       : '';
-  const text = `${hello}\n\nHere’s your pull list for the week of ${dayLabel(today, { month: 'long', day: 'numeric' })}.${shipNote ? ` ${shipNote}` : ''}\n\n${textBlock('ready')}${textBlock('soon')}${textBlock('later')}${tier.line ? `${tier.line}\n\n` : ''}Log in to edit your pull list: ${manageUrl}\n\n${app ? `On your phone? Get ${shop.shop_name}’s app (your list in one tap, and a notification when your books are in): ${appUrl}\n\n` : ''}--\n${shop.shop_name}${addr.length ? `, ${addr.join(', ')}` : ''}${shop.phone ? `, ${shop.phone}` : ''}\nUnsubscribe: ${unsubscribeUrl}\n`;
+  const text = `${hello}\n\nHere’s your pull list for the week of ${dayLabel(today, { month: 'long', day: 'numeric' })}.${shipNote ? ` ${shipNote}` : ''}\n\n${textBlock('ready')}${textBlock('soon')}${textBlock('later')}${textBlock('canceled')}${tier.line ? `${tier.line}\n\n` : ''}Log in to edit your pull list: ${manageUrl}\n\n${app ? `On your phone? Get ${shop.shop_name}’s app (your list in one tap, and a notification when your books are in): ${appUrl}\n\n` : ''}--\n${shop.shop_name}${addr.length ? `, ${addr.join(', ')}` : ''}${shop.phone ? `, ${shop.phone}` : ''}\nUnsubscribe: ${unsubscribeUrl}\n`;
 
   return { subject: subj, html, text };
 }

@@ -1,10 +1,10 @@
 // The catalog sync itself, without any Deno or Supabase specifics, so Node can test it (sync.test.js).
 // index.ts wires it to the shop's database and the catalog's public REST API.
 
-/** Catalog columns copied to the shops (category comes through as its slug). */
+/** Catalog columns copied to the shops (category comes through as its slug; of the statuses, only Canceled carries over). */
 export const FIELDS = [
   'id', 'title', 'issue_number', 'variant', 'publisher', 'retail_price', 'foc_date', 'release_date', 'upc', 'isbn',
-  'creators', 'mature', 'description', 'cover_url', 'cover_thumb_url', 'distributor', 'sku', 'badges', 'updated_at',
+  'creators', 'mature', 'description', 'cover_url', 'cover_thumb_url', 'distributor', 'sku', 'badges', 'status', 'updated_at',
 ];
 export const PAGE_SIZE = 500;
 

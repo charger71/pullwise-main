@@ -6,7 +6,7 @@ Pullwise emails customers for you. **Emails** is where you set when, check how t
 
 ## The emails
 
-- **The weekly pull list email**: what's ready for pickup, what's coming this week and what's coming up, with a link to change their list. Sent at the day and time you set.
+- **The weekly pull list email**: what's ready for pickup, what's coming this week, what's coming up and any reserved titles canceled by the publisher, with a link to change their list. Sent at the day and time you set.
 - **"Your books are in"**: sent to customers whose newly arrived titles haven't been announced yet, within the sending hours you set.
 - **Pickup reminder and pause emails**: only when pausing is on. Their words are set in **Shop Settings → Pickups & Accounts**.
 

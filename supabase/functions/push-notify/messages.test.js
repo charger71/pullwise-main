@@ -1,6 +1,6 @@
 // node supabase/functions/push-notify/messages.test.js
 import assert from 'node:assert/strict';
-import { closeTimeLabel, itemTitle, nameList, arrivalMessage, newTitlesMessage, testMessage, notificationIcon, subscriptionGone, addDays, shopToday, dayLabel, lastChangeDay, focsChangingOn, pickupDue, pickupReminderMessage, cutoffMessage, inStockMessage, IN_STOCK, staffChatMessage, staffTestMessage, chatReplyMessage, charCount, validNewsUrl, checkNews, newsMessage, eachAtOnce, NEWS_AT_ONCE } from './messages.js';
+import { closeTimeLabel, itemTitle, nameList, arrivalMessage, newTitlesMessage, testMessage, notificationIcon, subscriptionGone, addDays, shopToday, dayLabel, lastChangeDay, focsChangingOn, pickupDue, pickupReminderMessage, cutoffMessage, inStockMessage, IN_STOCK, canceledMessage, staffChatMessage, staffTestMessage, chatReplyMessage, charCount, validNewsUrl, checkNews, newsMessage, eachAtOnce, NEWS_AT_ONCE } from './messages.js';
 
 const line = (title, issue, id) => ({ item: { id, title, issue_number: issue } });
 
@@ -86,6 +86,11 @@ assert.match(cutoffMessage([line('Saga', '72')], '2026-11-07', '18:00:00').body,
 assert.equal(closeTimeLabel(null), '');
 assert.equal(closeTimeLabel('09:30:00'), '9:30 AM');
 assert.equal('badge' in cut, false);
+
+// Canceled by the publisher
+assert.deepEqual(canceledMessage([line('Saga', '72', 5), line('Saga', '72', 6)]), { title: 'Canceled by the publisher', body: 'Saga #72 won’t be coming out.', url: '/app?title=5#list', tag: 'canceled' });
+assert.equal(canceledMessage([line('A', '1'), line('B', '1'), line('C', '1')]).title, '3 titles canceled by the publisher');
+assert.equal(canceledMessage([line('A', '1'), line('B', '1'), line('C', '1')]).body, 'A #1, B #1 and 1 more won’t be coming out.');
 
 // In stock again
 const inOne = inStockMessage([{ id: 9, title: 'Saga', issue_number: '1' }], 'Area71');

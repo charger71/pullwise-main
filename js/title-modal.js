@@ -6,7 +6,7 @@ import { getItem, getVariants, getTopReserved, getSettings, getCategories } from
 import { seriesHref } from './follow-link.js';
 import { SITE_URL } from './config.js';
 import { titleUrl, releaseIcs, releaseGoogleLink } from './ics.js';
-import { $, esc, badge, price, fmtDate, itemTitle, cover, cutoffPassed, shopToday, isPhone, focusBackOnClose, motionMs } from './site.js';
+import { $, esc, badge, price, fmtDate, itemTitle, cover, CANCELED_BAR, cutoffPassed, shopToday, isPhone, focusBackOnClose, motionMs } from './site.js';
 import { prefersReducedMotion } from './util.js';
 import * as pull from './customer.js';
 import { buzzOnCross, haptic } from './app-device.js';
@@ -36,7 +36,7 @@ const REORDER_SLUGS = ['trades', 'omnibuses'];
 let reorderCats = null; // category id → slug for those, once loaded
 const UPCOMING = ['pre_order', 'coming_soon']; // not out yet
 const AVAILABILITY = 'Anything ordered after the pre-order depends on the publisher’s availability, so we can’t promise a copy.';
-const canReorder = (item) => Boolean(reorderCats?.get(item.category_id)) && item.status !== 'pre_order';
+const canReorder = (item) => Boolean(reorderCats?.get(item.category_id)) && !['pre_order', 'canceled'].includes(item.status);
 const reorderHtml = (item) => {
   const action = !pull.isSignedIn()
     ? `<a class="btn btn--primary" href="account.html">Sign in to order a copy</a>`
@@ -74,6 +74,7 @@ const paragraphs = (text) =>
 
 function details(item) {
   const open = item.status === 'pre_order' && !cutoffPassed(item);
+  const canceled = item.status === 'canceled';
   const people = creatorNames(item).slice(0, 10);
   const meta = [item.publisher, price(item.price), item.mature && 'Mature readers'].filter(Boolean);
   const when = item.release_date ? fmtDate(item.release_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
@@ -84,12 +85,12 @@ function details(item) {
     ${item.variant ? `<p class="card__variant">${esc(item.variant)}</p>` : ''}
     <p class="card__meta">${meta.map(esc).join(' · ')}</p>
     ${item.series_key && item.issue_number ? `<p class="title-modal__series"><a href="${esc(seriesHref(item.series_key))}">See every issue of this series</a></p>` : ''}
-    ${when ? `<p class="title-modal__when"><strong>${item.release_date > shopToday() ? 'Out' : 'Released'}</strong> ${esc(when)}</p>` : ''}
-    ${item.release_date > shopToday() ? `<p class="title-modal__cal"><span>Add to calendar:</span> <a href="#" data-title-ics>Apple / .ics</a> <a href="${esc(releaseGoogleLink(item, shopName))}" target="_blank" rel="noopener">Google</a></p>` : ''}
+    ${when && !canceled ? `<p class="title-modal__when"><strong>${item.release_date > shopToday() ? 'Out' : 'Released'}</strong> ${esc(when)}</p>` : ''}
+    ${item.release_date > shopToday() && !canceled ? `<p class="title-modal__cal"><span>Add to calendar:</span> <a href="#" data-title-ics>Apple / .ics</a> <a href="${esc(releaseGoogleLink(item, shopName))}" target="_blank" rel="noopener">Google</a></p>` : ''}
     ${UPCOMING.includes(item.status) ? focLabel(item) : ''}
     ${open ? `<div class="card__foot">${reserveButton(item)}${variantsButton(item)}</div>${followButton(item)}` : ''}
     ${alertHtml(item)}
-    ${canReorder(item) ? reorderHtml(item) : item.status === 'coming_soon' ? `<p class="notice">Missed the pre-order? Ask us and we’ll try to order a copy for you. ${AVAILABILITY}</p>` : !UPCOMING.includes(item.status) ? '<p class="notice">In-store titles can’t be held or reserved: first to pay gets it. Want a guaranteed copy of something upcoming? <a href="pre-orders.html">Pre-order it</a>.</p>' : ''}
+    ${canceled ? '<p class="notice">Canceled by the publisher. This title won’t be coming out.</p>' : canReorder(item) ? reorderHtml(item) : item.status === 'coming_soon' ? `<p class="notice">Missed the pre-order? Ask us and we’ll try to order a copy for you. ${AVAILABILITY}</p>` : !UPCOMING.includes(item.status) ? '<p class="notice">In-store titles can’t be held or reserved: first to pay gets it. Want a guaranteed copy of something upcoming? <a href="pre-orders.html">Pre-order it</a>.</p>' : ''}
     ${item.description ? `<div class="title-modal__desc">${paragraphs(item.description)}</div>` : ''}
     ${people.length ? `<ul class="chips" aria-label="Creators">${people.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>` : ''}
     ${item.isbn ? `<p class="card__meta">ISBN ${esc(item.isbn)}</p>` : ''}
@@ -176,9 +177,9 @@ function render() {
     covers.length > 1
       ? `<ul class="title-modal__covers" aria-label="Covers of ${esc(itemTitle(item))}">${covers
           .map(
-            (v) => `<li><button type="button" class="title-modal__thumb${v.id === item.id ? ' is-on' : ''}" data-title-switch="${v.id}" aria-pressed="${v.id === item.id}" aria-label="${esc(v.variant || 'Main cover')}">${
+            (v) => `<li><button type="button" class="title-modal__thumb${v.id === item.id ? ' is-on' : ''}" data-title-switch="${v.id}" aria-pressed="${v.id === item.id}" aria-label="${esc(v.variant || 'Main cover')}${v.status === 'canceled' ? ' (canceled)' : ''}">${
               v.cover_url ? `<img src="${esc(v.cover_thumb_url || v.cover_url)}" alt="" loading="lazy" decoding="async">` : '<span class="title-modal__nocover" aria-hidden="true">?</span>'
-            }</button></li>`,
+            }${v.status === 'canceled' ? CANCELED_BAR : ''}</button></li>`,
           )
           .join('')}</ul><p class="card__meta">${covers.length} covers</p>`
       : '';
