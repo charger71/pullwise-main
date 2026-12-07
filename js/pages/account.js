@@ -564,6 +564,7 @@ const BY = { customer: 'by you', guest: 'by you', staff: 'by the shop', system: 
 const SOURCE_NOTE = { variant: 'Added with all covers', series: 'You follow this series', artist: 'You follow this artist', staff: 'Added by the shop' };
 
 const LIVE = ['open', 'ordered', 'reordered', 'arrived'];
+const SET_ASIDE = ['not_ordered', 'title_canceled']; // not coming: each has its own group under the list
 const PAST_SHOWN = 100; // picked up, released and so on: the most recent
 
 // Open lines can be changed until the order cutoff (the close day and time before FOC, settings); after that, call the shop.
@@ -583,12 +584,12 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
   const lineQuery = () =>
     sb
       .from('reservations')
-      .select('id,quantity,status,source,arrived_on,created_at,updated_at,updated_via,item:items(id,title,issue_number,variant,publisher,price,series_key,release_date,foc_date,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
+      .select('id,quantity,status,source,arrived_on,created_at,updated_at,updated_via,item:items(id,title,issue_number,variant,publisher,price,series_key,release_date,foc_date,status,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
       .eq('order.customer_id', customerId)
       .order('created_at', { ascending: false });
   const [current, history, notice] = await Promise.all([
-    lineQuery().in('status', [...LIVE, 'not_ordered']),
-    lineQuery().not('status', 'in', `(${[...LIVE, 'not_ordered', 'cancelled'].join(',')})`).limit(PAST_SHOWN),
+    lineQuery().in('status', [...LIVE, ...SET_ASIDE]),
+    lineQuery().not('status', 'in', `(${[...LIVE, ...SET_ASIDE, 'cancelled'].join(',')})`).limit(PAST_SHOWN),
     // A neutral word from the shop when the list is on hold; never a reason, a score or a date.
     sb.rpc('my_account_notice').then(({ data }) => data, () => null),
   ]);
@@ -607,7 +608,8 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
 
   const active = data.filter((r) => LIVE.includes(r.status));
   const notOrdered = data.filter((r) => r.status === 'not_ordered');
-  const past = data.filter((r) => !active.includes(r) && r.status !== 'not_ordered');
+  const past = data.filter((r) => !active.includes(r) && !SET_ASIDE.includes(r.status));
+  const canceled = data.filter((r) => r.status === 'title_canceled');
   const waiting = guest.getLines();
 
   // Group by release date so the list reads like a shop week; "Ready for pickup" first.
@@ -731,6 +733,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
     ${section('Ready for pickup', ready, APP ? pickupCard(customerId) : '')}
     ${[...groups].map(([date, rows]) => section(date ? `Out ${fmtDate(date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'Release date to be announced', rows)).join('')}
     ${section('Not ordered by the shop', notOrdered)}
+    ${section('Canceled by the publisher', canceled)}
     ${!active.length ? '<p class="empty">Your pull list is empty. Tap <strong>Add to pull list</strong> on any title on the <a href="pre-orders.html">Pre-Orders</a> page, or <strong>Add all covers</strong> to pull every cover of an issue.</p>' : ''}
     ${past.length ? `<details class="account-past"><summary>Past (${past.length})</summary>${section('', past)}</details>` : ''}`;
   // Export my comics sits under My Profile, once something has been picked up. Drawn only when that changes, so a

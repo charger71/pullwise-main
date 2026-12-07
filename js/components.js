@@ -199,7 +199,7 @@ const listTags = (item) =>
 
 export function itemCard(item, { reservable = false, level = 3, followSeries = false } = {}) {
   seenItems.set(item.id, item);
-  const meta = [item.publisher, item.release_date && `Out ${fmtDate(item.release_date)}`, price(item.price), item.mature && 'Mature readers'].filter(Boolean);
+  const meta = [item.publisher, item.release_date && item.status !== 'canceled' && `Out ${fmtDate(item.release_date)}`, price(item.price), item.mature && 'Mature readers'].filter(Boolean);
   const open = reservable && item.status === 'pre_order' && !cutoffPassed(item);
   // The buttons: under the text on a grid card, at the right of a list row (.card__actions in site.css).
   const actions = open ? `<div class="card__foot">${reserveButton(item)}${variantsButton(item)}</div>${followButton(item)}` : followSeries ? seriesFollowLink(item) : '';
@@ -217,7 +217,7 @@ export function itemCard(item, { reservable = false, level = 3, followSeries = f
           <h${level} class="card__title"><button class="card__title-open" type="button" data-title-open="${item.id}">${esc(itemTitle(item))}<span class="visually-hidden"> (details)</span></button></h${level}>
           ${item.variant ? `<p class="card__variant">${esc(item.variant)}</p>` : ''}
           <p class="card__meta">${meta.map(esc).join(' · ')}</p>
-          ${reservable ? focLabel(item) : ''}
+          ${reservable && item.status !== 'canceled' ? focLabel(item) : ''}
         </div>
         ${actions ? `<div class="card__actions">${actions}</div>` : ''}
       </div>

@@ -135,10 +135,15 @@ export const itemFullTitle = (i) => (i.variant ? `${itemTitle(i)} · ${i.variant
  * Cover image, or a plain "Image coming soon" panel when there isn't one yet. Cards and lists get the small copy
  * (cover_thumb_url) when a title has one; `full` asks for the full-size picture, for the title details window.
  */
-export const cover = (i, { full = false } = {}) =>
-  i.cover_url
+export const cover = (i, { full = false } = {}) => {
+  const picture = i.cover_url
     ? `<img class="cover" src="${esc((!full && i.cover_thumb_url) || i.cover_url)}" alt="Cover of ${esc(itemFullTitle(i))}" loading="lazy" decoding="async" width="300" height="450">`
     : `<span class="cover cover--placeholder" aria-hidden="true">Image coming soon</span>`; // a span: covers sit inside buttons
+  return i.status === 'canceled' ? `<span class="cover-canceled">${picture}${CANCELED_BAR}</span>` : picture;
+};
+
+/** The red bar across a canceled title's cover. Its words are in the status badge too, so screen readers skip it. */
+export const CANCELED_BAR = '<span class="canceled-bar" aria-hidden="true"><span>Canceled</span></span>';
 
 const time12 = (hhmm) => {
   const [h, m] = hhmm.split(':').map(Number);

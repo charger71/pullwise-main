@@ -25,6 +25,8 @@ const coverSearchUrl = (i) =>
   `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([i.title, i.issue_number && `#${i.issue_number}`, i.variant, i.publisher, 'comic cover', i.upc || i.isbn].filter(Boolean).join(' '))}`;
 
 
+/** The red bar across a canceled title's cover, as on the site; the status beside it says so in words. */
+const canceledBar = (i) => (i.status === 'canceled' ? '<span class="canceled-bar" aria-hidden="true"><span>Canceled</span></span>' : '');
 const DEFAULT_STATE = { q: '', status: '', category: '', flag: '', visibility: '', sort: 'updated', dir: 'desc', offset: 0, foc: '', release: '' };
 
 export async function mount(el, ctx) {
@@ -162,6 +164,11 @@ export async function mount(el, ctx) {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     try {
       await must(sb.from('items').update({ [field]: value }).eq('id', id));
+      if (field === 'status') {
+        const box = $('.thumb-box', row);
+        $('.canceled-bar', box)?.remove();
+        box.insertAdjacentHTML('beforeend', canceledBar({ status: value }));
+      }
       toast(field === 'status' ? `Status: ${STATUS_LABELS[value]}` : `${{ staff_pick: 'Staff', featured: 'Home', hidden: 'Hide' }[field]} ${value ? 'on' : 'off'}`);
     } catch (err) {
       toast(`Not saved: ${friendlyError(err)}`, 'error');
@@ -382,7 +389,7 @@ async function load(el) {
     ? data
         .map(
           (i) => `<tr data-id="${i.id}"${i.hidden ? ' class="is-hidden"' : ''}>
-        <td class="tt-thumb">${i.cover_url ? `<img class="thumb" src="${esc(i.cover_url)}" alt="" loading="lazy">` : `<a class="thumb thumb--fix" href="${coverSearchUrl(i)}" target="_blank" rel="noopener noreferrer" title="Find a cover (opens Google Images in a new tab)" aria-label="Find a cover for ${esc(i.title)} (opens Google Images in a new tab)">${solidIcon('fix', 18)}<span>Fix</span></a>`}</td>
+        <td class="tt-thumb"><span class="thumb-box">${i.cover_url ? `<img class="thumb" src="${esc(i.cover_url)}" alt="" loading="lazy">` : `<a class="thumb thumb--fix" href="${coverSearchUrl(i)}" target="_blank" rel="noopener noreferrer" title="Find a cover (opens Google Images in a new tab)" aria-label="Find a cover for ${esc(i.title)} (opens Google Images in a new tab)">${solidIcon('fix', 18)}<span>Fix</span></a>`}${canceledBar(i)}</span></td>
         <td class="tt-title"><button class="tt-datelink" type="button" data-info="${i.id}" title="See everything about this title"><strong>${esc(i.title)}${i.issue_number ? ` #${esc(i.issue_number)}` : ''}</strong></button>${i.variant ? `<br><span class="card__meta">${esc(i.variant)}</span>` : ''}<br><span class="card__meta">${esc(i.publisher ?? '')}${i.sku ? ` · ${esc(i.sku)}` : ''}</span><span class="tt-orders" data-orders-for="${i.id}"></span></td>
         <td class="tt-status"><label class="visually-hidden" for="st-${i.id}">Status</label><select id="st-${i.id}" data-field="status" class="select--small">${Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}"${v === i.status ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
         <td class="nowrap tt-dates">${i.foc_date ? `<span><button class="tt-datelink" type="button" data-date-field="foc_date" data-date="${i.foc_date}" title="Show only titles with an order cutoff this week">FOC ${fmtDate(i.foc_date, { month: 'short', day: 'numeric' })}</button></span>` : ''}${i.release_date ? `<span><button class="tt-datelink" type="button" data-date-field="release_date" data-date="${i.release_date}" title="Show only titles out this week">Out ${fmtDate(i.release_date)}</button></span>` : ''}</td>
@@ -584,7 +591,7 @@ async function titleInfo(listEl, id) {
     ].filter(([, v]) => v);
     body.innerHTML = `
       <div class="title-info">
-        <div class="title-info__media">${item.cover_url ? `<img class="thumb thumb--lg" src="${esc(item.cover_url)}" alt="Cover of ${esc(itemName(item))}">` : `<a class="thumb thumb--lg thumb--fix" href="${coverSearchUrl(item)}" target="_blank" rel="noopener noreferrer" aria-label="Find a cover for ${esc(item.title)} (opens Google Images in a new tab)">${solidIcon('fix', 24)}<span>Find a cover</span></a>`}</div>
+        <div class="title-info__media"><span class="thumb-box">${item.cover_url ? `<img class="thumb thumb--lg" src="${esc(item.cover_url)}" alt="Cover of ${esc(itemName(item))}">` : `<a class="thumb thumb--lg thumb--fix" href="${coverSearchUrl(item)}" target="_blank" rel="noopener noreferrer" aria-label="Find a cover for ${esc(item.title)} (opens Google Images in a new tab)">${solidIcon('fix', 24)}<span>Find a cover</span></a>`}${canceledBar(item)}</span></div>
         <div class="title-info__main">
           <p class="title-info__pills">${pills.join(' ')}</p>
           <h3 class="title-info__title">${esc(item.title)}${item.issue_number ? ` #${esc(item.issue_number)}` : ''}</h3>

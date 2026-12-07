@@ -12,15 +12,16 @@ export const ITEM_STATUS = {
   clearance: { label: 'Clearance', icon: '↓' },
   backorder: { label: 'Backorder', icon: '↻' },
   sold_out: { label: 'Sold Out', icon: '✕' },
+  canceled: { label: 'Canceled', icon: '⊘' }, // won't come out; covers carry a red bar
 };
 
 /** Pull-list line statuses as staff see them. */
 export const LINE_STATUS = {
-  open: 'Open', ordered: 'Ordered', reordered: 'Reordered', arrived: 'Ready', picked_up: 'Picked up', released: 'Released to shelf', not_ordered: 'Not ordered', cancelled: 'Cancelled',
+  open: 'Open', ordered: 'Ordered', reordered: 'Reordered', arrived: 'Ready', picked_up: 'Picked up', released: 'Released to shelf', not_ordered: 'Not ordered', title_canceled: 'Title canceled', cancelled: 'Cancelled',
 };
 
 /** Customers see their own list, so an open line is "On your list". */
-export const LINE_STATUS_CUSTOMER = { ...LINE_STATUS, open: 'On your list', not_ordered: 'Not ordered by the shop' };
+export const LINE_STATUS_CUSTOMER = { ...LINE_STATUS, open: 'On your list', not_ordered: 'Not ordered by the shop', title_canceled: 'Canceled by the publisher' };
 
 /** Compact wording for tables, pills and CSV exports. */
 export const LINE_STATUS_SHORT = { ...LINE_STATUS, released: 'Released' };

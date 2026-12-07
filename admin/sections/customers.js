@@ -906,7 +906,7 @@ async function loadOrders(el, c, { offerPickup = false } = {}) {
         .select(`id,quantity,status,source,arrived_on,created_at,updated_at,updated_by,updated_via,item:items(${ITEM_FIELDS}),order:reservation_orders!inner(customer_id)`)
         .eq('order.customer_id', c.id)
         .order('created_at', { ascending: false });
-    const inPlay = [...ACTIVE_STATUSES, 'not_ordered'];
+    const inPlay = [...ACTIVE_STATUSES, ...SET_ASIDE];
     const [current, history] = await Promise.all([
       must(lineQuery().in('status', inPlay)),
       must(lineQuery().not('status', 'in', `(${inPlay.join(',')})`).limit(500)),
@@ -976,6 +976,7 @@ async function loadOrders(el, c, { offerPickup = false } = {}) {
 }
 
 const ACTIVE_STATUSES = ['open', 'ordered', 'reordered', 'arrived'];
+const SET_ASIDE = ['not_ordered', 'title_canceled']; // not coming, but not history yet
 
 /** The customer's pull list discount from their series follows: { on, series, pct, next }. `on` is false when the program is off. */
 function discountInfo(follows) {
@@ -1009,7 +1010,8 @@ function summaryChips(lines, disc) {
     chip(n((l) => l.status === 'ordered'), 'ordered', 'ordered'),
     chip(n((l) => l.status === 'reordered'), 'reordered', 'reordered'),
     chip(n((l) => l.status === 'not_ordered'), 'not ordered', 'not_ordered'),
-    chip(n((l) => !ACTIVE_STATUSES.includes(l.status) && l.status !== 'not_ordered'), 'past', 'released'),
+    chip(n((l) => l.status === 'title_canceled'), 'canceled', 'title_canceled'),
+    chip(n((l) => !ACTIVE_STATUSES.includes(l.status) && !SET_ASIDE.includes(l.status)), 'past', 'released'),
     chip(n(autoAddedRecently), 'new from follows this week', 'new'),
     disc.on && disc.pct ? `<span class="pill pill--done" title="${disc.series} series followed">${disc.pct}% discount</span>` : '',
   ].join(' ');
@@ -1039,14 +1041,15 @@ function toggleGroup(btn) {
   }
 }
 
-/** Rows grouped as Ready for pickup / Open & ordered / Not ordered / Past, one <tbody> each. When more than one group has
+/** Rows grouped as Ready for pickup / Open & ordered / Not ordered / Title canceled / Past, one <tbody> each. When more than one group has
  *  titles each gets a heading in the accent color that folds it (Past starts folded). */
 function groupedRows(lines, c, staffNames) {
   const groups = [
     ['ready', 'Ready for pickup', (l) => l.status === 'arrived'],
     ['open', 'Open & ordered', (l) => ['open', 'ordered', 'reordered'].includes(l.status)],
     ['not_ordered', 'Not ordered', (l) => l.status === 'not_ordered'],
-    ['past', 'Past', (l) => !ACTIVE_STATUSES.includes(l.status) && l.status !== 'not_ordered'],
+    ['title_canceled', 'Title canceled', (l) => l.status === 'title_canceled'],
+    ['past', 'Past', (l) => !ACTIVE_STATUSES.includes(l.status) && !SET_ASIDE.includes(l.status)],
   ].map(([key, title, fn]) => [key, title, lines.filter(fn)]).filter(([, , rows]) => rows.length);
   const folded = foldedGroups();
   const rowsOf = (rows) => rows.map((l, i) => lineRow(l, c, staffNames, i % 2 === 1)).join('');

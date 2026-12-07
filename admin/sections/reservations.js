@@ -1404,7 +1404,10 @@ async function loadReorders(status) {
       const q = atLocation(sb.from('reservations').select(`id,quantity,order_id,item:items(${REORDER_ITEM})`).eq('reorder', true).eq('status', status));
       return (status === 'open' ? q.eq('counts_for_order', true) : q).order('id');
     }),
-    fetchAll(() => atLocation(sb.from('stock_reorders').select(`id,quantity,item:items(${REORDER_ITEM})`).eq('status', status)).order('id')),
+    fetchAll(() => {
+      const q = atLocation(sb.from('stock_reorders').select(`id,quantity,item:items!inner(${REORDER_ITEM})`).eq('status', status));
+      return (status === 'open' ? q.neq('item.status', 'canceled') : q).order('id'); // a canceled title can't be ordered
+    }),
   ]);
   const rows = new Map();
   const row = (item) => rows.get(item.id) ?? rows.set(item.id, { item, copies: 0, shelf: 0, orders: new Set(), lineIds: [], stockIds: [] }).get(item.id);

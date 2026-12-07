@@ -55,6 +55,21 @@ assert.equal(sec.later[0].changeBy, null); // FOC Oct 5 has passed, nothing left
 assert.equal(sections([{ quantity: 1, status: 'picked_up', item: it('A', '1') }], { today }), null);
 assert.equal(sections([], { today }), null);
 
+// Canceled by the publisher: its own section, last; enough on its own to send
+{
+  const gone = { id: 8, quantity: 1, status: 'title_canceled', source: 'series', created_at: '2026-10-06T10:00:00Z', item: it('DOOMED', '5', '2026-11-04', '2026-10-12') };
+  const make = (ls) => build({ customer: { first_name: 'Jo' }, sections: sections(ls, { today }), shop: { shop_name: 'S', colors: {} }, today, manageUrl: 'https://example.com/account.html', unsubscribeUrl: 'https://example.com/u' });
+  assert.deepEqual(sections([gone], { today }).canceled.map((e) => e.id), [8]);
+  const only = make([gone]);
+  assert.equal(only.subject, 'Your S pull list: 1 canceled by the publisher');
+  assert.match(only.text, /CANCELED BY THE PUBLISHER \(1\)\n- DOOMED #5\n  won’t be coming out\n/);
+  assert.match(only.html, /Canceled by the publisher: DOOMED #5/, 'preview text');
+  const both = make([...lines, gone]);
+  assert.match(both.subject, /1 ready for pickup, 1 coming this week$/);
+  assert.ok(both.html.indexOf('Canceled by the publisher (1)') > both.html.indexOf('Coming up ('));
+  assert.ok(!/Canceled by/.test(make(lines).html));
+}
+
 const shop = { shop_name: "Main Street Comics", colors: { primary: '#c8102e', accent: '#ffd100' }, street: '1 Main St', city: 'Springfield', region: 'ST', postal_code: '40202', phone: '(502) 555-0100' };
 const mail = build({ customer: { first_name: 'Jane', last_name: 'Smith', ship_arrivals: true }, sections: sec, shop, today, manageUrl: 'https://example.com/account.html', unsubscribeUrl: 'https://example.com/u?u=abc' });
 assert.match(mail.subject, /1 ready for pickup, 1 coming this week/);

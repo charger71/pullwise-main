@@ -88,6 +88,12 @@ const same = (a: string, b: string) => {
 };
 
 const ACTIVE = ['open', 'ordered', 'reordered', 'arrived'];
+// A canceled title is told about once, an hour or more after it was canceled (one set by mistake can be changed back
+// first) and within 30 days, so someone who turns the email back on isn't sent old ones.
+const tellCanceled = (l: { canceled_at: string | null; cancel_emailed_at: string | null }) => {
+  const age = l.canceled_at ? Date.now() - Date.parse(l.canceled_at) : -1;
+  return !l.cancel_emailed_at && age >= 36e5 && age <= 30 * 864e5;
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Every customer with an email, `columns` each. Paged: one request returns at most 1000 rows. */
@@ -388,13 +394,14 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
   for (let offset = 0; ; offset += 1000) {
     const { data, error: lErr } = await admin
       .from('reservations')
-      .select('id,quantity,status,arrived_on,source,created_at,item:items(title,issue_number,variant,release_date,foc_date,price,series_key,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
-      .in('status', ACTIVE)
+      .select('id,quantity,status,arrived_on,source,created_at,canceled_at,cancel_emailed_at,item:items(title,issue_number,variant,release_date,foc_date,price,series_key,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
+      .in('status', [...ACTIVE, 'title_canceled'])
       .not('order.customer_id', 'is', null)
       .order('id')
       .range(offset, offset + 999);
     if (lErr) throw lErr;
     for (const l of data) {
+      if (l.status === 'title_canceled' && !tellCanceled(l)) continue;
       const id = (l.order as { customer_id: number }).customer_id;
       lines.set(id, [...(lines.get(id) ?? []), l]);
     }
@@ -412,7 +419,7 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
     const unsubscribeUrl = forStaff ? `${siteUrl}/account.html` : emailLink(`u=${c.unsubscribe_token}`);
     // Skip links carry the customer's private token, so a staff test or preview gets none.
     const skipUrl = forStaff ? null : (lineId: number) => emailLink(`u=${c.unsubscribe_token}&skip=${lineId}`);
-    return { unsubscribeUrl, ...build({ customer: c, sections: sec, shop, today, manageUrl: `${siteUrl}/account.html`, unsubscribeUrl, app, skipUrl, siteUrl: SITE, mediaBase: MEDIA_BASE, storageBase: SUPABASE_URL }) };
+    return { unsubscribeUrl, canceledIds: sec.canceled.map((e: { id: number }) => e.id), ...build({ customer: c, sections: sec, shop, today, manageUrl: `${siteUrl}/account.html`, unsubscribeUrl, app, skipUrl, siteUrl: SITE, mediaBase: MEDIA_BASE, storageBase: SUPABASE_URL }) };
   };
 
   if (mode === 'preview' || mode === 'test') {
@@ -469,6 +476,11 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
       throw err;
     }
     sent += ok.filter(Boolean).length;
+    const told = batch.flatMap(({ mail }, k) => (ok[k] ? mail.canceledIds : []));
+    if (told.length) {
+      const { error: tErr } = await admin.from('reservations').update({ cancel_emailed_at: new Date().toISOString() }).in('id', told).eq('status', 'title_canceled');
+      if (tErr) errors.push(`Couldn’t mark ${told.length} canceled titles as told: ${tErr.message}`);
+    }
     const undelivered = batch.filter((_, k) => !ok[k]);
     failed += undelivered.length;
     if (undelivered.length) await release(undelivered);
