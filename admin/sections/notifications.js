@@ -3,7 +3,7 @@
 // it in the background; a test send goes only to the sender's own app devices. The Sent tab lists the shop's sends so far.
 // Only shops with the app have this screen (APP_ENABLED; admin.js hides the menu item).
 
-import { $, esc, must, toast, setStatus, fmtDateTime, friendlyError, hintFold, uid, openDialog, setupTabs } from '../lib.js';
+import { $, esc, sortableTable, must, toast, setStatus, fmtDateTime, friendlyError, hintFold, uid, openDialog, setupTabs } from '../lib.js';
 import { APP_TARGETS, toNewsPath, lastSentText, recentWarning, reachText, testResultText, rowSummary, stillSending, NEWS_EMOJI, insertText } from '../news-push.js';
 
 const TITLE_MAX = 60; // as supabase/functions/push-notify/messages.js
@@ -205,14 +205,15 @@ function showHistory(more) {
     return;
   }
   const opens = (url) => APP_TARGETS.find((t) => t.value === url)?.label ?? url;
-  box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Notification</th><th scope="col">Opens</th><th scope="col">Sent</th><th scope="col">Reached</th></tr></thead><tbody>${rows
+  box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Notification</th><th scope="col" data-sort="text">Opens</th><th scope="col" data-sort="text" data-first="desc">Sent</th><th scope="col" data-sort="text">Reached</th></tr></thead><tbody>${rows
     .map((r) => `<tr>
         <td class="card-title"><strong>${esc(r.title)}</strong>${r.test ? ' <span class="pill pill--info">Test</span>' : ''}<br><span class="card__meta">${esc(r.body)}</span></td>
         <td class="card-key">${esc(opens(r.url))}</td>
-        <td class="card-key">${esc(fmtDateTime(r.created_at))}${r.sent_by_name ? `<br><span class="card__meta">${esc(r.sent_by_name)}</span>` : ''}</td>
+        <td class="card-key" data-sort="${esc(r.created_at)}">${esc(fmtDateTime(r.created_at))}${r.sent_by_name ? `<br><span class="card__meta">${esc(r.sent_by_name)}</span>` : ''}</td>
         <td class="card-key">${esc(rowSummary(r))}</td>
       </tr>`)
     .join('')}</tbody></table></div>${more ? '<div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-more>Show more</button></div>' : ''}`;
+  sortableTable($('table', box), { remember: 'notifications' });
   $('[data-more]', box)?.addEventListener('click', () => {
     limit += PAGE;
     refresh(run);

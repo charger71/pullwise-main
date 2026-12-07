@@ -2,7 +2,7 @@
 // schedule, sender, and preview / test / send-now tools. Saves only its own
 // settings columns, so it never touches the Shop Settings fields.
 
-import { $, $$, esc, must, toast, setStatus, openDialog, settingsField, formReaders, fmtDateTime, debounce, friendlyError, setupTabs, fmtTime, toListTop, hintSlot } from '../lib.js';
+import { $, $$, esc, sortableTable, must, toast, setStatus, openDialog, settingsField, formReaders, fmtDateTime, debounce, friendlyError, setupTabs, fmtTime, toListTop, hintSlot } from '../lib.js';
 import { makeEditor, setHtml, getHtml } from '../editor.js';
 import { imageField } from '../images.js';
 
@@ -232,7 +232,7 @@ const LOG_PAGE = 25;
 function setupLog(sb, el) {
   const box = $('[data-email-log]', el);
   const rowsBox = $('[data-log-rows]', box);
-  const state = { offset: 0, kind: '', q: '', failed: false };
+  const state = { offset: 0, kind: '', q: '', failed: false, sort: 'created_at', dir: 'desc' };
   const byId = new Map(); // email id -> row, for the View dialog
   let loaded = false;
 
@@ -266,20 +266,21 @@ function setupLog(sb, el) {
       <td class="card-action"><button class="btn btn--ghost btn--small" type="button" data-log-view="${g.first_id}" data-row-target>View</button></td>
     </tr>`;
   const table = (body) => `<div class="admin-table-wrap"><table class="admin-table email-log__table cards">
-      <thead><tr><th scope="col">When</th><th scope="col">Type</th><th scope="col">To</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">View</span></th></tr></thead>
+      <thead><tr><th scope="col" data-sort="created_at" data-first="desc">When</th><th scope="col" data-sort="kind">Type</th><th scope="col" data-sort="to_email">To</th><th scope="col" data-sort="subject">Subject</th><th scope="col" data-sort="status">Status</th><th scope="col"><span class="visually-hidden">View</span></th></tr></thead>
       <tbody>${body}</tbody></table></div>`;
 
   async function load() {
     rowsBox.setAttribute('aria-busy', 'true');
     const flat = !!(state.q.trim() || state.failed);
+    const asc = state.dir === 'asc';
     let q;
     if (flat) {
-      q = sb.from('email_log').select('id,kind,to_email,subject,body,status,error,sent_by,created_at', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false });
+      q = sb.from('email_log').select('id,kind,to_email,subject,body,status,error,sent_by,created_at', { count: 'exact' }).order(state.sort, { ascending: asc }).order('id', { ascending: false });
       if (state.failed) q = q.eq('status', 'failed');
       const term = state.q.trim().replace(/[%_,()"\\]/g, ' ').trim();
       if (term) q = q.or(`to_email.ilike.%${term}%,subject.ilike.%${term}%`);
     } else {
-      q = sb.from('email_log_groups').select('group_key,run_id,kind,created_at,total,failed,first_id,to_email,subject,sent_by', { count: 'exact' }).order('created_at', { ascending: false });
+      q = sb.from('email_log_groups').select('group_key,run_id,kind,created_at,total,failed,first_id,to_email,subject,sent_by', { count: 'exact' }).order(state.sort === 'status' ? 'failed' : state.sort, { ascending: asc, nullsFirst: false }).order('group_key');
     }
     if (state.kind) q = q.eq('kind', state.kind);
     const { data, count, error } = await q.range(state.offset, state.offset + LOG_PAGE - 1);
@@ -294,6 +295,7 @@ function setupLog(sb, el) {
     $('[data-log-prev]', box).disabled = state.offset === 0;
     $('[data-log-next]', box).disabled = state.offset + LOG_PAGE >= count;
     rowsBox.innerHTML = data.length ? table(data.map((r) => (flat ? emailRow(r) : r.run_id ? groupRow(r) : singleRow(r))).join('')) : '<p class="empty">No emails match.</p>';
+    if (data.length) sortableTable($('table', rowsBox), { sort: state.sort, dir: state.dir, onSort: (sort, dir) => (Object.assign(state, { sort, dir, offset: 0 }), load()) });
   }
 
   const reload = () => ((state.offset = 0), load());

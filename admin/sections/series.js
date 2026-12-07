@@ -112,7 +112,7 @@ export async function mount(el, ctx) {
     covers = new Map(data.map((r) => [r.key, r.cover_url]));
     box.innerHTML = data.length
       ? `<form data-merge><div class="admin-table-wrap"><table class="admin-table series-table cards">
-          <thead><tr><th scope="col" class="series-table__tick">Merge</th><th scope="col" class="series-table__tick">Keep</th><th scope="col" data-sort="text">Series</th><th scope="col" data-sort="text">Publisher</th><th scope="col" class="center" data-sort="num" data-first="desc">Issues</th><th scope="col">Cover, link &amp; delete</th></tr></thead>
+          <thead><tr><th scope="col" class="series-table__tick">Merge</th><th scope="col" class="series-table__tick">Keep</th><th scope="col" data-sort="text">Series</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" class="center" data-sort="num" data-first="desc">Issues</th><th scope="col" data-sort-label="Cover, link &amp; delete" title="Cover, link &amp; delete">Actions</th></tr></thead>
           <tbody>${data
             .map((r) => `<tr title="${esc(r.key)}">
               <td class="series-table__tick card-key card-label"><input type="checkbox" name="from" value="${esc(r.key)}" aria-label="Merge ${esc(r.label)}"></td>
@@ -276,6 +276,7 @@ function mountArtists(el, sb, isOwner) {
   const count = (r, kind) => (r[kind] ? `<button class="admin-link-button" type="button" data-titles="${kind}" data-key="${esc(r.key)}" aria-label="${r[kind]} ${kind} for ${esc(r.name)}: show titles">${r[kind]}</button>` : '0');
   let all = null;
   let page = 0;
+  let order = { key: 'name', dir: 'asc' };
   const load = async (refresh = false) => {
     if (refresh === true || !all) {
       try {
@@ -287,6 +288,8 @@ function mountArtists(el, sb, isOwner) {
     const q = $('#ar-q', el).value.trim().toLowerCase();
     const show = $('#ar-show', el).value;
     const data = all.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!show || (show === 'blocked' ? r.blocked : r.source === 'staff')));
+    const sign = order.dir === 'asc' ? 1 : -1;
+    data.sort((a, b) => sign * (order.key === 'name' ? a.name.localeCompare(b.name) : a[order.key] - b[order.key]) || a.name.localeCompare(b.name));
     $('[data-ar-count]', el).textContent = q || show ? `${data.length.toLocaleString()} of ${all.length.toLocaleString()} creatives` : `${all.length.toLocaleString()} creatives`;
     page = Math.min(page, Math.max(0, Math.ceil(data.length / PAGE) - 1));
     const rows = data.slice(page * PAGE, (page + 1) * PAGE);
@@ -297,7 +300,7 @@ function mountArtists(el, sb, isOwner) {
       ? `<label for="ar-jump" class="visually-hidden">Go to page</label><select id="ar-jump" aria-label="Go to page">${Array.from({ length: pages }, (_, n) => `<option value="${n}"${n === page ? ' selected' : ''}>Page ${n + 1} · ${esc(stem(data[n * PAGE]))}–${esc(stem(data[Math.min(data.length, (n + 1) * PAGE) - 1]))}</option>`).join('')}</select>`
       : '';
     box.innerHTML = data.length
-      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" >Name</th><th scope="col" class="center">Credits</th><th scope="col" class="center">Covers</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="name">Name</th><th scope="col" class="center" data-sort="credits" data-first="desc">Credits</th><th scope="col" class="center" data-sort="covers" data-first="desc">Covers</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>${rows.map((r) => `<tr class="is-clickable${r.blocked ? ' is-overdue' : ''}" data-row-open><td class="card-title"><strong>${esc(r.name)}</strong></td><td class="center card-key card-label">${count(r, 'credits')}</td><td class="center card-key card-label">${count(r, 'covers')}</td>
             <td>${r.blocked ? 'Blocked' : r.source === 'staff' ? 'Added by staff' : 'Credited'}</td>
             <td class="nowrap card-foot"><span class="cluster gap-6">
@@ -308,6 +311,7 @@ function mountArtists(el, sb, isOwner) {
               ${isOwner && !r.credits ? `<button class="btn btn--danger btn--small" type="button" data-del="${esc(r.key)}">${solidIcon('trash', 16)} Delete<span class="visually-hidden"> ${esc(r.name)}</span></button>` : ''}</span></td></tr>`).join('')}</tbody></table></div>
         ${data.length > PAGE ? `<div class="admin-pager"><button class="btn btn--ghost" type="button" data-ar-prev ${page ? '' : 'disabled'}>← Previous</button><span>${page * PAGE + 1}–${page * PAGE + rows.length} of ${data.length.toLocaleString()}</span><button class="btn btn--ghost" type="button" data-ar-next ${(page + 1) * PAGE < data.length ? '' : 'disabled'}>Next →</button></div>` : ''}`
       : '<p class="empty">No creatives match.</p>';
+    if (rows.length) sortableTable($('table', box), { sort: order.key, dir: order.dir, onSort: (key, dir) => ((order = { key, dir }), (page = 0), load()) });
   };
   const run = async (fn, done) => {
     try {
@@ -357,7 +361,7 @@ function mountArtists(el, sb, isOwner) {
         $('.dialog__body', dlg).innerHTML = `<p class="admin-hint">${kind === 'covers'
           ? 'Titles whose cover is by this creative: credited as the cover artist, or named in the cover text.'
           : 'Titles that credit this person.'} ${rows.length.toLocaleString()} ${rows.length === 1 ? 'title' : 'titles'}; faded ones are hidden on the site.</p>
-          ${rows.length ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Cover</th><th scope="col">Title</th><th scope="col">Publisher</th><th scope="col">Release</th></tr></thead><tbody>${rows
+          ${rows.length ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Cover</th><th scope="col">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort-label="Release" title="Release">Out</th></tr></thead><tbody>${rows
             .map((t) => `<tr${t.hidden ? ' class="is-hidden"' : ''}><td>${t.cover_url ? `<img class="thumb thumb--sm" src="${esc(t.cover_url)}" alt="" loading="lazy">` : ''}</td>
               <td class="card-title"><strong>${esc(t.title)}${t.issue_number ? ` #${esc(t.issue_number)}` : ''}</strong>${t.variant ? `<br><span class="card__meta">${esc(t.variant)}</span>` : ''}</td>
               <td class="card-key">${esc(t.publisher)}</td><td class="nowrap card-key card-label">${t.release_date ? fmtDate(t.release_date) : ''}</td></tr>`)

@@ -1,7 +1,7 @@
 // Surveys: build a survey, open or close it, and read the answers.
 // Customers answer at survey.html?s=<slug> (no login). Responses are private to staff.
 
-import { $, $$, esc, must, toast, setStatus, slugify, fmtDateTime, downloadCsv, solidIcon, friendlyError, setupTabs, fetchAll, hintFold, fmtDate } from '../lib.js';
+import { $, $$, esc, sortableTable, must, toast, setStatus, slugify, fmtDateTime, downloadCsv, solidIcon, friendlyError, setupTabs, fetchAll, hintFold, fmtDate } from '../lib.js';
 import { refreshSurveyAlerts } from '../survey-alerts.js';
 import { adminHash } from '../route.js';
 import { newSlug } from './qr.js';
@@ -113,7 +113,7 @@ async function load(el) {
       return `<td><a class="btn btn--ghost btn--small" href="${adminHash('qr', q.slug)}" title="Opens this survey's code in QR Codes">View QR code</a></td><td class="card-key card-label">${Number(q.scan_count) || 0}</td>`;
     };
     box.innerHTML = rows.length
-      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Survey</th><th scope="col">Status</th><th scope="col">Answers</th><th scope="col">QR code</th><th scope="col">QR scans</th><th scope="col">Share</th><th scope="col">Preview</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows
+      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Survey</th><th scope="col" data-sort="text">Status</th><th scope="col" data-sort="num" data-first="desc">Answers</th><th scope="col">QR code</th><th scope="col" data-sort="num" data-first="desc">QR scans</th><th scope="col">Share</th><th scope="col">Preview</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows
           .map((s) => `<tr class="is-clickable" data-row-open>
             <td class="card-title"><strong>${esc(s.title)}</strong><br><span class="card__meta">${s.questions.filter((q) => q.type !== 'section').length} question${s.questions.filter((q) => q.type !== 'section').length === 1 ? '' : 's'}</span>
             </td>
@@ -127,6 +127,7 @@ async function load(el) {
             </tr>`)
           .join('')}</tbody></table></div>`
       : `<p class="empty">${all.length ? `No ${listTab} surveys.` : 'No surveys yet — start one with “New survey”.'}</p>`;
+    if (rows.length) sortableTable($('table', box), { remember: 'surveys' });
   } catch (err) {
     box.innerHTML = `<p class="form-error">Couldn’t load surveys: ${esc(friendlyError(err))}</p>`;
   }

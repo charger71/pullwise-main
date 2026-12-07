@@ -27,19 +27,21 @@ function describe(r) {
   return `${VERBS[r.action] ?? r.action} ${r.row_count} ${what}${names.length ? `: ${names.join('; ')}${more}` : ''}`;
 }
 
+let logSort = { key: 'id', dir: 'desc' };
 async function loadLog(el, more = false) {
   const box = $('[data-log]', el);
   const table = $('#log-table', el).value;
   const have = more ? box.querySelectorAll('tbody tr').length : 0;
-  let q = sb.from('staff_audit').select('id,created_at,staff_name,table_name,action,row_count,summary').order('id', { ascending: false }).range(have, have + LOG_PAGE - 1);
+  let q = sb.from('staff_audit').select('id,created_at,staff_name,table_name,action,row_count,summary').order(logSort.key, { ascending: logSort.dir === 'asc' }).order('id', { ascending: false }).range(have, have + LOG_PAGE - 1);
   if (table) q = q.eq('table_name', table);
   const { data, error } = await q;
   if (error) return void (box.innerHTML = `<p class="form-error">${esc(friendlyError(error))}</p>`);
   const rowsHtml = data.map((r) => `<tr><td class="card__meta nowrap card-key">${esc(fmtDateTime(r.created_at))}</td><td class="nowrap card-title">${esc(r.staff_name ?? 'Unknown')}</td><td class="card-wide">${esc(describe(r))}</td></tr>`).join('');
   if (!more) {
     box.innerHTML = data.length
-      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th></tr></thead><tbody>${rowsHtml}</tbody></table></div><p data-more-wrap></p>`
+      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="id" data-first="desc">When</th><th scope="col" data-sort="staff_name">Who</th><th scope="col">What</th></tr></thead><tbody>${rowsHtml}</tbody></table></div><p data-more-wrap></p>`
       : '<p class="empty">Nothing logged yet.</p>';
+    if (data.length) sortableTable($('table', box), { sort: logSort.key, dir: logSort.dir, onSort: (key, dir) => ((logSort = { key, dir }), loadLog(el)) });
   } else {
     $('tbody', box).insertAdjacentHTML('beforeend', rowsHtml);
   }
@@ -145,7 +147,7 @@ export async function mount(el, ctx) {
       <div class="fold__head"><h2>Staff List</h2></div>
       <div class="fold__body">
       <div class="admin-table-wrap"><table class="admin-table staff-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Role</th><th scope="col" data-sort="text" data-first="desc">Last Signed In</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Role</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last Signed In" title="Last Signed In">Last in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>${rows.map((r) => {
           const roleKey = r.is_super ? 'super' : r.is_owner ? 'owner' : 'staff';
           return `<tr>

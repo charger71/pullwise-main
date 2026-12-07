@@ -13,7 +13,6 @@ import { prhApiItem } from '../../js/import/distributors.js';
 const PAGE = 50;
 let state = { q: '', status: '', category: '', flag: '', visibility: '', sort: 'updated', dir: 'desc', offset: 0, foc: '', release: '' };
 // Direction a sort starts in when picked from the Sort menu (headers toggle it).
-const DEFAULT_DIR = { updated: 'desc', orders: 'desc', release: 'desc', staff_pick: 'desc', featured: 'desc', hidden: 'desc' };
 const SORT_COLUMN = { updated: 'updated_at', orders: 'order_count', foc: 'foc_date', release: 'release_date', status: 'status', staff_pick: 'staff_pick', featured: 'featured', hidden: 'hidden' };
 let categories = [];
 let sb;
@@ -45,7 +44,7 @@ export async function mount(el, ctx) {
   categories = await must(sb.from('categories').select('id,name,slug').order('sort'));
   // On phones the less-used filters fold under "More filters" (open when one of them is set), so the list is on the first screen.
   const phone = isPhone();
-  const moreOpen = ['flag', 'foc', 'release'].some((k) => state[k]) || (state.sort && state.sort !== 'updated');
+  const moreOpen = ['flag', 'foc', 'release'].some((k) => state[k]);
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>Titles</h1>
@@ -77,35 +76,21 @@ export async function mount(el, ctx) {
           <option value="no_price">No price</option>
           </select>
         </div>
-      <div class="field"><label for="t-sort">Sort</label>
-        <select id="t-sort" name="sort">
-        <option value="updated">Recently changed</option>
-        <option value="foc">Order cutoff</option>
-        <option value="release">Release date</option>
-        <option value="title">Title</option>
-        <option value="publisher">Publisher</option>
-        ${IS_CATALOG ? '' : '<option value="orders">Most orders</option>'}
-        <option value="status">Status</option>
-        <option value="staff_pick">Staff pick</option>
-        <option value="featured">On homepage</option>
-        <option value="hidden">Hidden</option>
-        </select>
-        </div>
       <div class="field"><label for="t-foc">FOC week</label><select id="t-foc" name="foc"><option value="">All weeks</option></select></div>
       <div class="field"><label for="t-release">Out week</label><select id="t-release" name="release"><option value="">All weeks</option></select></div>
       ${phone ? '</div></details>' : ''}
       ${IS_CATALOG ? '<div class="field"><button class="btn btn--ghost" type="button" data-export>Export CSV</button></div>' : ''}
     </form>
     <p class="results-count" role="status" data-count></p>
-    <div class="admin-table-wrap"><table class="admin-table titles-table" data-sort-elsewhere>
+    <div class="admin-table-wrap"><table class="admin-table titles-table">
       <thead>
         <tr>
         <th scope="col" colspan="2" data-sort="title">Title</th>
         <th scope="col" data-sort="status">Status</th>
-        <th scope="col" data-sort="foc">Dates</th>
-        <th scope="col" data-sort="staff_pick" data-first="desc">Staff</th>
-        <th scope="col" data-sort="featured" data-first="desc">Home</th>
-        <th scope="col" data-sort="hidden" data-first="desc">Hide</th>
+        <th scope="col" data-sort="foc" data-sort-label="Order cutoff">Dates</th>
+        <th scope="col" data-sort="staff_pick" data-first="desc" data-sort-label="Staff pick">Staff</th>
+        <th scope="col" data-sort="featured" data-first="desc" data-sort-label="On homepage">Home</th>
+        <th scope="col" data-sort="hidden" data-first="desc" data-sort-label="Hidden">Hide</th>
         <th scope="col"><span class="visually-hidden">Edit</span>
         </th>
         </tr>
@@ -131,19 +116,23 @@ export async function mount(el, ctx) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const v = Object.fromEntries(new FormData(form));
-      state = { ...state, ...v, dir: v.sort !== state.sort ? DEFAULT_DIR[v.sort] ?? 'asc' : state.dir, offset: 0 };
-      headers.set(state.sort, state.dir);
+      state = { ...state, ...v, offset: 0 };
       markWeekTabs(el);
       load(el);
     }, e.target.type === 'search' ? 300 : 0);
   });
   form.addEventListener('submit', (e) => e.preventDefault());
-  const headers = sortableTable($('table', el), {
+  sortableTable($('table', el), {
+    more: [
+      { key: 'updated', label: 'Last changed' },
+      { key: 'release', label: 'Release date' },
+      { key: 'publisher', label: 'Publisher' },
+      ...(IS_CATALOG ? [] : [{ key: 'orders', label: 'Orders' }]),
+    ],
     sort: state.sort,
     dir: state.dir,
     onSort: (key, dir) => {
       state = { ...state, sort: key, dir, offset: 0 };
-      form.elements.sort.value = key;
       load(el);
     },
   });
@@ -470,7 +459,7 @@ async function whoOrdered(itemId, { onLeave = () => true } = {}) {
       ${IS_CATALOG ? '' : `<div class="admin-actions"><button class="btn btn--add btn--small" type="button" data-add-to-list>${solidIcon('add', 16)} Add to a pull list</button></div>`}
       <p class="results-count">${live.length} ${live.length === 1 ? 'order' : 'orders'} · ${live.reduce((n, l) => n + l.quantity, 0)} copies${counts.size ? ` <span class="card__meta">(${[...counts].map(([st, n]) => `${n} ${esc((LINE_STATUS[st] ?? st).toLowerCase())}`).join(', ')})</span>` : ''}</p>
       ${lines.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" class="col-cust-name">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center">Qty</th><th scope="col">Status</th><th scope="col">Placed</th>${place.size ? '<th scope="col">Location</th>' : ''}</tr></thead>
+        <thead><tr><th scope="col" class="col-cust-name">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center">Qty</th><th scope="col">Status</th><th scope="col">Placed</th>${place.size ? '<th scope="col" data-sort-label="Location" title="Location">Loc.</th>' : ''}</tr></thead>
         <tbody>${lines.map((l) => `<tr${rank(l) ? ' class="is-hidden"' : ''}><td class="card-title">${name(l)}</td><td class="nowrap">${esc(formatPhone(l.order?.phone ?? ''))}</td><td class="card-action">${email(l)}</td><td class="center card-key card-label">${l.quantity}</td><td class="card-key"><span class="pill pill--${esc(l.status)}">${esc(LINE_STATUS[l.status] ?? l.status)}</span></td><td class="card__meta nowrap">${fmtDateTime(l.created_at)}</td>${place.size ? `<td>${esc(place.get(l.location_id) ?? '')}</td>` : ''}</tr>`).join('')}</tbody>
       </table></div>` : '<p class="empty">Nobody has ordered this title.</p>'}`;
     body.addEventListener('click', (e) => {

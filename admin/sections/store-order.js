@@ -4,7 +4,7 @@
 // staff_order_cutoffs (20270403000000_shop_ordering.sql, 20270404000000_shop_order_helps.sql), the same numbers
 // Place Order and the exports use.
 
-import { $, esc, must, toast, itemName, friendlyError, fmtDate, fmtTime, fetchAll, debounce, setHint, titleLink } from '../lib.js';
+import { $, esc, sortableTable, must, toast, itemName, friendlyError, fmtDate, fmtTime, fetchAll, debounce, setHint, titleLink } from '../lib.js';
 
 const DISTRIBUTORS = { lunar: 'Lunar', prh: 'PRH', other: 'Other' };
 const KEEP_KEY = 'admin-store-order';
@@ -129,10 +129,11 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     list.innerHTML = `<section class="fold fold--compact fold--static">
       <div class="fold__head"><h2>Cutoff ${esc(cutoffName(foc))} · ${esc(DISTRIBUTORS[distSel.value])}<span class="fold__note">${q ? `${plural(shown.length, 'title', 'titles')} found` : 'every title, A to Z'}</span></h2></div>
       <div class="fold__body">${shown.length ? `<table class="admin-table cards cards--slim">
-        <thead><tr><th scope="col">Title</th><th scope="col">UPC / SKU</th><th scope="col" class="center">Customers</th><th scope="col" class="center">Store</th><th scope="col" class="center">Copies</th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col">UPC / SKU</th><th scope="col" class="center" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center" data-sort="num" data-first="desc">Store</th><th scope="col" class="center" data-sort="num" data-first="desc">Copies</th></tr></thead>
         <tbody>${shown.map(rowHtml).join('')}</tbody>
       </table>` : `<p class="empty">${q ? 'No titles match.' : 'No titles in this cutoff.'}</p>`}</div>
     </section>`;
+    if (shown.length) sortableTable($('table', list), { remember: 'store-order' });
   }
 
   async function loadRows() {

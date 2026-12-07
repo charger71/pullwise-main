@@ -113,7 +113,7 @@ async function showList(el, sb) {
   }
   const list = $('[data-list]', el);
   list.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards">
-    <thead><tr><th scope="col" data-sort="text">Page</th><th scope="col" data-sort="text">Linked from</th><th scope="col" data-sort="text" data-first="desc">Last saved</th><th scope="col" data-sort="text">On the site</th></tr></thead>
+    <thead><tr><th scope="col" data-sort="text">Page</th><th scope="col" data-sort="text">Linked from</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last saved" title="Last saved">Saved</th><th scope="col" data-sort="text" data-sort-label="On the site" title="On the site">Live</th></tr></thead>
     <tbody>${SCREENS.map((sc) => `<tr class="is-clickable" data-open="${esc(sc.key)}">
       <td class="card-title"><a href="${adminHash('pages', sc.key)}"><strong>${esc(sc.label)}</strong></a>${sc.custom ? ' <span class="pill pill--accent">Added</span>' : ''}</td>
       <td class="card-line card-label">${esc(linkedFrom(sc))}</td>

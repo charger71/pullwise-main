@@ -372,7 +372,7 @@ async function renderGrowth(box) {
       </li>`)
       .join('')}</ul>
     <details class="dash-details"><summary>Show orders by month</summary>
-      <table class="admin-table"><thead><tr><th scope="col">Month</th><th scope="col">New customers</th><th scope="col">Customer orders</th><th scope="col">Guest orders</th></tr></thead>
+      <table class="admin-table"><thead><tr><th scope="col">Month</th><th scope="col" data-sort-label="New customers" title="New customers">New cust.</th><th scope="col" data-sort-label="Customer orders" title="Customer orders">Cust. orders</th><th scope="col">Guest orders</th></tr></thead>
       <tbody>${months.map((m) => `<tr><td>${month(m)}</td><td>${m.new_customers.toLocaleString()}</td><td>${m.customer_orders.toLocaleString()}</td><td>${m.guest_orders.toLocaleString()}</td></tr>`).join('')}</tbody></table>
     </details>`;
 }
@@ -385,7 +385,7 @@ async function renderDrift(box) {
     return;
   }
   box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Last pickup</th><th scope="col">Waiting</th><th scope="col">Value</th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort-label="Last pickup" title="Last pickup">Pickup</th><th scope="col">Waiting</th><th scope="col">Value</th></tr></thead>
       <tbody></tbody></table></div>
     ${PAGER_HTML}`;
   setupPager(box, rows.length, (start, end) => {
