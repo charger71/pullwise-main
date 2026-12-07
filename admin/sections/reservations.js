@@ -624,7 +624,7 @@ async function renderReady(body) {
         </div>
         <div class="fold__body">
         <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select all</button><button type="button" class="btn btn--ghost btn--small" data-pick="none" aria-label="Clear selection">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button></div>
-      <table class="admin-table cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th>${orderHead(['title', 'code', 'publisher', 'distributor', 'out', 'customers', 'store', 'copies'], { named: true })}</tr></thead>
+      <table class="admin-table cards order-cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th>${orderHead(['title', 'code', 'publisher', 'distributor', 'out', 'customers', 'store', 'copies'], { named: true })}</tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td class="card-lead"><input type="checkbox" data-item="${r.item.id}" aria-label="Ready: ${esc(itemName(r.item))}"${picked.has(r.item.id) ? ' checked' : ''}${coming(r) ? '' : ' disabled title="Nothing is coming for this title: no reservations or store copies on order"'}>
         </td>
@@ -768,8 +768,8 @@ const storeCell = (r) =>
 const sentCell = (r) =>
   `<td class="center card-key card-label" data-sort="${r.submitted ?? -1}"><button type="button" class="link-button" data-sent="${r.item_id}" title="What the distributor has. Change it for an order placed or changed on their site">${r.submitted ?? '–'}</button></td>`;
 
-/** Copies now less copies sent: "+2", "−1", or empty when they match. */
-const changeCell = (r) => `<td class="center card-key card-label" data-sort="${r.change ?? 0}">${r.change ? `<strong>${changeText(r.change)}</strong>` : ''}</td>`;
+/** Copies now less copies sent: "+2", "−1", or a dash when they match. */
+const changeCell = (r) => `<td class="center card-key card-label" data-sort="${r.change ?? 0}">${r.change ? `<strong>${changeText(r.change)}</strong>` : '–'}</td>`;
 
 /** A title sent under one cutoff whose date has since moved: it shows under the new one with what was sent. */
 const movedPill = (r) =>
@@ -857,7 +857,7 @@ async function renderToOrder(body) {
         </summary>
         <div class="fold__body">
 ${rows.length ? `        <div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ordered title="${sentAny ? 'After you send the changes to the distributor: records each title’s new total as sent' : 'After you place this cutoff’s order with the distributor'}">${sentAny ? `Mark ${ordinal(rows.length, 'title', 'titles')} ordered` : `Mark ${copies} ${copies === 1 ? 'copy' : 'copies'} ordered`}</button></div>
-        <table class="admin-table cards cards--slim" data-to-order>
+        <table class="admin-table cards cards--slim order-cards" data-to-order>
           <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent', 'change'] : [])])}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
           <tbody>${rows.map((r) => `<tr>
             <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
@@ -871,7 +871,7 @@ ${rows.length ? `        <div class="admin-actions toorder__actions"><button cla
             </td>
             </tr>`).join('')}</tbody>
         </table>
-` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already ordered</h3>' : ''}<table class="admin-table cards cards--slim">
+` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already ordered</h3>' : ''}<table class="admin-table cards cards--slim order-cards">
           <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent'] : [])])}</tr></thead>
           <tbody>${ordered.map((r) => `<tr>
             <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
@@ -1148,7 +1148,7 @@ async function loadPastCutoff(d) {
       r.shop_copies && r.shop_status ? `${r.shop_copies} store ${r.shop_status === 'received' ? 'received' : r.shop_status === 'ordered' ? 'ordered' : esc(r.shop_status)}` : '',
     ].filter(Boolean).join(', ');
     out.innerHTML = rows.length
-      ? `<table class="admin-table past-table cards">
+      ? `<table class="admin-table past-table cards order-cards">
         <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col">Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
           <td class="card-title">${titleLink(r.item_id, itemName(r))}</td>
@@ -1542,7 +1542,7 @@ async function renderReorders(body) {
   const dist = () => $('#ro-dist', body)?.value ?? keepDist;
   const ordinal = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  const table = (rows, { action }) => `<table class="admin-table cards cards--slim">
+  const table = (rows, { action }) => `<table class="admin-table cards cards--slim order-cards">
       <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies'])}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
         <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
@@ -1550,7 +1550,7 @@ async function renderReorders(body) {
         <td class="center card-key card-label">${r.copies - r.shelf ? peopleBtn(r.item.id, r.copies - r.shelf, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '–'}</td>
         <td class="center card-key card-label">${r.shelf || '–'}</td>
         <td class="center card-key card-label"><strong>${r.copies}</strong></td>
-        <td class="center nowrap card-action">${action === 'remove'
+        <td class="center nowrap ${action === 'remove' ? 'card-action' : 'card-foot'}">${action === 'remove'
           ? `<button type="button" class="icon-btn icon-btn--remove" data-ro-remove="${r.item.id}" aria-label="Not re-ordering ${esc(itemName(r.item))}" title="We are not re-ordering this title">${solidIcon('skip')}</button>`
           : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" aria-label="Mark received: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="The shelf copies are in the shop">${solidIcon('check', 16)} Mark received</button>` : ''}</td>
         </tr>`).join('')}</tbody>

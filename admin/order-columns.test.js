@@ -14,3 +14,10 @@ test('the Ordering lists take their headings from the shared columns', () => {
   assert.equal(reservations.match(/orderHead\(/g)?.length, 5, 'Place Order (two lists), Past orders, Received, Re-order');
   for (const src of [reservations, storeOrder]) assert.doesNotMatch(src, /<th[^>]*>(UPC \/ SKU|Pub\.|Dist\.|Cust\.|Store|Shelf)</, 'a heading written by hand');
 });
+
+test('the Ordering lists share one phone card', () => {
+  for (const f of ['sections/reservations.js', 'sections/store-order.js']) {
+    const tables = read(f).match(/<table class="[^"]*"[^>]*>\s*<thead><tr>[^\n]*orderHead\(/g);
+    for (const t of tables) assert.match(t, /\border-cards\b/, f);
+  }
+});

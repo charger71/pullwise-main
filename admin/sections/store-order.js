@@ -127,7 +127,7 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     const foc = focSel.value;
     list.innerHTML = `<section class="fold fold--compact fold--static">
       <div class="fold__head"><h2>Cutoff ${esc(cutoffName(foc))} · ${esc(DISTRIBUTORS[distSel.value])}<span class="fold__note">${q ? `${plural(shown.length, 'title', 'titles')} found` : 'every title, A to Z'}</span></h2></div>
-      <div class="fold__body">${shown.length ? `<table class="admin-table cards cards--slim">
+      <div class="fold__body">${shown.length ? `<table class="admin-table cards cards--slim order-cards">
         <thead><tr>${orderHead(['title', 'code', 'publisher', 'customers', 'store', 'copies'])}</tr></thead>
         <tbody>${shown.map(rowHtml).join('')}</tbody>
       </table>` : `<p class="empty">${q ? 'No titles match.' : 'No titles in this cutoff.'}</p>`}</div>
