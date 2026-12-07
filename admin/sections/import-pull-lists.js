@@ -71,7 +71,7 @@ async function loadDrafts() {
       <div class="fold__head"><h2>Drafts<span class="fold__note">Reviews not saved yet</span></h2></div>
       <div class="fold__body">
         <div class="admin-table-wrap"><table class="admin-table cards">
-          <thead><tr><th scope="col">File</th><th scope="col">Started</th><th scope="col">Last change</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">File</th><th scope="col">Started</th><th scope="col" data-sort-label="Last change" title="Last change">Changed</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
           <tbody>${rows.map((b) => `
             <tr>
               <td class="card-title">${esc(b.source_name)}</td>
@@ -505,7 +505,7 @@ function showResults() {
     <h3 class="mt-16 mb-8">Results</h3>
     ${failed.length ? `<div class="admin-actions"><button class="btn btn--primary" type="button" data-pull-retry>Retry ${plural(failed.length, 'customer')} not saved</button></div>` : ''}
     <div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr><th scope="col">Customer</th><th scope="col">Result</th><th scope="col">Follows added</th><th scope="col">Titles added</th><th scope="col">Notes</th></tr></thead>
+      <thead><tr><th scope="col">Customer</th><th scope="col">Result</th><th scope="col" data-sort-label="Follows added" title="Follows added">Follows</th><th scope="col" data-sort-label="Titles added" title="Titles added">Titles</th><th scope="col">Notes</th></tr></thead>
       <tbody>${customers.map((c) => `
         <tr${c.status === 'failed' ? ' class="is-overdue"' : ''}>
           <td class="card-title">${c.customer_id && c.status === 'saved' ? `<a href="${adminHash('customers', c.customer_id)}">${esc(fullName(c))}</a>` : esc(fullName(c))}</td>

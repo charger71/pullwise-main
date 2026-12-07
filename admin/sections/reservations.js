@@ -613,14 +613,14 @@ async function renderReady(body) {
         </div>
         <div class="fold__body">
         <div class="admin-actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Tick all shown</button><button type="button" class="btn btn--ghost btn--small" data-pick="none">Clear ticks</button>${onlyBox}</div>
-      <table class="admin-table cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th><th scope="col" data-sort="title">Title</th><th scope="col" data-sort="publisher">Publisher</th><th scope="col" data-sort="out">Out</th><th scope="col" class="col-qty" data-sort="customers" data-first="desc">Customers</th><th scope="col" class="col-qty" data-sort="store" data-first="desc">Store</th><th scope="col" class="col-qty" data-sort="copies" data-first="desc">Copies</th></tr></thead>
+      <table class="admin-table cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th><th scope="col" data-sort="title">Title</th><th scope="col" data-sort="publisher" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort="out">Out</th><th scope="col" class="col-qty" data-sort="customers" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="col-qty" data-sort="store" data-first="desc">Store</th><th scope="col" class="col-qty" data-sort="copies" data-first="desc">Copies</th></tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td class="card-lead"><input type="checkbox" data-item="${r.item.id}" aria-label="Ready: ${esc(itemName(r.item))}"${picked.has(r.item.id) ? ' checked' : ''}${coming(r) ? '' : ' disabled title="Nothing is coming for this title: no reservations or store copies on order"'}>
         </td>
         <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
         <td>${esc(r.item.publisher ?? '')}</td>
         <td class="nowrap card-label">${r.item.release_date ? fmtDate(r.item.release_date, { month: 'short', day: 'numeric' }) : ''}</td>
-        <td class="center card-key card-label">${r.copies ? `<button type="button" class="link-button" data-customers="${r.item.id}" data-waiting title="See who reserved this title">${r.copies}</button>` : '—'}</td>
+        <td class="center card-key card-label">${r.copies ? peopleBtn(r.item.id, r.copies, 'data-waiting') : '—'}</td>
         <td class="center card-key card-label">${r.store || '—'}</td>
         <td class="center card-key card-label">${r.copies + r.store ? `<strong>${r.copies + r.store}</strong>` : '—'}</td>
         </tr>`).join('')}</tbody>
@@ -763,9 +763,13 @@ const changeCell = (r) => `<td class="center card-key card-label" data-sort="${r
 const movedPill = (r) =>
   r.foc_moved ? ` <span class="pill pill--warn" title="Sent under the ${r.submitted_foc ? esc(fmtDate(r.submitted_foc, { month: 'short', day: 'numeric' })) : 'earlier'} cutoff">FOC date moved</span>` : '';
 
+/** A Customers count as an accent button with the people icon: opens the list of who (toggleCustomers). */
+const peopleBtn = (id, n, attrs, tip = 'See who reserved this title') =>
+  `<button type="button" class="people-btn" data-customers="${id}" ${attrs} aria-expanded="false" title="${tip}" aria-label="${n}: ${tip.toLowerCase()}">${solidIcon('people', 18)}<span>${n}</span></button>`;
+
 /** The customer copies, as a button listing who reserved them (statuses: 'all' or 'past'). */
 const customersCell = (r, which) =>
-  r.customer_copies ? `<button type="button" class="link-button" data-customers="${r.item_id}" data-${which} title="See who reserved this title">${r.customer_copies}</button>` : '–';
+  r.customer_copies ? peopleBtn(r.item_id, r.customer_copies, `data-${which}`) : '–';
 
 // Cutoffs left open on the To order tab (null until the tab has been shown).
 let toOrderOpen = null;
@@ -842,10 +846,11 @@ async function renderToOrder(body) {
         <div class="fold__body">
 ${rows.length ? `        <div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ordered title="${sentAny ? 'After you send the changes to the distributor: records each title’s new total as sent' : 'After you place this cutoff’s order with the distributor'}">${sentAny ? `Mark ${ordinal(rows.length, 'title', 'titles')} ordered` : `Mark ${copies} ${copies === 1 ? 'copy' : 'copies'} ordered`}</button></div>
         <table class="admin-table cards cards--slim" data-to-order>
-          <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text">Distributor</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc">Customers</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sentAny ? '<th scope="col" data-sort="num" data-first="desc">Sent</th><th scope="col" data-sort="num" data-first="desc">Change</th>' : ''}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
+          <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sentAny ? '<th scope="col" data-sort="num" data-first="desc">Sent</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Change" title="Change">Chg.</th>' : ''}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
           <tbody>${rows.map((r) => `<tr>
             <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
             <td>${esc(distributorName(r.distributor))}</td>
+            <td>${esc(r.publisher ?? '')}</td>
             <td class="nowrap">${esc(r.upc || r.isbn || r.sku || '')}</td>
             <td class="center card-key card-label">${customersCell(r, 'all')}
             </td>
@@ -857,10 +862,11 @@ ${rows.length ? `        <div class="admin-actions toorder__actions"><button cla
             </tr>`).join('')}</tbody>
         </table>
 ` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already ordered</h3>' : ''}<table class="admin-table cards cards--slim">
-          <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text">Distributor</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc">Customers</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sentAny ? '<th scope="col" data-sort="num" data-first="desc">Sent</th>' : ''}</tr></thead>
+          <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sentAny ? '<th scope="col" data-sort="num" data-first="desc">Sent</th>' : ''}</tr></thead>
           <tbody>${ordered.map((r) => `<tr>
             <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
             <td>${esc(distributorName(r.distributor))}</td>
+            <td>${esc(r.publisher ?? '')}</td>
             <td class="nowrap">${esc(r.upc || r.isbn || r.sku || '')}</td>
             <td class="center card-key card-label">${customersCell(r, 'past')}</td>
             <td class="center card-key card-label">${storeCell(r)}</td>
@@ -1055,7 +1061,7 @@ async function toggleCustomers(btn) {
     cell.removeAttribute('aria-busy');
     cell.innerHTML = people.length
       ? `<ul class="toorder__list">${people.map((p) => `<li>${p.id ? `<a href="#customers" data-customer="${p.id}">${esc(p.name)}</a>` : esc(p.name)}${p.qty > 1 ? ` <strong>×${p.qty}</strong>` : ''}${past || waiting || every ? ` <span class="card__meta">· ${esc(LINE_STATUS[p.status] ?? p.status)}</span>` : ''}</li>`).join('')}</ul>`
-      : `<span class="empty">${past ? 'No ordered reservations for this title any more.' : waiting ? 'No reservations waiting for this title any more.' : every ? 'No reservations for this title any more.' : 'No open reservations for this title any more.'}</span>`;
+      : `<span class="card__meta">${past ? 'No ordered reservations for this title any more.' : waiting ? 'No reservations waiting for this title any more.' : every ? 'No reservations for this title any more.' : 'No open reservations for this title any more.'}</span>`;
   } catch (err) {
     cell.removeAttribute('aria-busy');
     cell.innerHTML = `<span class="form-error">${esc(friendlyError(err))}</span>`;
@@ -1135,7 +1141,7 @@ async function loadPastCutoff(d) {
     ].filter(Boolean).join(', ');
     out.innerHTML = rows.length
       ? `<table class="admin-table past-table cards">
-        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="num" data-first="desc">Customers</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sent ? '<th scope="col" data-sort="num" data-first="desc">Sent</th>' : ''}<th scope="col">Status</th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" data-sort="num" data-first="desc">Store</th><th scope="col" data-sort="num" data-first="desc">Copies</th>${sent ? '<th scope="col" data-sort="num" data-first="desc">Sent</th>' : ''}<th scope="col">Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
           <td class="card-title">${titleLink(r.item_id, itemName(r))}</td>
           <td class="center card-key card-label">${customersCell(r, 'past')}</td>
@@ -1528,7 +1534,7 @@ async function renderReorders(body) {
   const ordinal = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   const table = (rows, { action }) => `<table class="admin-table cards cards--slim">
-      <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text">Distributor</th><th scope="col" data-sort="text">Publisher</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc">Copies</th><th scope="col" data-sort="num" data-first="desc">Shelf</th><th scope="col" data-sort="num" data-first="desc">Customers</th><th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Shelf copies in'}</span></th></tr></thead>
+      <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" data-sort="text" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">UPC / SKU</th><th scope="col" data-sort="num" data-first="desc">Copies</th><th scope="col" data-sort="num" data-first="desc">Shelf</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Shelf copies in'}</span></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
         <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
         <td>${esc(distributorName(r.item.distributor ?? null))}</td>
@@ -1536,7 +1542,7 @@ async function renderReorders(body) {
         <td class="nowrap">${esc(r.item.upc || r.item.isbn || r.item.sku || '')}</td>
         <td class="center card-key card-label"><strong>${r.copies}</strong></td>
         <td class="center card-key card-label">${r.shelf || '—'}</td>
-        <td class="center card-key card-label">${r.orders.size ? `<button type="button" class="link-button" data-customers="${r.item.id}" data-reorder${action === 'remove' ? '' : ' data-past'} title="See who this title is re-ordered for">${r.orders.size}</button>` : '—'}</td>
+        <td class="center card-key card-label">${r.orders.size ? peopleBtn(r.item.id, r.orders.size, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '—'}</td>
         <td class="center card-action">${action === 'remove'
           ? `<button type="button" class="icon-btn icon-btn--remove" data-ro-remove="${r.item.id}" aria-label="Not re-ordering ${esc(itemName(r.item))}" title="We are not re-ordering this title">${solidIcon('skip')}</button>`
           : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" title="The shelf copies are in the shop">Shelf copies in</button>` : ''}</td>

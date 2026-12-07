@@ -198,6 +198,7 @@ const SOLID_ICONS = {
   swap: 'M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
   key: 'M7 5a5 5 0 1 0 4.6 7L14 14.4V17h2.6v2.6H19V15l-7.3-7.3A5 5 0 0 0 7 5zM7 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
   crown: 'M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5zM5.5 19.5h13V21h-13z',
+  people: 'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM1.5 20c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5zM15.5 4.2a4 4 0 0 1 0 7.6 5.8 5.8 0 0 0 0-7.6zM16.2 13.6c3.6.3 6.3 2.7 6.3 6.4h-4c0-2.6-.8-4.8-2.3-6.4z',
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z',
   shield: 'M12 2 20 5v7c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V5zM12 6.5l1.2 2.7 2.9.3-2.2 1.9.7 2.9L12 12.9l-2.6 1.4.7-2.9-2.2-1.9 2.9-.3z',
   clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 6h2v5.1l3.3 1.9-1 1.7L11 12.2z',
@@ -434,15 +435,19 @@ export function downloadCsv(filename, header, rows, { textColumns = [] } = {}) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+const rememberedSorts = new Map(); // a list's name → { key, dir }
 /**
  * Clickable, sortable column headers. Mark each sortable <th> with data-sort:
  *  - in the browser (no onSort): "text" or "num"; rows re-order using each cell's data-sort value, or its text.
  *    Use for lists that show every row.
  *  - for lists loaded a page at a time, pass { sort, dir, onSort(key, dir) }; data-sort is the sort key and the
  *    caller re-queries. Returns { set(key, dir) } to keep the headers in step when the sort changes elsewhere.
- * Add data-first="desc" to a header whose first click should sort high-to-low (dates, counts, yes/no).
+ * Add data-first="desc" to a header whose first click should sort high-to-low (dates, counts, yes/no), and
+ * data-sort-label to name it differently in the toolbar's sort select.
+ *  - more: sorts with no column of their own, for the select only ([{ key, label }]; needs onSort).
+ *  - remember: a name; a list sorted in the browser keeps its sort when the screen draws it again.
  */
-export function sortableTable(table, { sort = null, dir = 'asc', onSort = null } = {}) {
+export function sortableTable(table, { sort = null, dir = 'asc', onSort = null, more = [], remember = null } = {}) {
   const ths = $$('thead th[data-sort]', table);
   const mark = (key, d) =>
     ths.forEach((th) => {
@@ -453,26 +458,31 @@ export function sortableTable(table, { sort = null, dir = 'asc', onSort = null }
   const sortRows = (th, d) => {
     const i = th.cellIndex;
     const num = th.dataset.sort === 'num';
-    const val = (tr) => tr.children[i]?.dataset.sort ?? tr.children[i]?.textContent.trim() ?? '';
+    const val = (tr) => tr.children[i]?.dataset.sort ?? tr.children[i]?.querySelector('input[type="number"]')?.value ?? tr.children[i]?.textContent.trim() ?? '';
+    const number = (v) => Number.parseFloat(v.replace(/[$,]/g, '')) || 0; // "–" counts as 0
     for (const tbody of table.tBodies) {
-      const rows = [...tbody.rows];
+      // A row opened under another (a title's customers) moves with the row above it.
+      const under = new Map();
+      const rows = [];
+      for (const tr of tbody.rows) tr.matches('.card-expand, .toorder__people') && rows.length ? under.get(rows.at(-1)).push(tr) : (rows.push(tr), under.set(tr, []));
       const sign = d === 'asc' ? 1 : -1;
       rows.sort((a, b) => {
         const x = val(a), y = val(b);
         if (!x !== !y) return !x ? 1 : -1; // blanks last either way
-        return sign * (num ? Number(x) - Number(y) : collator.compare(x, y));
+        return sign * (num ? number(x) - number(y) : collator.compare(x, y));
       });
-      tbody.append(...rows);
+      tbody.append(...rows.flatMap((tr) => [tr, ...under.get(tr)]));
     }
   };
   let current = { key: sort, dir };
   let syncSelect = () => {};
-  const choose = (th, d) => {
-    current = { key: th.dataset.key, dir: d };
-    mark(current.key, d);
+  const choose = (key, d) => {
+    current = { key, dir: d };
+    mark(key, d);
     syncSelect();
-    if (onSort) onSort(th.dataset.key, d);
-    else sortRows(th, d);
+    if (remember) rememberedSorts.set(remember, current);
+    if (onSort) onSort(key, d);
+    else sortRows(ths.find((th) => th.dataset.key === key), d);
   };
   for (const th of ths) {
     th.dataset.key = onSort ? th.dataset.sort : String(th.cellIndex);
@@ -480,12 +490,14 @@ export function sortableTable(table, { sort = null, dir = 'asc', onSort = null }
     th.replaceChildren(btn);
     btn.addEventListener('click', () => {
       const first = th.dataset.first === 'desc' ? 'desc' : 'asc';
-      choose(th, current.key === th.dataset.key ? (current.dir === 'asc' ? 'desc' : 'asc') : first);
+      choose(th.dataset.key, current.key === th.dataset.key ? (current.dir === 'asc' ? 'desc' : 'asc') : first);
     });
   }
   mark(sort, dir);
-  syncSelect = listToolbar(table, ths, choose, () => current);
+  syncSelect = listToolbar(table, ths, more, choose, () => current);
   syncSelect();
+  const was = remember && rememberedSorts.get(remember);
+  if (was && ths.some((th) => th.dataset.key === was.key)) choose(was.key, was.dir);
   return {
     set: (key, d) => {
       current = { key, dir: d };
@@ -501,16 +513,16 @@ const listViewKey = () => `admin-list-view:${location.hash.slice(1).split(/[?/]/
 function setListView(table, view) {
   table.classList.toggle('is-grid', view === 'grid');
   if (view === 'grid') {
-    const heads = [...table.querySelectorAll('thead tr:last-child th')].map((th) => th.textContent.trim());
-    table.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => td.dataset.label ??= heads[i] ?? ''));
+    const heads = [...table.querySelectorAll('thead tr:last-child th')].map((th) => th.dataset.sortLabel ?? th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => td.colSpan > 1 || (td.dataset.label ??= heads[i] ?? '')));
   }
 }
 /**
- * Above a list screen's table: a sort select (every sortable column, both ways) and the List / Grid switch, like the
- * Media Library's. Only for `cards` tables that sit on the screen itself (not in a fold, panel, card or dialog).
+ * Above every list: a sort select (every sortable column, both ways) and the List / Grid switch, like the Media
+ * Library's. For `cards` tables on the screen or in its folds and panels (not in a dashboard card or dialog).
  * Returns a function that makes the select show the table's current sort.
  */
-function listToolbar(table, ths, choose, current) {
+function listToolbar(table, ths, more, choose, current) {
   const wrap = table.closest('.admin-table-wrap') ?? table;
   const old = wrap.previousElementSibling;
   if (old?.matches('.list-toolbar')) {
@@ -518,15 +530,15 @@ function listToolbar(table, ths, choose, current) {
     if (kept) old.before(kept);
     old.remove();
   }
-  if (!table.matches('.cards, .titles-table') || table.closest('.fold, .panel, .dash-card, dialog, .qr-item') || !ths.length) return () => {};
+  if (!table.matches('.cards, .titles-table') || table.closest('.dash-card, dialog, .qr-item') || !ths.length) return () => {};
   const id = uid('list-sort');
-  const cols = ths.map((th) => ({ th, label: th.textContent.trim(), num: th.dataset.sort === 'num' })).filter((c) => c.label);
+  const cols = [...ths.map((th) => ({ key: th.dataset.key, label: th.dataset.sortLabel ?? th.textContent.trim() })), ...more].filter((c) => c.label);
   const bar = document.createElement('div');
   bar.className = 'list-toolbar';
-  bar.innerHTML = `${table.dataset.sortElsewhere !== undefined ? '' : `<label class="visually-hidden" for="${id}">Sort list</label>
+  bar.innerHTML = `<label class="visually-hidden" for="${id}">Sort list</label>
     <select id="${id}" class="select--small media-toolbar__sort"><option value="" disabled>Sort by…</option>${cols
       .map((c, i) => ['asc', 'desc'].map((d) => `<option value="${i}|${d}">${esc(c.label)} ${d === 'asc' ? '↑' : '↓'}</option>`).join(''))
-      .join('')}</select>`}
+      .join('')}</select>
     <div class="view-switch" role="group" aria-label="Show list as">
       <button class="icon-btn" type="button" data-view="grid" aria-pressed="false" aria-label="Grid" title="Grid">${solidIcon('grid', 20)}</button>
       <button class="icon-btn" type="button" data-view="list" aria-pressed="false" aria-label="List" title="List">${solidIcon('list', 20)}</button>
@@ -539,10 +551,10 @@ function listToolbar(table, ths, choose, current) {
   }
   wrap.before(bar);
   if (count) bar.prepend(count);
-  const select = $('select', bar) ?? document.createElement('select'); // Titles sorts in its own filters
+  const select = $('select', bar);
   select.addEventListener('change', () => {
     const [i, d] = select.value.split('|');
-    choose(cols[Number(i)].th, d);
+    choose(cols[Number(i)].key, d);
   });
   const view = (v) => {
     setListView(table, v);
@@ -555,9 +567,10 @@ function listToolbar(table, ths, choose, current) {
     /* start on the list */
   }
   view(saved);
+  bar.showView = view;
   bar.querySelectorAll('[data-view]').forEach((b) =>
     b.addEventListener('click', () => {
-      view(b.dataset.view);
+      document.querySelectorAll('.list-toolbar').forEach((other) => other.showView?.(b.dataset.view)); // every list on the screen
       try {
         localStorage.setItem(listViewKey(), b.dataset.view);
       } catch {
@@ -567,7 +580,7 @@ function listToolbar(table, ths, choose, current) {
   );
   return () => {
     const c = current();
-    const i = cols.findIndex((x) => x.th.dataset.key === c.key);
+    const i = cols.findIndex((x) => x.key === c.key);
     select.value = i < 0 ? '' : `${i}|${c.dir}`;
   };
 }

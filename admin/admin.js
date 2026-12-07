@@ -361,7 +361,7 @@ const stackTables = (root) => {
     const heads = [];
     table.querySelectorAll('thead tr:last-child th').forEach((th) => {
       const hidden = th.querySelector('.visually-hidden');
-      const label = hidden && th.textContent.trim() === hidden.textContent.trim() ? '' : th.textContent.trim();
+      const label = hidden && th.textContent.trim() === hidden.textContent.trim() ? '' : th.dataset.sortLabel ?? th.textContent.trim(); // the full name of a shortened heading
       for (let i = 0; i < (Number(th.colSpan) || 1); i++) heads.push(label);
     });
     table.classList.add('is-stack');

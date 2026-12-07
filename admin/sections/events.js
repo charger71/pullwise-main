@@ -1,7 +1,7 @@
 // Events: the Community Calendar (signings, release parties, tournaments…).
 
 import { refreshEventAlerts, newEventSignups } from '../event-alerts.js';
-import { $, esc, must, toast, openDialog, setStatus, toLocalInput, fromLocalInput, fmtDateTime, fmtEventWhen, isAllDay, sortableTable, formatPhone, solidIcon, friendlyError, fetchAll, listLocations, hintFold } from '../lib.js';
+import { $, $$, esc, must, toast, openDialog, setStatus, toLocalInput, fromLocalInput, fmtDateTime, fmtEventWhen, isAllDay, sortableTable, formatPhone, solidIcon, friendlyError, fetchAll, listLocations, hintFold } from '../lib.js';
 import { makeEditor, setHtml, getHtml } from '../editor.js';
 import { imageField } from '../images.js';
 
@@ -399,7 +399,7 @@ async function updateLater(ev, row) {
 
 /** The signups table (with email and remove buttons) for one event's rows. */
 function signupsTable(rows) {
-  return `<table class="admin-table cards"><thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">People</th><th scope="col">Notes</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead><tbody>${rows
+  return `<table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="num" data-first="desc">People</th><th scope="col">Notes</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead><tbody>${rows
       .map((r) => `<tr>
         <td class="card-title">${esc(r.name)}${r.seen ? '' : ' <span class="pill pill--new">New</span>'}</td>
         <td class="nowrap card-line">${esc(formatPhone(r.phone))}</td>
@@ -460,6 +460,7 @@ async function loadAllSignups(box) {
           })
           .join('')
       : '<p class="empty">No events have a signup form. Turn on “Show a signup form on the event page” when editing an event.</p>';
+    $$('table', box).forEach((t) => sortableTable(t));
     markSeen(signups, { all: true });
     if (!box.dataset.wired) {
       box.dataset.wired = '1';
@@ -489,6 +490,7 @@ async function showSignups(el, ev) {
     <p>${rows.length} signup${rows.length === 1 ? '' : 's'}, ${people} ${people === 1 ? 'person' : 'people'}${ev.signup_capacity ? ` of ${ev.signup_capacity} spots` : ''}.</p>
     <div data-signups-view>${rows.length ? signupsTable(rows) : '<p class="empty">No one has signed up yet.</p>'}</div>`;
   window.scrollTo(0, 0);
+  if (rows.length) sortableTable($('[data-signups-view] table', el));
   markSeen(rows);
   $('[data-back]', el).addEventListener('click', () => edit(el, ev.id));
   // On an element of this view (not the section itself, which outlives it), so the handler goes when the view does.

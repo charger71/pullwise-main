@@ -3,7 +3,7 @@
 // chat button on and off for visitors; the owner can remove the whole feature in Shop Settings → Online. The list and an open chat update as messages arrive (Supabase Realtime), with a slow refresh
 // as a backup in case the live connection drops.
 
-import { $, $$, esc, must, toast, setStatus, fmtDateTime, friendlyError, hintFold, uid, switchHtml } from '../lib.js';
+import { $, $$, esc, sortableTable, must, toast, setStatus, fmtDateTime, friendlyError, hintFold, uid, switchHtml } from '../lib.js';
 import { adminHash } from '../route.js';
 import { setupStaffPush } from '../staff-push.js';
 
@@ -141,20 +141,21 @@ async function loadList(mine) {
     badge.hidden = !unread;
     setStatus($('[data-state]', root), '');
     box.innerHTML = rows.length
-      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Visitor</th><th scope="col">Last message</th><th scope="col">When</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows
+      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Visitor</th><th scope="col" data-sort-label="Last message" title="Last message">Message</th><th scope="col" data-sort="text" data-first="desc">When</th><th scope="col" data-sort="text">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows
           .map((c) => {
             const m = last.get(c.id);
             const text = m ? `${m.from_staff ? 'You: ' : ''}${m.body}` : '';
             return `<tr class="is-clickable" data-row-open>
               <td class="card-title"><strong>${esc(c.name)}</strong>${c.email || c.customer_id ? `<br><span class="card__meta">${[c.customer_id ? 'Customer' : '', esc(c.email ?? '')].filter(Boolean).join(' · ')}</span>` : ''}</td>
               <td class="card-wide">${esc(text.length > SNIPPET ? `${text.slice(0, SNIPPET)}…` : text)}</td>
-              <td class="card-key">${esc(fmtDateTime(c.last_message_at))}</td>
+              <td class="card-key" data-sort="${esc(c.last_message_at)}">${esc(fmtDateTime(c.last_message_at))}</td>
               <td class="card-key">${c.unread_staff > 0 ? `<span class="pill pill--new">${c.unread_staff} new</span>` : c.status === 'closed' ? '<span class="pill pill--off">Closed</span>' : m?.from_staff && c.visitor_seen_id >= m.id ? '<span class="pill pill--done">Seen</span>' : '<span class="pill pill--info">Answered</span>'}</td>
               <td class="card-foot"><a class="btn btn--ghost btn--small" href="${adminHash('chat', c.id)}" data-row-target>Open<span class="visually-hidden"> chat with ${esc(c.name)}</span></a></td>
             </tr>`;
           })
           .join('')}</tbody></table></div>`
       : `<p class="empty">${listTab === 'open' ? 'No open chats. New ones show up here the moment a visitor writes.' : 'No closed chats.'}</p>`;
+    if (rows.length) sortableTable($('table', box), { remember: 'chat' });
   } catch (err) {
     if (onScreen(mine)) setStatus($('[data-state]', root), `Couldn’t load chats: ${friendlyError(err)}`, 'error');
   }

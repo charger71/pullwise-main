@@ -1,7 +1,7 @@
 // Backup (owners): the nightly backups (download or restore any of them), download everything in the shop's
 // database now as one file, load tables back from a backup file, and export the customers. One Log tab. See BACKUPS.md.
 
-import { $, $$, esc, must, setStatus, fmtDate, fmtDateTime, solidIcon, friendlyError, downloadCsv, setupTabs, loadRunLog, hintSlot, openDialog, toast } from '../lib.js';
+import { $, $$, esc, sortableTable, must, setStatus, fmtDate, fmtDateTime, solidIcon, friendlyError, downloadCsv, setupTabs, loadRunLog, hintSlot, openDialog, toast } from '../lib.js';
 import { buildBackup, buildMediaBackup, recordMediaBackup, readMediaArchives, restoreMedia, recordMediaRestore, lastBackup, recordBackup, customerRows, CUSTOMER_HEADER, pullListRows, PULL_HEADER, nightlyBackups, nightlyBackupFile, parseBackup, currentCounts, restoreTables, replaceImpact, failedTable, restoreOrder, recordRestore, NOT_RESTORED } from '../backup.js';
 
 const label = (n) => (n === 'auth_users' ? 'customer sign-ins' : n.replace(/_/g, ' '));
@@ -9,10 +9,10 @@ const label = (n) => (n === 'auth_users' ? 'customer sign-ins' : n.replace(/_/g,
 /** The nightly backup files as a table, with the buttons for each file (`buttons(f)` returns their markup). */
 const nightlyTable = (files, buttons) => files.length
   ? `<div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr><th scope="col">Backup</th><th scope="col">Kept until</th><th scope="col" class="center">Size</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col" data-sort="text" data-first="desc">Backup</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Kept until" title="Kept until">Until</th><th scope="col" class="center" data-sort="num" data-first="desc">Size</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>${files.map((f) => `<tr>
-        <td class="card-title"><strong>${esc(fmtDate(f.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</strong>${f.kind === 'monthly' ? ' <span class="pill pill--accent">Monthly</span>' : ''}${f.kind === 'weekly' ? ` <span class="pill pill--info">Pictures${f.parts ? `: part ${f.part} of ${f.parts}` : ''}</span>` : ''}</td>
-        <td class="card__meta nowrap card-line card-label">${esc(fmtDate(f.keptUntil))}</td>
+        <td class="card-title" data-sort="${esc(f.date)}"><strong>${esc(fmtDate(f.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</strong>${f.kind === 'monthly' ? ' <span class="pill pill--accent">Monthly</span>' : ''}${f.kind === 'weekly' ? ` <span class="pill pill--info">Pictures${f.parts ? `: part ${f.part} of ${f.parts}` : ''}</span>` : ''}</td>
+        <td class="card__meta nowrap card-line card-label" data-sort="${esc(f.keptUntil)}">${esc(fmtDate(f.keptUntil))}</td>
         <td class="center nowrap card-key card-label">${(f.size / 1024 / 1024).toFixed(1)} MB</td>
         <td class="card-foot">${buttons(f)}</td>
       </tr>`).join('')}</tbody>
@@ -126,6 +126,7 @@ export async function mount(el, ctx) {
     try {
       const files = await nightlyBackups(sb);
       nightlyEl.innerHTML = nightlyTable(files, (f) => `<button type="button" class="btn btn--small" data-get="${esc(f.key)}">Download</button>${f.kind === 'weekly' ? '' : ` <button type="button" class="btn btn--ghost btn--small" data-pick="${esc(f.key)}">Restore</button>`}`);
+      if (files.length) sortableTable($('table', nightlyEl));
     } catch (err) {
       nightlyEl.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;
     }

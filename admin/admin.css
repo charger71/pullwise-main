@@ -260,8 +260,11 @@
 /* A switch in a table row (Pages) keeps the row as tall as its neighbours on a desktop; phones keep the 44px target. */
 @media (min-width: 900px) { .admin-table .switch { display: flex; min-height: 0; } }
 .admin-table-wrap { overflow-x: auto; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
-.admin-table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: var(--fs-ui); }
+.admin-table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface); font-size: var(--fs-ui); }
 .admin-table th { text-align: left; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: #fff; padding: var(--sp-10); background: var(--fold-head-bg); border-bottom: var(--border); } /* the same slate as the collapsible headers */
+/* Every list's heading row has rounded top corners (cells only round when borders don't collapse). */
+.admin-table > thead > tr:first-child > th:first-child { border-top-left-radius: var(--radius); }
+.admin-table > thead > tr:first-child > th:last-child { border-top-right-radius: var(--radius); }
 .sort-btn { all: unset; display: inline-flex; align-items: center; gap: var(--sp-4); cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; border-radius: var(--radius-xs); }
 .sort-btn:hover { text-decoration: underline; }
 .sort-btn:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
@@ -474,7 +477,7 @@ textarea { padding: var(--sp-10) var(--sp-12); line-height: 1.45; }
 .media-toolbar .results-count { margin: 0; margin-inline-end: auto; }
 .media-toolbar .media-toolbar__sort { flex: none; width: auto; min-width: 0; }
 /* View switch: icon buttons in a group; the pressed one is filled. */
-/* The sort select and List / Grid switch above a list screen's table (the Media Library's toolbar, for tables). */
+/* The sort select and List / Grid switch above every list (the Media Library's toolbar, for tables). */
 .list-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-12); margin-bottom: var(--sp-8); }
 .list-toolbar .results-count { margin: 0; margin-inline-end: auto; } /* the count shares the toolbar's row */
 .list-toolbar .media-toolbar__sort { flex: none; width: auto; min-width: 0; }
@@ -485,6 +488,7 @@ textarea { padding: var(--sp-10) var(--sp-12); line-height: 1.45; }
   .admin-table.is-grid:not(.titles-table) > thead { display: none; }
   .admin-table.is-grid:not(.titles-table) > tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: var(--sp-12); }
   .admin-table.is-grid:not(.titles-table) > tbody > tr { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-12); background: var(--surface); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .admin-table.is-grid:not(.titles-table) > tbody > tr:is(.card-expand, .toorder__people) { grid-column: 1 / -1; }
   .admin-table.is-grid:not(.titles-table) > tbody > tr > td { display: block; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
   .admin-table.is-grid:not(.titles-table) > tbody > tr > td:empty { display: none; }
   .admin-table.is-grid:not(.titles-table) > tbody > tr > td.card-title { font-weight: 700; font-size: var(--fs-md); }
@@ -1063,6 +1067,12 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
 @media (max-width: 699px) { .qr-item__body { grid-template-columns: 1fr; } .qr-item__preview { max-width: 260px; } }
 .fold--compact .fold__head .cust-toggle { flex: none; margin: 0; font-size: var(--fs-sm); }
 
+/* A list's Customers count: the people icon and the number on the accent color, easy to click or tap. */
+.people-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-6); min-width: 64px; min-height: 36px; padding: var(--sp-4) var(--sp-10); border: 0; border-radius: var(--radius); background: var(--brand-accent); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.people-btn:hover, .people-btn[aria-expanded='true'] { filter: brightness(.93); }
+.people-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 899px) { .people-btn { min-height: var(--tap); } }
+
 /* Reservations list: an order opens in a row under its line. */
 .order-expand td { padding: 0; }
 .order-expand .order--inline { padding: var(--sp-10) var(--sp-14) var(--sp-14); border-left: 4px solid var(--brand-accent); }
@@ -1534,7 +1544,7 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
 
 /* ---------- Natural-width buttons ----------
    Buttons in these places shrink to their label or share a row, so they drop the minimum width (see --btn-w at the top). */
-[data-move], .cust-email, .chat-compose, .pull-find__form { --btn-w: 0; --btn-w-sm: 0; }
+[data-move], .cust-email, .cust-status, .chat-compose, .pull-find__form { --btn-w: 0; --btn-w-sm: 0; }
 @media (max-width: 899px) {
   .cards.is-stack > tbody > tr > td, .admin-pager, .titles-table .tt-edit, .faq-item__actions, .qr-item__actions, .qr-item__downloads { --btn-w: 0; --btn-w-sm: 0; }
 }
