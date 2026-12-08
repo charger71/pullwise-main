@@ -15,14 +15,15 @@ let count = 0;
 /** How many survey responses nobody has read yet. */
 export const newSurveyResponses = () => count;
 
-/** Start counting. `onCount(n)` runs whenever the count changes. */
-export function startSurveyAlerts(client, { onCount } = {}) {
+/** Start counting. `onCount(n)` runs whenever the count changes;
+ *  `count`, when given, is the count already read (admin_startup), so it isn't asked for again now. */
+export function startSurveyAlerts(client, { onCount, count: known } = {}) {
   sb = client;
   if (onCount) changed = onCount;
   clearInterval(timer);
   timer = setInterval(refreshSurveyAlerts, REFRESH);
   document.addEventListener('visibilitychange', onVisible);
-  refreshSurveyAlerts();
+  typeof known === 'number' ? paint(known) : refreshSurveyAlerts();
 }
 
 const onVisible = () => document.visibilityState === 'visible' && refreshSurveyAlerts();

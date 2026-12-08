@@ -33,8 +33,9 @@ export async function askForDesktopAlerts() {
   }
 }
 
-/** Start watching. `current()` names the open screen ({ name, arg }); `onCount(n)` runs whenever the count changes. */
-export function startChatAlerts(client, { current, onCount } = {}) {
+/** Start watching. `current()` names the open screen ({ name, arg }); `onCount(n)` runs whenever the count changes;
+ *  `count`, when given, is the count already read (admin_startup), so it isn't asked for again now. */
+export function startChatAlerts(client, { current, onCount, count: known } = {}) {
   stopChatAlerts();
   sb = client;
   if (current) screen = current;
@@ -46,7 +47,7 @@ export function startChatAlerts(client, { current, onCount } = {}) {
     .subscribe();
   timer = setInterval(refresh, BACKUP_REFRESH);
   document.addEventListener('visibilitychange', onVisible);
-  refresh();
+  typeof known === 'number' ? paint(known) : refresh();
 }
 
 /** Stop watching and hide the count (Live Chat switched off for the shop). */
