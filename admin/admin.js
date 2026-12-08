@@ -167,16 +167,22 @@ function lockOut(message) {
 async function showApp() {
   const opening = !signedInAs; // first time the screens open (not signing back in after lockOut())
   if (opening) preloadSection(); // the screen's script downloads while the checks below run
+  // Only accounts in the staff table can read it (row-level security). The owner check and the shop's settings go with it.
+  const checks = (userId) =>
+    Promise.all([
+      sb.from('staff').select('user_id,name').eq('user_id', userId).maybeSingle(),
+      opening ? sb.rpc('is_owner') : null,
+      opening ? sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle() : undefined,
+    ]);
+  // They start at once for the account in the saved session (read from this browser, no network), alongside getUser(),
+  // which asks Supabase who is signed in. Their answers count only if getUser() confirms the same account; otherwise they
+  // run again for the one it names. So opening the admin waits for one round trip here, not four.
+  const { data: { session } } = await sb.auth.getSession();
+  const savedId = session?.user?.id;
+  const early = savedId ? checks(savedId) : null;
+  early?.catch(() => {}); // not awaited if getUser() names someone else
   const { data: { user } } = await sb.auth.getUser();
-  // Only accounts in the staff table can read it (row-level security). The owner check and the shop's settings don't
-  // wait on it: all three go at once, so opening the admin waits for one round trip here, not three.
-  const [{ data: staff }, owner, { data: shopSetting } = {}] = user
-    ? await Promise.all([
-        sb.from('staff').select('user_id,name').eq('user_id', user.id).maybeSingle(),
-        opening ? sb.rpc('is_owner') : null,
-        opening ? sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle() : undefined,
-      ])
-    : [{ data: null }];
+  const [{ data: staff }, owner, { data: shopSetting } = {}] = user ? await (user.id === savedId ? early : checks(user.id)) : [{ data: null }];
   if (!staff) {
     $('#app').hidden = true;
     $('#login').hidden = false;
