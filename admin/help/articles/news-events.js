@@ -12,7 +12,7 @@ Keep your website current with news posts and an events calendar. Both open a fu
 
 ![Writing a post](news-editor)
 
-The tabs show **All**, **Published**, **Scheduled** and **Drafts**.
+The tabs show **All News**, **Published**, **Scheduled** and **Drafts**.
 
 ## Add an event
 

@@ -23,7 +23,7 @@ function showList(el) {
     </div>
     ${hintFold('Posts show on the website’s News page, newest first. <strong>Published</strong> posts are live, <strong>Scheduled</strong> ones go live by themselves at their publish date and time, and <strong>Drafts</strong> have no publish date yet, so customers don’t see them. Open a post to edit it.')}
     <div class="admin-tabs" role="tablist">
-      <button type="button" class="admin-tab" role="tab" data-news="all">All</button>
+      <button type="button" class="admin-tab" role="tab" data-news="all">All News</button>
       <button type="button" class="admin-tab" role="tab" data-news="published">Published</button>
       <button type="button" class="admin-tab" role="tab" data-news="scheduled">Scheduled</button>
       <button type="button" class="admin-tab" role="tab" data-news="drafts">Drafts <span class="admin-tab__badge" data-draft-count hidden></span></button>

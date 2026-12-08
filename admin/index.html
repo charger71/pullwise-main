@@ -15,20 +15,23 @@
   <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
   <script type="module" src="admin.js"></script>
 </head>
-<body>
+<body class="admin-wide">
   <a class="skip-link" href="#main">Skip to content</a>
   <p class="admin-notice" id="admin-notice" role="status" hidden></p>
   <header class="admin-header">
     <div class="container admin-header__bar">
-      <a class="brand" href="../index.html"><span class="brand__name" id="admin-shop">Staff</span></a>
-      <form class="admin-search" id="admin-search" role="search" aria-label="Search customers and titles" hidden>
-        <label class="visually-hidden" for="admin-search-q">Search customers and titles</label>
-        <svg class="solid-icon admin-search__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>
-        <input id="admin-search-q" type="search" placeholder="Search customers, titles or #pickup code…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="admin-search-results" aria-keyshortcuts="/">
-        <kbd class="admin-search__key" aria-hidden="true">/</kbd>
-        <ul class="admin-search__panel" id="admin-search-results" role="listbox" aria-label="Search results" hidden></ul>
-        <p class="visually-hidden" id="admin-search-status" role="status"></p>
-      </form>
+      <div class="brand"><span class="brand__name" id="admin-shop">Staff</span></div>
+      <div class="admin-search-group">
+        <a class="admin-store" href="../index.html" target="_blank" rel="noopener" title="View storefront" aria-label="View storefront (opens in a new tab)"><svg class="solid-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 9l1.5-5h15L21 9v1.5a2.5 2.5 0 0 1-4.5 1.5 2.5 2.5 0 0 1-4.5 0 2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10.5zM5 14h14v7H5zM10 16.5h4V21h-4z"/></svg></a>
+        <form class="admin-search" id="admin-search" role="search" aria-label="Search customers and titles" hidden>
+          <label class="visually-hidden" for="admin-search-q">Search customers and titles</label>
+          <svg class="solid-icon admin-search__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>
+          <input id="admin-search-q" type="search" placeholder="Search customers, titles or #pickup code…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="admin-search-results" aria-keyshortcuts="/">
+          <kbd class="admin-search__key" aria-hidden="true">/</kbd>
+          <ul class="admin-search__panel" id="admin-search-results" role="listbox" aria-label="Search results" hidden></ul>
+          <p class="visually-hidden" id="admin-search-status" role="status"></p>
+        </form>
+      </div>
       <div class="admin-header__user" id="admin-user" hidden>
         <span class="account__name" id="admin-name"></span>
         <div class="account-menu">
@@ -78,11 +81,13 @@
 
     <div id="app" class="admin-layout" hidden>
       <nav class="admin-nav" aria-label="Admin sections">
-        <button class="admin-nav__toggle" type="button" aria-expanded="false" aria-controls="admin-nav-list"><span class="admin-nav__icon" aria-hidden="true"></span><span data-nav-label>Dashboard</span><span class="admin-nav__badge" data-nav-total hidden></span></button>
+        <button class="admin-nav__toggle" type="button" aria-expanded="false" aria-controls="admin-nav-list"><span class="admin-nav__icon" aria-hidden="true"></span><svg class="admin-nav__grid" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path class="admin-nav__square" d="M3 3h8v8H3z"/><path class="admin-nav__square" d="M13 3h8v8h-8z"/><path class="admin-nav__square" d="M3 13h8v8H3z"/><path class="admin-nav__square" d="M13 13h8v8h-8z"/><path class="admin-nav__x" d="M5 5l14 14M19 5L5 19"/></svg><span class="visually-hidden">Menu: </span><span data-nav-label>Dashboard</span><span class="admin-nav__badge" data-nav-total hidden></span></button>
         <ul id="admin-nav-list">
+          <li class="admin-nav__title" aria-hidden="true">Overview</li>
           <li><a href="#dashboard"><svg class="solid-icon nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/></svg><span>Dashboard</span></a></li>
           <li><a href="#analytics"><svg class="solid-icon nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 3h2v16h16v2H3zM7 14.6l4-4 3 3 6-6V11h2V4h-7v2h3.6L14 10.6l-3-3-5.4 5.4z"/></svg><span>Analytics</span></a></li>
           <li class="admin-nav__group">
+            <p class="admin-nav__title">Pull List</p>
             <button class="admin-nav__heading" type="button" aria-expanded="true" aria-controls="nav-pull"><span>Pull List</span><svg class="admin-nav__chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5z"/></svg></button>
             <ul id="nav-pull" class="admin-nav__items">
             <li><a href="#reservations"><svg class="solid-icon nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1zM9.5 3.5V5h5V3.5zM8 10h8v1.6H8zM8 13.5h8v1.6H8zM8 17h5v1.6H8z"/></svg><span>Ordering</span></a></li>
@@ -95,6 +100,7 @@
             </ul>
           </li>
           <li class="admin-nav__group">
+            <p class="admin-nav__title">Website</p>
             <button class="admin-nav__heading" type="button" aria-expanded="false" aria-controls="nav-web"><span>Website</span><svg class="admin-nav__chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5z"/></svg></button>
             <ul id="nav-web" class="admin-nav__items" hidden>
             <li><a href="#pages"><svg class="solid-icon nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 4h18v16H3zM5 9.5h14V18H5z"/></svg><span>Pages</span></a></li>
@@ -107,6 +113,7 @@
             </ul>
           </li>
           <li class="admin-nav__group" data-owner-only hidden>
+            <p class="admin-nav__title">Utilities</p>
             <button class="admin-nav__heading" type="button" aria-expanded="false" aria-controls="nav-util"><span>Utilities</span><svg class="admin-nav__chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5z"/></svg></button>
             <ul id="nav-util" class="admin-nav__items" hidden>
             <li><a href="#import"><svg class="solid-icon nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><mask id="import-cut"><rect width="24" height="24" fill="#fff"/><g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4v6.4M14.1 13.6 16.5 16l2.4-2.4" stroke-width="1.6"/><path d="M14.5 19.4h4" stroke-width="2.4"/></g></mask><path mask="url(#import-cut)" d="M11 7h11v15H11zM8 4h11v1.8H9.8V19H8zM5 1h11v1.8H6.8V16H5z"/></svg><span>Import</span></a></li>
@@ -118,6 +125,7 @@
           </li>
           <li class="admin-nav__end"><a href="#help"><svg class="solid-icon nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5a.5.5 0 0 0 0 1H20v3H6.5A2.5 2.5 0 0 1 4 19.5zM12 5a3 3 0 0 0-3 3h1.8a1.2 1.2 0 1 1 1.9 1c-.9.6-1.6 1.2-1.6 2.6v.3h1.8v-.2c0-.8.4-1.2 1.1-1.7A3 3 0 0 0 12 5zM12 13.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg><span>Help</span></a></li>
         </ul>
+        <div class="admin-nav__shade" aria-hidden="true"></div>
       </nav>
       <section id="section" class="admin-section" tabindex="-1"></section>
     </div>

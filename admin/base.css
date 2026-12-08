@@ -53,6 +53,7 @@
   --z-raised: 3;         /* above neighbouring content (editor image tools, a dialog's action bar) */
   --z-sticky: 5;         /* sticky bars and headers inside the page */
   --z-header: 10;        /* the admin header */
+  --z-menu: 11;          /* the section menu's button, in the header, and its panel */
   --z-float: 100;        /* toasts and the update banner */
   --z-busy: 9998;        /* the loading dimmer; its spinner sits one above */
   --shadow-hover: 0 2px 4px rgb(0 0 0 / .08), 0 8px 20px rgb(0 0 0 / .1);   /* a button lifted under the pointer */
@@ -61,6 +62,8 @@
   --shadow-flash: 0 0 0 3px var(--brand-accent);                           /* the ring that marks a found QR code */
   --dur-press: .08s;     /* a button's lift and press */
   --dur: .15s;           /* a fold's arrow, the menu chevron */
+  --dur-menu: .25s;      /* the section menu opening */
+  --dur-jiggle: .45s;    /* the menu button's wiggle under the pointer */
   --dur-spin: .7s;       /* one turn of the loading spinner */
   --dur-spin-calm: 2s;   /* the spinner under prefers-reduced-motion */
   --dur-flash: 2.5s;     /* the found-QR-code ring (qr.js removes the class after the same 2.5s) */
@@ -90,6 +93,7 @@
   --fold-head-bg: #434f62;   /* collapsible-section header band, white text on it in both themes */
   --header-bg: var(--ink);   /* top bar */
   --header-fg: var(--paper);
+  --menu-shade: rgb(0 0 0 / .28);   /* dims the page under the open section menu */
 
   /* Tints and shades used by the admin screens. Each has a dark twin in the dark theme below. */
   --tab-bg: #dce1e8;

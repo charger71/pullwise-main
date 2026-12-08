@@ -16,5 +16,5 @@ Ask your customers what to stock, how they found you, or which events they'd com
 2. **Share** gives you its link and a QR code.
 3. **Results** shows answers as they come in, and prints as a PDF. The menu shows a count of new responses.
 
-The list has **All**, **Open** and **Closed** tabs.
+The list has **All Surveys**, **Open** and **Closed** tabs.
 `;

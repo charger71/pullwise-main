@@ -5,7 +5,14 @@
 .admin-header .brand__name { color: var(--brand-accent); }
 .admin-header__user { display: flex; align-items: center; gap: var(--sp-12); font-size: var(--fs-ui); }
 /* Header search: one wide box between the shop name and the account menu (search.js). Results drop down under it. */
-.admin-search { position: relative; flex: 1 1 auto; min-width: 0; max-width: 40rem; margin: 0 auto; }
+.admin-search-group { display: flex; flex: 1 1 auto; min-width: 0; max-width: 43rem; margin: 0 auto; }
+.admin-search-group:has(> .admin-search[hidden]) { display: none; } /* signed out */
+.admin-search { position: relative; flex: 1 1 auto; min-width: 0; }
+/* The storefront link, joined to the left end of the search box. */
+.admin-store { display: grid; place-items: center; flex: none; width: var(--tap); border-radius: var(--radius) 0 0 var(--radius); background: var(--tab-bg); color: var(--ink); }
+.admin-store:hover { background: var(--brand-accent); color: var(--on-accent); }
+.admin-store:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.admin-store + .admin-search input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .admin-search[hidden] { display: none; }
 .admin-search input { padding-left: var(--sp-40); padding-right: var(--sp-40); border-color: transparent; font-size: var(--fs-base); }
 .admin-search input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -234,12 +241,60 @@
 .admin-nav__heading[aria-expanded='false'] .admin-nav__chev { transform: rotate(-90deg); }
 .admin-nav a:hover { background: var(--hover-bg); color: var(--ink); }
 .admin-nav a[aria-current='page'], .admin-nav a[aria-current='page']:hover { background: var(--brand-accent); color: var(--on-accent); }
+.admin-nav__grid, .admin-nav__title, .admin-nav__shade { display: none; } /* desktop only: below */
+@media (max-width: 899px) { .admin-wide:has(#app:not([hidden])) .brand { display: none; } } /* the menu button under the header names the section */
+/* Desktop: the page is full width. The menu is one button at the left of the header, which opens every section in columns
+   over the page. It belongs to the layout below the header (phones show it there), so it is pulled up into the bar and
+   sticks there as the page scrolls; the open section's name (.brand) leaves room for it. */
 @media (min-width: 900px) {
-  .admin-layout { grid-template-columns: 190px minmax(0, 1fr); align-items: start; }
-  .admin-nav { position: sticky; top: calc(var(--header-h) + var(--sp-16)); } /* clears the sticky header */
-  .admin-nav__toggle { display: none; }
-  .admin-nav ul, .admin-nav.is-open ul { display: flex; flex-direction: column; margin-top: 0; }
+  .admin-wide .container { max-width: none; padding-inline: var(--sp-24); }
+  .admin-layout > * { grid-area: 1 / 1; }
+  .admin-nav { position: sticky; top: calc((var(--header-h) - var(--tap)) / 2); z-index: var(--z-menu); align-self: start; justify-self: start; margin-top: calc(-1 * (var(--sp-24) + (var(--header-h) + var(--tap)) / 2)); }
+  .admin-wide:has(#app:not([hidden])) .brand { flex: none; min-width: 14rem; padding-left: calc(var(--tap) + var(--sp-14)); }
+  .admin-wide:has(#app:not([hidden])) .brand__name { font-size: var(--fs-lg); }
+
+  .admin-nav__toggle { position: relative; z-index: var(--z-raised); justify-content: center; width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow); transition: transform var(--dur-press), background-color var(--dur), color var(--dur); }
+  .admin-wide .admin-nav__toggle { background: transparent; border-color: currentColor; color: var(--header-fg); box-shadow: none; }
+  .admin-wide .admin-nav__toggle:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  .admin-nav .admin-nav__toggle:hover, .admin-nav .admin-nav__toggle[aria-expanded='true'] { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--on-accent); }
+  .admin-nav__toggle:active { transform: scale(.9); }
+  .admin-nav__icon { display: none; }
+  .admin-nav__toggle [data-nav-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-nav__toggle .admin-nav__badge { position: absolute; top: calc(-1 * var(--sp-8)); right: calc(-1 * var(--sp-8)); padding: 0 var(--sp-6); }
+  .admin-nav__grid { display: block; fill: currentColor; }
+  .admin-nav__toggle:hover .admin-nav__grid { animation: menu-jiggle var(--dur-jiggle) ease-in-out; }
+  .admin-nav__square, .admin-nav__x { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-menu), opacity var(--dur-menu); }
+  .admin-nav__x { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; opacity: 0; transform: rotate(-90deg) scale(.4); }
+  .admin-nav__toggle[aria-expanded='true'] .admin-nav__square { transform: scale(0); }
+  .admin-nav__toggle[aria-expanded='true'] .admin-nav__x { opacity: 1; transform: none; }
+
+  /* The panel: Overview (the items outside a group) in the first column, then a column per group. */
+  #admin-nav-list {
+    position: absolute; z-index: var(--z-raised); top: calc(100% + var(--sp-16)); left: 0; display: grid; grid: repeat(4, auto) 1fr / auto-flow minmax(180px, 250px); gap: 0; width: max-content;
+    max-width: calc(100vw - 2 * var(--sp-24)); max-height: calc(100vh - var(--header-h) - var(--sp-24)); overflow-y: auto; margin: 0; padding: var(--sp-16) var(--sp-4);
+    background: var(--surface); border: var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
+    visibility: hidden; opacity: 0; transform: scale(.6, .4); transform-origin: 0 0; transition: transform var(--dur-menu), opacity var(--dur), visibility var(--dur-menu);
+  }
+  .admin-nav.is-open #admin-nav-list { visibility: visible; opacity: 1; transform: none; }
+  #admin-nav-list > li { grid-column: 1; margin: 0 var(--sp-12); padding: 0; border: 0; }
+  #admin-nav-list > .admin-nav__group { grid-area: 1 / auto / -1; margin: 0; padding: 0 var(--sp-12); border-left: var(--border); }
+  #admin-nav-list > .admin-nav__group[hidden] { display: none; }
+  .admin-nav .admin-nav__items, .admin-nav .admin-nav__items[hidden] { display: grid !important; gap: 0; grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .admin-nav__heading { display: none; }
+  #admin-nav-list .admin-nav__title { display: block; margin: 0; padding: var(--sp-4) var(--sp-10) var(--sp-8); font: 700 var(--fs-2xs) var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  #admin-nav-list > .admin-nav__title { margin: 0 var(--sp-12); }
+  #admin-nav-list a { min-height: var(--tap); font-size: var(--fs-md); }
+  .admin-nav__shade { display: block; position: fixed; inset: var(--header-h) 0 0; background: var(--menu-shade); opacity: 0; pointer-events: none; transition: opacity var(--dur-menu); }
+  .admin-nav.is-open .admin-nav__shade { opacity: 1; pointer-events: auto; }
 }
+@keyframes menu-jiggle {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(-13deg) scale(1.08); }
+  40% { transform: rotate(11deg) scale(1.1); }
+  60% { transform: rotate(-8deg) scale(1.06); }
+  80% { transform: rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) { .admin-nav__toggle:hover .admin-nav__grid { animation: none; } }
 .admin-section:focus, .admin-main:focus { outline: none; }
 /* Skip link: off screen until a keyboard user tabs to it, then it shows over the header. */
 .skip-link { position: absolute; left: var(--sp-8); top: var(--sp-8); z-index: var(--z-float); padding: var(--sp-10) var(--sp-14); background: var(--surface); color: var(--ink); font-weight: 700; border-radius: var(--radius); box-shadow: var(--shadow-lg); transform: translateY(-200%); }
@@ -525,6 +580,8 @@ textarea { padding: var(--sp-10) var(--sp-12); line-height: 1.45; }
 /* One column of cards inside .dash-grid: each card keeps its own height, so a short one doesn't stretch to match a tall neighbour. */
 .dash-stack { display: grid; gap: var(--sp-16); grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
 @media (min-width: 1200px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash-card--wide { grid-column: 1 / -1; } }
+/* The Today tab on a wide screen: Needs Attention down the left; the order cutoff, with Latest Orders under it, on the right. */
+@media (min-width: 1200px) { .dash-grid--today { grid-template: auto 1fr / minmax(0, 3fr) minmax(0, 5fr); } .dash-grid--today > :first-child { grid-row: 1 / -1; align-self: start; } }
 .dash-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--sp-16); min-width: 0; }
 .dash-card h2 { font-size: var(--fs-card); margin: 0 0 var(--sp-8); }
 .dash-card .admin-title-row { margin-bottom: var(--sp-8); }

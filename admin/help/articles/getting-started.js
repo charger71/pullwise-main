@@ -2,13 +2,14 @@
 export default String.raw`
 The admin is where you and your staff run the shop's pull lists, orders and website. Open it at your site's address with **/admin/** on the end, and sign in with the email and password the owner gave you.
 
-![The admin: the menu on the left, the open screen on the right](admin-overview)
+![The admin: the menu, opened from its button in the black bar](admin-overview)
 
 ## Finding your way around
 
-- The **menu** on the left lists every screen, grouped into **Pull List**, **Website** and (for owners) **Utilities**. Click a group's name to fold it away; the admin remembers which groups you keep open.
-- On a phone or tablet the menu folds into a button at the top of the screen.
-- Screens with tabs show the open tab in the title, for example **Titles > Out This Week**. A refresh keeps you on the same tab.
+- The **menu** is the button with four squares, at the left of the black bar. Click it to see every screen, grouped into **Pull List**, **Website** and (for owners) **Utilities**. The name of the screen you're on is beside it. A red number on it counts what's waiting, such as unread chats.
+- On a phone or tablet the menu is a wide button at the top of the screen.
+- The **store icon** beside the search box opens your website in a new tab.
+- Screens with tabs show the open tab as the title, for example **Out This Week** in Titles. A refresh keeps you on the same tab.
 
 ## The ? on every screen
 
@@ -18,7 +19,7 @@ Every screen has a round **?** beside its title. Click it for a short explanatio
 
 ## Help
 
-**Help** is always at the bottom of the menu. Search it for a word ("export", "approve", "password"), or browse the guides by topic.
+**Help** is always in the menu. Search it for a word ("export", "approve", "password"), or browse the guides by topic.
 
 ![The Help screen](help-index)
 
