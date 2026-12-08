@@ -232,7 +232,7 @@ async function showApp() {
 
 // The browser tab names the open screen first ("Customers · Staff · Pop's Comics"), so tabs and history can be told apart,
 // after the number of unread chats ("(2) Customers · …") so a new chat shows on a tab in the background.
-// The phone menu button (the menu is folded away there) counts everything waiting: unread chats, new survey responses
+// The menu button (the menu is folded away) counts everything waiting: unread chats, new survey responses
 // and new event signups.
 let shopName = '';
 const setTitle = () => {
@@ -344,13 +344,35 @@ document.addEventListener('keydown', (e) => {
   $('#account-btn').focus();
 });
 
-// Phones and tablets: the section list opens from a menu button; picking a section, Escape or a tap elsewhere closes it.
+// The section list opens from the menu button; picking a section, Escape or a click elsewhere closes it. On a desktop
+// the button sits left of the page title and the list opens over the page (admin.css).
 function setNavOpen(open) {
   $('.admin-nav').classList.toggle('is-open', open);
   $('.admin-nav__toggle').setAttribute('aria-expanded', String(open));
 }
 $('.admin-nav__toggle').addEventListener('click', () => setNavOpen($('.admin-nav__toggle').getAttribute('aria-expanded') !== 'true'));
-document.addEventListener('keydown', (e) => e.key === 'Escape' && setNavOpen(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !$('.admin-nav').classList.contains('is-open')) return;
+  setNavOpen(false);
+  if ($('.admin-nav').contains(document.activeElement)) $('.admin-nav__toggle').focus(); // not left on a hidden link
+});
+// The screen already open: choosing it again changes no address, so route() doesn't close the menu.
+$('#admin-nav-list').addEventListener('click', (e) => e.target.closest('a') && setNavOpen(false));
+$('.admin-nav__shade').addEventListener('click', () => setNavOpen(false));
+// Desktop: line the button up with the page title, wherever the screen puts it (some have a Back link above it).
+const placeMenu = () => {
+  const h1 = $$('#section h1').find((h) => h.offsetParent);
+  const top = h1 ? h1.getBoundingClientRect().top - $('.admin-layout').getBoundingClientRect().top : 0;
+  $('.admin-layout').style.setProperty('--menu-top', `${Math.max(0, Math.round(top))}px`);
+  headerMenu();
+};
+// Once the title has scrolled away the button rests in the header: the shop name moves over for it.
+const headerMenu = () => {
+  const bar = $('.admin-header').getBoundingClientRect();
+  $('.admin-header').classList.toggle('has-menu', !$('#app').hidden && $('.admin-nav__toggle').getBoundingClientRect().top < bar.bottom - 1);
+};
+window.addEventListener('scroll', headerMenu, { passive: true });
+new ResizeObserver(placeMenu).observe($('#section'));
 // Skip link: jump past the header and menu to the open screen (a plain #hash would be read as a route).
 $('.skip-link').addEventListener('click', (e) => (e.preventDefault(), ($('#app').hidden ? $('#main') : $('#section')).focus()));
 document.addEventListener('click', (e) => !e.target.closest('.admin-nav') && setNavOpen(false));
@@ -409,6 +431,7 @@ const tidySection = () => {
   decorateTabs($('#section'));
   stackTables($('#section'));
   crumbHeading();
+  placeMenu();
 };
 new MutationObserver(() => {
   if (tidyQueued) return;

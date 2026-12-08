@@ -51,7 +51,7 @@ export async function mount(el, ctx) {
     <div data-tabpane="today">
     <p class="card__meta" data-scope hidden></p>
     <ul class="dash-tiles" data-tiles aria-busy="true"><li class="dash-tile"><p class="admin-hint loading">Loading…</p></li></ul>
-    <div class="dash-grid">
+    <div class="dash-grid dash-grid--today">
       <section class="dash-card" aria-labelledby="dash-attn">
         <h2 id="dash-attn">Needs Attention</h2>
         <div data-attn aria-busy="true"></div>
@@ -60,7 +60,7 @@ export async function mount(el, ctx) {
         <div class="admin-title-row"><h2 id="dash-cutoff">Next Order Cutoff</h2><a class="btn btn--small btn--green" href="#reservations">Place Order →</a></div>
         <div data-cutoff aria-busy="true"></div>
       </section>
-      <section class="dash-card dash-card--wide" aria-labelledby="dash-latest">
+      <section class="dash-card" aria-labelledby="dash-latest">
         <div class="admin-title-row"><h2 id="dash-latest">Latest Orders</h2><a class="btn btn--small btn--green" href="#reservations">All reservations →</a></div>
         <div data-latest aria-busy="true"></div>
       </section>
