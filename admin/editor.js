@@ -48,11 +48,46 @@ const TOOLBARS = {
 
 const IMG_ALIGNS = ['left', 'center', 'right'];
 
+// The formats each kind of editor keeps: its toolbar's, and nothing else. Text pasted from Word or another website loses
+// fonts, sizes, code and the like that the toolbar doesn't offer and the storefront doesn't style; its words stay.
+// (The picture's size, alignment and alt text belong to the image itself, not to this list.)
+const FORMATS = {
+  lede: ['bold', 'italic', 'underline', 'link', 'color', 'background', 'blockquote'],
+  cell: ['header', 'bold', 'italic', 'underline', 'link', 'image', 'video', 'divider', 'list', 'align'],
+  body: ['header', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'link', 'image', 'video', 'table', 'table-row', 'table-body', 'table-container', 'divider', 'gallery', 'columns', 'list', 'indent', 'align', 'blockquote'],
+};
+
+// The allow-list keeps a format or drops it; these keep its value to what the toolbar offers. Headings are 2 to 4 (the
+// page title is the H1), and checklists, which the storefront doesn't draw, become bullet lists.
+function toolbarValues(node, delta) {
+  for (const op of delta.ops) {
+    const a = op.attributes;
+    if (a?.header) a.header = Math.min(Math.max(Number(a.header), 2), 4);
+    if (a?.list === 'checked' || a?.list === 'unchecked') a.list = 'bullet';
+  }
+  return delta;
+}
+
+// What an empty editor says, unless the screen gives its own.
+const PLACEHOLDERS = { lede: 'A sentence or two…', cell: 'Write this column…', body: 'Write here…' };
+
+// Indent goes as deep as the storefront styles it (.ql-indent-1 to -3 in css/site.css); text saved deeper shows at 3.
+const MAX_INDENT = 3;
+
 /** Horizontal rule (<hr>) as an editor block, with its own toolbar button. */
 let registered = false;
 function registerFormats() {
   if (registered) return;
   registered = true;
+  const Indent = Quill.import('formats/indent');
+  class ShallowIndent extends Indent.constructor {
+    value(node) {
+      const level = Number([...node.classList].find((c) => /^ql-indent-\d+$/.test(c))?.slice('ql-indent-'.length));
+      return level ? Math.min(level, MAX_INDENT) : undefined;
+    }
+  }
+  const levels = Array.from({ length: MAX_INDENT }, (_, i) => i + 1);
+  Quill.register(new ShallowIndent('indent', 'ql-indent', { scope: Quill.import('parchment').Scope.BLOCK, whitelist: levels }), true);
   const BlockEmbed = Quill.import('blots/block/embed');
   class Divider extends BlockEmbed {
     static blotName = 'divider';
@@ -432,8 +467,8 @@ function editGallery(initial) {
   });
 }
 
-/** Editor inside `el`. `labelEl` gives the editable area its accessible name. */
-export function makeEditor(el, kind = 'body', labelEl = null) {
+/** Editor inside `el`. `labelEl` gives the editable area its accessible name; `placeholder` is what it says while empty. */
+export function makeEditor(el, kind = 'body', labelEl = null, { placeholder = PLACEHOLDERS[kind] } = {}) {
   registerFormats();
   const handlers = {
     image() {
@@ -501,8 +536,12 @@ export function makeEditor(el, kind = 'body', labelEl = null) {
   };
   const quill = new Quill(el, {
     theme: 'snow',
+    formats: FORMATS[kind],
+    placeholder,
+    bounds: el, // the link box stays inside the editor instead of running off the side of a dialog
     modules: {
       toolbar: { container: TOOLBARS[kind], handlers },
+      clipboard: { matchers: [[Node.ELEMENT_NODE, toolbarValues]] }, // pasted text, and saved text being loaded
       table: kind === 'body',
       // Pasted or dropped pictures are uploaded instead of stored inside the text.
       // (`this` is the uploader module here.)
@@ -517,6 +556,7 @@ export function makeEditor(el, kind = 'body', labelEl = null) {
     quill.root.setAttribute('aria-multiline', 'true');
     quill.root.setAttribute('aria-labelledby', (labelEl.id ||= uid('lbl')));
   }
+  if (placeholder) quill.root.setAttribute('aria-placeholder', placeholder); // Quill's placeholder is drawn by CSS only
   // Name the icon-only toolbar buttons for screen readers and tooltips.
   const names = { bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough', link: 'Link', file: 'Link to a file from Media', image: 'Insert image', video: 'Insert video', table: 'Insert table', divider: 'Divider line', gallery: 'Insert picture gallery', columns: 'Insert columns', blockquote: 'Quote', clean: 'Clear formatting' };
   quill.getModule('toolbar').container.querySelectorAll('button').forEach((b) => {

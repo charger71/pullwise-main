@@ -61,7 +61,7 @@ function addItem(sb, list, f, open = false) {
       </div>
     </details>`;
   list.append(el);
-  const quill = makeEditor($('[data-answer]', el), 'body', $('[data-answer-label]', el));
+  const quill = makeEditor($('[data-answer]', el), 'body', $('[data-answer-label]', el), { placeholder: 'Write the answer…' });
   setHtml(quill, f.answer_html);
   const item = { id: f.id, el, quill, dirty: !f.id };
   items.push(item);

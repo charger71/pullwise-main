@@ -176,7 +176,7 @@ export async function mount(el, { sb }) {
   emailLogo.set(s.email_logo_url);
   // "Match the site" greys out the color; saving then stores nothing, so the emails follow Shop Settings.
   $$('[data-match]', el).forEach((box) => box.addEventListener('change', () => ($(`input[name="${box.dataset.match}"]`, el).disabled = box.checked)));
-  const signupEditor = makeEditor($('[data-signup-intro]', el), 'lede', $('#lbl-signup', el));
+  const signupEditor = makeEditor($('[data-signup-intro]', el), 'lede', $('#lbl-signup', el), { placeholder: 'A sentence above the sign-up form…' });
   setHtml(signupEditor, signup?.lede_html);
   signupEditor.on('text-change', () => (textDirty = true));
   // Preview / test / send-now read the saved settings, so hold them back while the form has unsaved edits.

@@ -107,7 +107,7 @@ async function edit(listEl, id) {
     </div></section>`;
   window.scrollTo(0, 0);
   $('[data-back]', d).addEventListener('click', back);
-  const quill = makeEditor($('[data-body]', d), 'body', $('#p-body-label', d));
+  const quill = makeEditor($('[data-body]', d), 'body', $('#p-body-label', d), { placeholder: 'Write the post…' });
   setHtml(quill, post.body);
   const cover = imageField($('[data-cover]', d), { folder: 'posts', label: 'Cover image (optional)', maxSize: 1600 });
   cover.set(post.cover_url);
