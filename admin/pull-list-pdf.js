@@ -1,6 +1,6 @@
 // A customer's pull list as a printable PDF: shop header, the customer's name once, then their
 // titles grouped as "Ready for pickup" and "Coming up". Built in the browser with jsPDF (loaded
-// from a CDN on first use, so the admin stays light until someone exports).
+// from js/vendor on first use, so the admin stays light until someone exports).
 
 import { holdUntil } from '../js/dates.js';
 import { itemTitle, sizedImage, formatPhone } from '../js/util.js';
@@ -8,8 +8,9 @@ import { SITE_URL } from '../js/config.js';
 import { followedSeries, discountFor, totals, tiersFrom } from '../js/discount.js';
 import { loadScript } from './lib.js';
 
-const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
-const AUTOTABLE = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+// jsPDF 2.5.1 and jspdf-autotable 3.8.2, kept in js/vendor/jspdf (copied from their npm packages).
+const JSPDF = new URL('../js/vendor/jspdf/jspdf.umd.min.js', import.meta.url).href;
+const AUTOTABLE = new URL('../js/vendor/jspdf/jspdf.plugin.autotable.min.js', import.meta.url).href;
 
 const loadPdfScript = (src) => loadScript(src, 'Couldn’t load the PDF library. Check your connection and try again.');
 

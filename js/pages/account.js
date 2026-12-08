@@ -462,7 +462,7 @@ const WELCOME = `
 
 // The app's pickup code: staff scan it with a phone (it opens this customer in the admin) or type the number into
 // Customers. Drawn with the same QR library as the admin's QR Codes screen (admin/sections/qr.js).
-const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+const QR_LIB = new URL('../vendor/qrcode-generator/qrcode.js', import.meta.url).href; // qrcode-generator 1.4.4, kept in the repo
 const QR_QUIET = 4; // blank border, in modules, that scanners need
 let qrLib = null;
 const loadQr = () =>
