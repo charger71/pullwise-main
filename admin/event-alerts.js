@@ -14,14 +14,15 @@ let count = 0;
 /** How many event signups nobody has looked at yet. */
 export const newEventSignups = () => count;
 
-/** Start counting. `onCount(n)` runs whenever the count changes. */
-export function startEventAlerts(client, { onCount } = {}) {
+/** Start counting. `onCount(n)` runs whenever the count changes;
+ *  `count`, when given, is the count already read (admin_startup), so it isn't asked for again now. */
+export function startEventAlerts(client, { onCount, count: known } = {}) {
   sb = client;
   if (onCount) changed = onCount;
   clearInterval(timer);
   timer = setInterval(refreshEventAlerts, REFRESH);
   document.addEventListener('visibilitychange', onVisible);
-  refreshEventAlerts();
+  typeof known === 'number' ? paint(known) : refreshEventAlerts();
 }
 
 const onVisible = () => document.visibilityState === 'visible' && refreshEventAlerts();

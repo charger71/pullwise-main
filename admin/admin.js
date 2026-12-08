@@ -135,7 +135,20 @@ async function start() {
     $('#reset-password').focus();
     return;
   }
-  data.session ? showApp() : ($('#login').hidden = false);
+  if (!data.session) return ($('#login').hidden = false);
+  showShell();
+  showApp();
+}
+
+/** With a saved session, the header, menu and a loading screen show at once, while showApp() checks the account. Nothing
+ *  in them is private: owner-only items stay hidden until the check says otherwise, and a failed check hides it all again. */
+function showShell() {
+  if (!LOCATIONS_ENABLED) $('.admin-nav a[href="#locations"]')?.closest('li')?.setAttribute('hidden', '');
+  if (!APP_ENABLED) $('.admin-nav a[href="#notifications"]')?.closest('li')?.setAttribute('hidden', '');
+  markCurrent(parseAdminHash(location.hash, SECTIONS).name);
+  $('#section').innerHTML = '<p class="admin-hint loading">Loading…</p>';
+  $('#app').hidden = false;
+  setTitle();
 }
 
 /** Is the signed-in account still the staff member the screens were opened for? Locks the screens if not. */
@@ -167,22 +180,15 @@ function lockOut(message) {
 async function showApp() {
   const opening = !signedInAs; // first time the screens open (not signing back in after lockOut())
   if (opening) preloadSection(); // the screen's script downloads while the checks below run
-  // Only accounts in the staff table can read it (row-level security). The owner check and the shop's settings go with it.
-  const checks = (userId) =>
-    Promise.all([
-      sb.from('staff').select('user_id,name').eq('user_id', userId).maybeSingle(),
-      opening ? sb.rpc('is_owner') : null,
-      opening ? sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle() : undefined,
-    ]);
-  // They start at once for the account in the saved session (read from this browser, no network), alongside getUser(),
-  // which asks Supabase who is signed in. Their answers count only if getUser() confirms the same account; otherwise they
-  // run again for the one it names. So opening the admin waits for one round trip here, not four.
-  const { data: { session } } = await sb.auth.getSession();
-  const savedId = session?.user?.id;
-  const early = savedId ? checks(savedId) : null;
-  early?.catch(() => {}); // not awaited if getUser() names someone else
-  const { data: { user } } = await sb.auth.getUser();
-  const [{ data: staff }, owner, { data: shopSetting } = {}] = user ? await (user.id === savedId ? early : checks(user.id)) : [{ data: null }];
+  // Everything the screens need first comes in one request (admin_startup, with the account's own permissions), sent
+  // alongside getUser(), which asks Supabase who is signed in. Its staff row counts only if it is that account's.
+  const asked = sb.auth.getUser();
+  const early = loadStartup(asked.then(({ data }) => data.user?.id));
+  const { data: { user } } = await asked;
+  let startup = await early;
+  if (user && startup.staff && startup.staff.user_id !== user.id) startup = await loadStartup(user.id); // the session changed meanwhile
+  const staff = user && startup.staff?.user_id === user.id ? startup.staff : null;
+  const shopSetting = startup.settings;
   if (!staff) {
     $('#app').hidden = true;
     $('#login').hidden = false;
@@ -202,7 +208,7 @@ async function showApp() {
     return;
   }
   signedInAs = user.id;
-  isOwner = owner?.data === true;
+  isOwner = startup.is_owner === true;
   OWNER_ONLY.forEach((name) => {
     const item = $(`.admin-nav a[href="#${name}"]`)?.closest('li');
     if (item) item.hidden = !isOwner;
@@ -217,16 +223,18 @@ async function showApp() {
     const item = $('.admin-nav a[href="#chat"]')?.closest('li');
     if (item) item.hidden = !on;
     // The unread count on the menu and the alerts while staff are on other screens.
-    on ? startChatAlerts(sb, { current: () => parseAdminHash(location.hash, SECTIONS), onCount: setTitle }) : stopChatAlerts();
+    on ? startChatAlerts(sb, { current: () => parseAdminHash(location.hash, SECTIONS), onCount: setTitle, count: chatCount }) : stopChatAlerts();
+    chatCount = undefined; // switched on again later: count afresh
   };
+  let chatCount = startup.unread_chats;
   // "Today" and the order cutoffs on every screen follow the shop's timezone (js/dates.js), like the database does,
   // wherever this staff member is. Set before the first screen opens.
   setShopTimeZone(shopSetting?.timezone);
   setShopCloseDay(shopSetting?.reservations_close_day, shopSetting?.reservations_close_time);
   showChat(shopSetting?.chat_available !== false);
   window.addEventListener('chat-available', (e) => showChat(e.detail));
-  startSurveyAlerts(sb, { onCount: setTitle }); // the count of new survey responses on the Surveys menu item
-  startEventAlerts(sb, { onCount: setTitle }); // the count of new event signups on the Events menu item
+  startSurveyAlerts(sb, { onCount: setTitle, count: startup.new_survey_responses }); // the count on the Surveys menu item
+  startEventAlerts(sb, { onCount: setTitle, count: startup.new_event_signups }); // the count on the Events menu item
   listenForOpenRequests(); // tapping a chat notification while the admin is open shows that chat here
   $('#login').hidden = true;
   $('#app').hidden = false;
@@ -240,9 +248,29 @@ async function showApp() {
     n.hidden = !text;
   };
   window.addEventListener('admin-notice', (e) => showNotice(e.detail));
-  sb.from('staff_notice').select('notice').eq('id', 1).maybeSingle().then(({ data }) => showNotice(data?.notice));
+  showNotice(startup.notice);
   window.addEventListener('hashchange', route);
-  route();
+  route().then(prefetchSections);
+}
+
+/**
+ * admin_startup() (supabase/migrations/20270425000000_admin_startup.sql): { staff: { user_id, name } | null, is_owner,
+ * settings, notice, unread_chats, new_survey_responses, new_event_signups }. A database without the function yet (a local
+ * copy on an older database) is asked the old way, for `userId` (getUser()'s, or a promise of it), and the menu's
+ * modules read their own counts.
+ */
+async function loadStartup(userId) {
+  const { data, error } = await sb.rpc('admin_startup');
+  if (!error) return data ?? {};
+  if (error.code !== 'PGRST202' && error.code !== '42883') return {}; // no answer: treated as not staff, as before
+  const id = await userId;
+  const [{ data: staff }, { data: owner }, { data: settings }, { data: notice }] = await Promise.all([
+    id ? sb.from('staff').select('user_id,name').eq('user_id', id).maybeSingle() : { data: null },
+    sb.rpc('is_owner'),
+    sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle(),
+    sb.from('staff_notice').select('notice').eq('id', 1).maybeSingle(),
+  ]);
+  return { staff, is_owner: owner === true, settings, notice: notice?.notice };
 }
 
 // The browser tab names the open screen first ("Customers · Staff · Pop's Comics"), so tabs and history can be told apart,
@@ -261,11 +289,32 @@ const setTitle = () => {
   if (badge) (badge.hidden = !total), (badge.innerHTML = total ? `${total}<span class="visually-hidden"> waiting</span>` : '');
 };
 
-/** Start downloading the screen the address names (and the files it imports) without running it: route() runs it, after
- *  the shop's timezone is set. Any screen it turns out not to open (an owner-only one, say) is just a wasted download. */
-function preloadSection() {
-  const { name } = parseAdminHash(location.hash, SECTIONS);
+/** Start downloading a screen's script (the address's, by default) and the files it imports, without running it: route()
+ *  runs it, after the shop's timezone is set. Any screen it turns out not to open (an owner-only one, say) is just a
+ *  wasted download. */
+const preloaded = new Set();
+function preloadSection(name = parseAdminHash(location.hash, SECTIONS).name) {
+  if (preloaded.has(name)) return;
+  preloaded.add(name);
   document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: new URL(`./sections/${name}.js`, import.meta.url).href }));
+}
+
+// The screens staff open most, fetched once the first one is drawn and the browser is idle, so moving to them doesn't
+// wait for their files. Not on a connection asking to save data.
+const OFTEN = ['dashboard', 'reservations', 'customers', 'titles'];
+function prefetchSections() {
+  if (navigator.connection?.saveData) return;
+  const later = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 2000));
+  later(() => OFTEN.forEach((name) => preloadSection(name)));
+}
+
+/** Show `name` as the open screen in the menu and the header. Its menu label, or undefined for an unknown screen. */
+function markCurrent(name) {
+  $$('.admin-nav a').forEach((a) => (a.getAttribute('href') === `#${name}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  revealCurrentGroup();
+  const navLabel = $(`.admin-nav a[href="#${name}"] > span:not(.admin-nav__badge)`)?.textContent.trim(); // not the count badge
+  if (navLabel) $('[data-nav-label]').textContent = navLabel;
+  return navLabel;
 }
 
 let lastHash = location.hash;
@@ -283,13 +332,10 @@ async function route() {
     return;
   }
   lastHash = adminHash(name, arg);
-  $$('.admin-nav a').forEach((a) => (a.getAttribute('href') === `#${name}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  revealCurrentGroup();
-  const navLabel = $(`.admin-nav a[href="#${name}"] > span:not(.admin-nav__badge)`)?.textContent.trim(); // not the count badge
-  if (navLabel) $('[data-nav-label]').textContent = navLabel;
+  const navLabel = markCurrent(name);
   setTitle();
-  refreshSurveyAlerts();
-  refreshEventAlerts();
+  // The menu's counts are read again on each screen change; the first screen's came with admin_startup.
+  if (routeRun) refreshSurveyAlerts(), refreshEventAlerts();
   setNavOpen(false);
   const el = $('#section');
   el.setAttribute('aria-label', navLabel || name); // focus lands here on each screen change, so a screen reader names the screen
