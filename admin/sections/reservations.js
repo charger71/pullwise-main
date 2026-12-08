@@ -26,7 +26,7 @@ const STALE_MS = 30000;
 let state = { view: 'orders', q: '', location: '', status: 'active', sort: 'placed', dir: 'desc', offset: 0 };
 // The status choices: the common views first, then each individual title status.
 /** The one-tap filters above the list (the dropdown has every status). */
-const QUICK_STATUS = { active: 'Active', arrived: 'Ready', overdue: 'Past pickup', ordered: 'Ordered', all: 'All' };
+const QUICK_STATUS = { active: 'Active', arrived: 'Ready', overdue: 'Past Pickup', ordered: 'Ordered', all: 'All' };
 const ORDER_FILTERS = { active: 'Active (open, ordered or ready)', overdue: 'Past pickup window', all: 'Any status', ...LINE_STATUS };
 
 /** Limit a reservations query to the location picked at the top of the screen (all locations when none is). */
@@ -116,7 +116,7 @@ export async function mount(el, ctx) {
 function render(el) {
   $$('[data-view]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.view === state.view));
   const body = $('[data-body]', el);
-  setHint(el, ''); // each view puts its own How this works in the slot above the tabs
+  setHint(el, ''); // each view puts its own How This Works in the slot above the tabs
   if (state.view === 'orders') renderOrders(body);
   else if (state.view === 'ready') renderReady(body);
   else if (state.view === 'reorder') renderReorders(body);
@@ -274,7 +274,7 @@ function orderPanelHtml(o) {
           <p class="card__meta order__meta"><span class="order__id">Order #${o.id}</span> ${kindPill(o.kind)} <span>${lines.length} ${lines.length === 1 ? 'title' : 'titles'}</span> <span>${fmtDateTime(o.created_at)}</span></p>
           <div class="order__actions">
             ${o.unlinked_match ? `<a class="btn btn--primary btn--small" href="#customers" data-customer="${o.customer_id}" title="This guest order matches ${esc(o.name)}: open the customer to link it" aria-label="Fix: link guest order ${o.id} to ${esc(o.name)}">${solidIcon('fix', 16)} Fix</a>` : ''}
-            ${arrivedIds.length > 1 ? `<button class="btn btn--small btn--green" type="button" data-all="picked_up" data-lines="${arrivedIds.join(',')}">Mark all ${arrivedIds.length} arrived titles picked up</button>` : ''}
+            ${arrivedIds.length > 1 ? `<button class="btn btn--small btn--green" type="button" data-all="picked_up" data-lines="${arrivedIds.join(',')}">Mark All ${arrivedIds.length} Arrived Titles Picked Up</button>` : ''}
             ${o.customer_id ? `<a class="btn btn--small btn--blue" href="#customers" data-customer="${o.customer_id}">View Customer</a>` : `<a class="btn btn--small btn--blue" href="#reservations" data-guest="${o.id}">View Customer</a>`}
           </div>
         </div>
@@ -308,11 +308,11 @@ async function renderGuest(body, orderId) {
     const ors = anyOf(`id.eq.${Number(first.id)}`, digitsMatch('phone_digits', first.phone_digits), emailMatch('email', first.email));
     const orders = await must(sb.from('reservation_orders').select(`id,name,kind,created_at,reservations(id,quantity,status,item:items(${ITEM_FIELDS}))`).or(ors).order('created_at', { ascending: false }));
     body.innerHTML = `
-      <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to reservations</button></p>
+      <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to Reservations</button></p>
       <h2>${esc(first.name)} <span class="pill">Guest order</span></h2>
       <p class="admin-hint">Not signed up for a pull list. ${first.phone ? `<a href="tel:${esc(first.phone.replace(/[^\d+]/g, ''))}">${esc(formatPhone(first.phone))}</a>` : ''}${first.phone && first.email ? ' · ' : ''}${first.email ? `<a href="mailto:${esc(first.email)}">${esc(first.email)}</a>` : ''}</p>
       ${first.notes ? `<p>${esc(first.notes)}</p>` : ''}
-      ${first.email ? `<details class="order__messages" data-messages-for data-customer="" data-email="${esc(first.email)}"><summary>Messages sent <span class="card__meta" data-messages-sum></span></summary><div data-messages></div></details>` : ''}
+      ${first.email ? `<details class="order__messages" data-messages-for data-customer="" data-email="${esc(first.email)}"><summary>Messages Sent <span class="card__meta" data-messages-sum></span></summary><div data-messages></div></details>` : ''}
       ${orders.map((o) => `<h3>Order #${o.id} <span class="order__when">${fmtDateTime(o.created_at)}</span></h3>
         <table class="admin-table cards"><thead><tr><th scope="col">Title</th><th scope="col" class="col-qty">Qty</th><th scope="col">Out</th><th scope="col">Status</th></tr></thead>
         <tbody>${o.reservations.map((l) => `<tr>
@@ -323,7 +323,7 @@ async function renderGuest(body, orderId) {
           </tr>`).join('')}</tbody>
           </table>`).join('')}`;
   } catch (err) {
-    body.innerHTML = `<p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to reservations</button></p><p class="form-error">${esc(friendlyError(err))}</p>`;
+    body.innerHTML = `<p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to Reservations</button></p><p class="form-error">${esc(friendlyError(err))}</p>`;
   }
   watchMessages(body);
   $('[data-back]', body).addEventListener('click', () => renderOrders(body));
@@ -623,7 +623,7 @@ async function renderReady(body) {
           <h2>Arriving This Week<span class="fold__note">${list.length} ${list.length === 1 ? 'title' : 'titles'} · ${chosen.length} selected</span></h2>
         </div>
         <div class="fold__body">
-        <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select all</button><button type="button" class="btn btn--ghost btn--small" data-pick="none" aria-label="Clear selection">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button></div>
+        <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select All</button><button type="button" class="btn btn--ghost btn--small" data-pick="none" aria-label="Clear selection">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'Title' : 'Titles'} (${copies} ${copies === 1 ? 'Copy' : 'Copies'}) Ready</button></div>
       <table class="admin-table cards order-cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th>${orderHead(['title', 'publisher', 'distributor', 'out', 'customers', 'store', 'copies'], { named: true })}</tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td class="card-lead"><input type="checkbox" data-item="${r.item.id}" aria-label="Ready: ${esc(itemName(r.item))}"${picked.has(r.item.id) ? ' checked' : ''}${coming(r) ? '' : ' disabled title="Nothing is coming for this title: no reservations or store copies on order"'}>
@@ -798,7 +798,7 @@ async function renderToOrder(body) {
     <div data-groups aria-busy="true">
     </div>
     <details class="fold past-orders" data-past${pastOpen ? ' open' : ''}>
-      <summary class="fold__head"><h2>Past orders</h2></summary>
+      <summary class="fold__head"><h2>Past Orders</h2></summary>
       <div class="fold__body" data-past-list></div>
     </details>`;
   const past = $('[data-past]', body);
@@ -856,7 +856,7 @@ async function renderToOrder(body) {
           <h2>${foc === 'No cutoff' ? 'No Order Cutoff' : `Cutoff ${fmtDate(foc, { weekday: 'short', month: 'short', day: 'numeric' })}`}${rows.length ? '' : ' <span class="pill pill--ordered">Ordered</span>'}<span class="fold__note">${note}</span></h2>
         </summary>
         <div class="fold__body">
-${rows.length ? `        <div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ordered title="${sentAny ? 'After you send the changes to the distributor: records each title’s new total as sent' : 'After you place this cutoff’s order with the distributor'}">${sentAny ? `Mark ${ordinal(rows.length, 'title', 'titles')} ordered` : `Mark ${copies} ${copies === 1 ? 'copy' : 'copies'} ordered`}</button></div>
+${rows.length ? `        <div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ordered title="${sentAny ? 'After you send the changes to the distributor: records each title’s new total as sent' : 'After you place this cutoff’s order with the distributor'}">${sentAny ? `Mark ${ordinal(rows.length, 'Title', 'Titles')} Ordered` : `Mark ${copies} ${copies === 1 ? 'Copy' : 'Copies'} Ordered`}</button></div>
         <table class="admin-table cards cards--slim order-cards" data-to-order>
           <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent', 'change'] : [])])}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
           <tbody>${rows.map((r) => `<tr>
@@ -871,7 +871,7 @@ ${rows.length ? `        <div class="admin-actions toorder__actions"><button cla
             </td>
             </tr>`).join('')}</tbody>
         </table>
-` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already ordered</h3>' : ''}<table class="admin-table cards cards--slim order-cards">
+` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already Ordered</h3>' : ''}<table class="admin-table cards cards--slim order-cards">
           <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent'] : [])])}</tr></thead>
           <tbody>${ordered.map((r) => `<tr>
             ${titleCell(r, r.item_id, itemName(r), { pill: movedPill(r) })}
@@ -961,7 +961,7 @@ function editSent(body, r) {
   if (!r) return;
   if (!state.location && locationNames.size > 1) return void toast('Pick a location at the top first: each location orders on its own.', 'error');
   const name = itemName(r);
-  const d = openDialog(`Copies sent: ${name}`, `
+  const d = openDialog(`Copies Sent: ${name}`, `
     <p>How many copies does the distributor have for this title now? Use this for an order placed or changed on their own site. Change then counts from this number.</p>
     <p class="admin-hint">Copies now: ${r.total} (customers ${r.customer_copies}, store ${r.shop_copies}). Sent so far: ${r.submitted ?? 'nothing'}.</p>
     <div class="field"><label for="sent-qty">Copies the distributor has</label><input id="sent-qty" class="cust-qty" type="number" inputmode="numeric" min="0" max="9999" step="1" value="${r.submitted ?? r.total}"></div>
@@ -1294,14 +1294,14 @@ function distributorFileHtml(foc, dist, rows) {
     return `<p class="card__meta">${esc(distributorName(dist === 'none' ? null : dist))} titles go out with the CSV or PDF: only Lunar and PRH have a file of their own.</p>`;
   if (!foc || dist === 'all') return '<p class="card__meta">Pick one cutoff and Lunar or PRH above for the file to upload or paste on the distributor’s site.</p>';
   if (dist === 'lunar')
-    return `<h3>Lunar FOC edits</h3>
+    return `<h3>Lunar FOC Edits</h3>
       <p class="admin-hint">Upload this file on Lunar’s <strong>Upload FOC Edits</strong> page only. It sets each title’s quantity to the full total (titles sent before and now at 0 go in with 0). Lunar’s other ordering pages add to what’s there, which would double the order.</p>
-      <div class="admin-actions"><button class="btn btn--primary" type="button" data-file="lunar">Download Lunar file</button></div>
+      <div class="admin-actions"><button class="btn btn--primary" type="button" data-file="lunar">Download Lunar File</button></div>
       <div data-file-out></div>`;
   const sent = rows.some((r) => r.submitted != null);
-  return `<h3>PRH cart paste</h3>
+  return `<h3>PRH Cart Paste</h3>
     <p class="admin-hint">PRH’s paste adds to the cart and takes at most ${PRH_BATCH} titles at a time, so the lines come in numbered batches. ${sent ? 'This cutoff was sent before: the lines hold only what was added since. Anything that went down is listed to change by hand in the PRH cart.' : 'Nothing was sent for this cutoff yet: the lines hold each title’s full total.'}</p>
-    <div class="admin-actions"><button class="btn btn--primary" type="button" data-file="prh">${sent ? 'Get PRH changes' : 'Get PRH lines'}</button></div>
+    <div class="admin-actions"><button class="btn btn--primary" type="button" data-file="prh">${sent ? 'Get PRH Changes' : 'Get PRH Lines'}</button></div>
     <div data-file-out></div>`;
 }
 
@@ -1468,7 +1468,7 @@ async function renderReorders(body) {
   const custs = $('[data-ro-custs]', body);
   const showFor = () => {
     $('[data-ro-for]', body).innerHTML = reorderFor
-      ? `Re-ordering for <strong>${esc(reorderFor.name)}</strong> (on their pull list). <button class="admin-link-button" type="button" data-ro-shelf>Order for the shelf instead</button>`
+      ? `Re-ordering for <strong>${esc(reorderFor.name)}</strong> (on their pull list). <button class="admin-link-button" type="button" data-ro-shelf>Order for the Shelf Instead</button>`
       : 'Re-ordering for the shelf.';
   };
   showFor();
@@ -1552,7 +1552,7 @@ async function renderReorders(body) {
         <td class="center card-key card-label"><strong>${r.copies}</strong></td>
         <td class="center nowrap ${action === 'remove' ? 'card-action' : 'card-foot'}">${action === 'remove'
           ? `<button type="button" class="icon-btn icon-btn--remove" data-ro-remove="${r.item.id}" aria-label="Not re-ordering ${esc(itemName(r.item))}" title="We are not re-ordering this title">${solidIcon('skip')}</button>`
-          : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" aria-label="Mark received: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="The shelf copies are in the shop">${solidIcon('check', 16)} Mark received</button>` : ''}</td>
+          : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" aria-label="Mark received: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="The shelf copies are in the shop">${solidIcon('check', 16)} Mark Received</button>` : ''}</td>
         </tr>`).join('')}</tbody>
     </table>`;
 
@@ -1566,7 +1566,7 @@ async function renderReorders(body) {
     box.innerHTML = `<details class="fold fold--compact" open>
         <summary class="fold__head"><h2>To Re-order<span class="fold__note">${rows.length ? `${ordinal(rows.length, 'title', 'titles')} · ${ordinal(copies, 'copy', 'copies')}` : 'Nothing yet'}</span></h2></summary>
         <div class="fold__body">${rows.length
-          ? `<div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ro-ordered title="After you place the re-order with the distributor">Mark ${ordinal(copies, 'copy', 'copies')} ordered</button></div>${table(rows, { action: 'remove' })}`
+          ? `<div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ro-ordered title="After you place the re-order with the distributor">Mark ${ordinal(copies, 'Copy', 'Copies')} Ordered</button></div>${table(rows, { action: 'remove' })}`
           : `<p class="empty">Nothing waiting to be re-ordered${esc(from)}. Search for a title above to add one.</p>`}</div>
       </details>
       <details class="fold fold--compact"${done.length ? ' open' : ''}>

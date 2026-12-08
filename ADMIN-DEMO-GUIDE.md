@@ -11,14 +11,14 @@ A script for a **25-30 minute** walk through the admin. It follows a shop's week
 - [ ] **Fix the gaps I found on demo.pullwise.shop (checked Oct 21):**
   - **Media library is empty** ("No images yet"). Upload 2-3 photos so Stop 7 isn't blank.
   - **No surveys and no QR codes.** Make one of each before the demo, or build one live (a good moment).
-  - **Never backed up.** The dashboard shows "Never backed up: download a backup" in Needs Attention. Click **Back up** once so it reads clean.
+  - **Never backed up.** The dashboard shows "Never backed up: download a backup" in Needs Attention. Click **Back Up** once so it reads clean.
   - **108 visible titles have no cover.** That is the first thing a shop owner will notice on the Dashboard. Fix it or avoid clicking that row's Fix button.
   - **Weekly and "your books are in" emails are Off.** Fine for the demo (Preview and Send a test still work), but say so.
   - **Orders mostly show as "Guest order".** Only one customer (Isaac Bishop, order #19, 27 titles) is a real pull list. Use that one in Stop 4.
   - Customers, events (5 upcoming), news (3 posts), the Top 50 and reservations in every state are already good.
 - [ ] Set the logo and colors to something that looks like a comic shop, not a blank template.
 - [ ] Open the public site in a second tab so you can show the admin change and the customer view side by side.
-- [ ] Hard refresh the admin (Cmd+Shift+R) and close any private tabs. Turn off "Send to everyone" anywhere you would be tempted to click it; use **Send a test to me** only.
+- [ ] Hard refresh the admin (Cmd+Shift+R) and close any private tabs. Turn off "Send to everyone" anywhere you would be tempted to click it; use **Send a Test to Me** only.
 - [ ] Have **ADMIN-ONBOARDING.md** and **ROADMAP.md** open in case they ask about staff access or what's coming.
 
 ## The pitch in one sentence
@@ -61,7 +61,7 @@ A script for a **25-30 minute** walk through the admin. It follows a shop's week
 - **Customers → All Customers**: search by name, phone or email.
 - Open one. Walk the tabs: **Pull List** (add a title past the cutoff, follows), **Profile** (details, private notes), **Messages**, **Changes**.
 - **Needs Attention** and **New This Week** (badge count): guests to link, missing emails.
-- On Isaac Bishop's Pull List (verified): summary chips (1 ready for pickup, 24 open, 2 ordered, and "24 new from follows this week"), a quantity box and status dropdown per title, "Added by Customer / Series follow" on each line, **Export PDF**, and an **Email customer** button at the top. "New from follows" shows the series-follow feature: new issues land on his list automatically.
+- On Isaac Bishop's Pull List (verified): summary chips (1 ready for pickup, 24 open, 2 ordered, and "24 new from follows this week"), a quantity box and status dropdown per title, "Added by Customer / Series follow" on each line, **Export PDF**, and an **Email Customer** button at the top. "New from follows" shows the series-follow feature: new issues land on his list automatically.
 - Every row on the customer list shows small status icons (weekly email off, arrival email off) because those emails are off on the demo shop.
 - Click a customer's email to write them directly.
 - Mention privacy: names, phones and emails stay in the admin.
@@ -85,7 +85,7 @@ A script for a **25-30 minute** walk through the admin. It follows a shop's week
 **Point:** The shop talks to customers without anyone writing emails.
 
 - **Emails → Email Settings**: schedule (default Thursday 9 AM shop time), sender, look.
-- **Send**: show **Preview** of the weekly pull list email (ready for pickup, coming this week, coming up, link to edit). Click **Send a test to me**. **Do not click "Send to everyone" in a demo.**
+- **Send**: show **Preview** of the weekly pull list email (ready for pickup, coming this week, coming up, link to edit). Click **Send a Test to Me**. **Do not click "Send to everyone" in a demo.**
 - The **"your books are in"** email is automatic: once turned on, it is checked hourly and sent only within the sending hours you set (the section header shows "Automatic: noon to 8 PM"-style hours), to customers whose newly arrived titles haven't been announced yet. Show its section on the Email Settings tab; don't use the send-now button on the demo shop.
 - **Email Log**: a record of what was sent.
 
@@ -108,7 +108,7 @@ A script for a **25-30 minute** walk through the admin. It follows a shop's week
 - **Logo, Colors & Fonts**: change a color and watch the **readability check** warn if text is hard to read. Link color is automatic by default. Under **Fonts**, pick a headline, sub-heading and body font (or upload the shop's own .woff2) and see them in the sample below.
 - **Online**: social links, analytics, footer email signup (paste your own form code from any email service).
 - **Pre-Orders & Stock**: reservation rules.
-- One **Save settings** button covers every tab.
+- One **Save Settings** button covers every tab.
 
 ## Stop 9: Staff and safety (2 min)
 

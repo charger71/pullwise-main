@@ -2,7 +2,7 @@
 export default String.raw`
 At each order cutoff (FOC) you tell the distributors how many copies of each title to send. Pullwise adds up what customers reserved, plus the store's own shelf copies, so you only check and send.
 
-## 1. Enter the store's own copies
+## 1. Enter the Store's Own Copies
 
 Open **Ordering → Store Order**. It lists every title for one cutoff and distributor, A to Z, whether customers reserved it or not. A shop with more than one location picks the **Location** at the top first: store copies are entered per location.
 
@@ -12,7 +12,7 @@ Open **Ordering → Store Order**. It lists every title for one cutoff and distr
 - A title starts at last issue's number (or the series' every-issue number, if you set one). That number is ordered unless you change it; **0** orders none.
 - **Customers** is what customers reserved. **Copies** is the total that goes to the distributor.
 
-## 2. Check the order
+## 2. Check the Order
 
 Open **Place Order**. It shows the copies to order per title for each cutoff.
 
@@ -20,17 +20,17 @@ Open **Place Order**. It shows the copies to order per title for each cutoff.
 
 > **Tip:** accounts waiting for approval and paused pull lists aren't counted. A note at the top says how many copies that leaves out.
 
-## 3. Get the file for the distributor
+## 3. Get the File for the Distributor
 
 In the **Distributor Order List** box, pick **one cutoff** and **Lunar** or **PRH**:
 
-- **Lunar:** click **Download Lunar file**, then upload it on Lunar's **Upload FOC Edits** page (only that page: it sets each title to the full total).
-- **PRH:** click **Get PRH lines** and paste them into PRH's cart. PRH takes a limited number of lines at a time, so they come in numbered batches.
+- **Lunar:** click **Download Lunar File**, then upload it on Lunar's **Upload FOC Edits** page (only that page: it sets each title to the full total).
+- **PRH:** click **Get PRH Lines** and paste them into PRH's cart. PRH takes a limited number of lines at a time, so they come in numbered batches.
 - Other distributors: use **Export CSV** or **Export PDF**.
 
 ![Lunar picked for one cutoff](place-order-lunar)
 
-## 4. Mark it ordered
+## 4. Mark It Ordered
 
 After you've placed the order on the distributor's site, click **Mark … copies ordered** on that cutoff. Its titles move to **Ordered** on every customer's list, and Pullwise records what was sent.
 

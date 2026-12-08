@@ -12,9 +12,9 @@ For titles the catalog doesn't carry, drop in a Lunar, PRH or Funko sheet, or an
 
 For a shop moving to Pullwise: bring in every customer and the series they take, from one spreadsheet, once.
 
-1. **Get the sheet ready.** **Download sample CSV** shows the columns. One row per customer and title, or all their titles in one cell, both work.
+1. **Get the sheet ready.** **Download Sample CSV** shows the columns. One row per customer and title, or all their titles in one cell, both work.
 2. **Check the columns** the import guessed.
-3. **Match titles** to series. **Needs a look** lines show the closest match; pick one or skip. Choices are remembered for next time.
+3. **Match Titles** to series. **Needs a look** lines show the closest match; pick one or skip. Choices are remembered for next time.
 4. **Check the customers.** Each is marked **New** or **In Pullwise** (same email or phone).
 5. **Save.** Nothing is saved until you press Save, and saving sends no email.
 
@@ -24,7 +24,7 @@ Publishers, series and words to leave out of every import, for things you never 
 
 ![Import → Always Skip](import-skip)
 
-## Left Out (master catalog)
+## Left Out (Master Catalog)
 
 On the master catalog, **Left Out** lists what the daily PRH and Lunar imports didn't take, and why: ratio covers, store and convention exclusives, retailer bundles, titles on the Always Skip list, and titles already in from the other distributor (same UPC or ISBN). Each run replaces its own list, and emails it (with a CSV) to the address set for the daily imports. Search by title or code to find out why a book isn't in the catalog, and **Export CSV** for a spreadsheet.
 

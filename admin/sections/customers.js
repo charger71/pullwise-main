@@ -230,14 +230,14 @@ function renderList(el) {
   // the icon key and the help text fold away so the list is on the first screen.
   const phone = isPhone();
   const exportControls = `<label class="cust-export-opt" title="Also export picked-up, released and removed titles"><input type="checkbox" data-export-history> Include past titles</label>
-        <button class="btn btn--ghost" type="button" data-export-all>Export all pull lists (CSV)</button>
-        <button class="btn btn--ghost" type="button" data-export-customers title="One page per customer, to print and put in their bag">Print all pull lists (PDF)</button>`;
+        <button class="btn btn--ghost" type="button" data-export-all>Export All Pull Lists (CSV)</button>
+        <button class="btn btn--ghost" type="button" data-export-customers title="One page per customer, to print and put in their bag">Print All Pull Lists (PDF)</button>`;
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>Customers</h1>
       <div class="admin-actions cust-head-actions">
         ${canScan() ? `<button class="btn btn--ghost" type="button" data-scan>${solidIcon('scan', 16)} Pickup Code</button>` : ''}
-        <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New customer</button>
+        <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New Customer</button>
       </div>
     </div>
     ${hintFold(TAB_HINTS[state.show] ?? TAB_HINTS[''])}
@@ -252,13 +252,13 @@ function renderList(el) {
       <div class="field field--search"><label for="c-q">Customer</label><input id="c-q" name="q" type="search" placeholder="Name, phone, email or #pickup code" value="${esc(state.q)}"></div>
     </form>
     <p class="results-count" role="status" data-count></p>
-    ${phone ? `<details class="admin-hint-fold"><summary>Status icon key</summary>${iconLegend()}</details>` : iconLegend()}
+    ${phone ? `<details class="admin-hint-fold"><summary>Status Icon Key</summary>${iconLegend()}</details>` : iconLegend()}
     <div class="admin-table-wrap"><table class="admin-table cust-list cards">
       <thead><tr><th scope="col" class="col-cust-name" data-sort="name">Name</th><th scope="col" data-sort="phone">Phone</th><th scope="col" data-sort="email">Email</th><th scope="col" class="center" data-sort="ready">Ready</th><th scope="col" class="center" data-sort="active">Active</th><th scope="col" data-sort="updated">Updated</th><th scope="col" class="col-cust-status" data-sort="notes">Status</th></tr></thead>
       <tbody data-rows></tbody>
     </table></div>
     <div class="admin-pager"><button class="btn btn--ghost" type="button" data-prev>← Previous</button><span data-page></span><button class="btn btn--ghost" type="button" data-next>Next →</button></div>
-    <div class="admin-actions cust-export">${phone ? `<details class="cust-more"><summary>Export &amp; print</summary><div class="cust-more__body">${exportControls}</div></details>` : exportControls}</div>`}`;
+    <div class="admin-actions cust-export">${phone ? `<details class="cust-more"><summary>Export &amp; Print</summary><div class="cust-more__body">${exportControls}</div></details>` : exportControls}</div>`}`;
   const form = $('form', el);
   const markShowTab = () => $$('[data-show]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.show === state.show));
   markShowTab();
@@ -447,29 +447,29 @@ async function loadStanding(el, c) {
 // Settings switches are set, and is logged with who, when and the reason.
 const STANDING_ACT = {
   pause: {
-    title: 'Pause pull list',
+    title: 'Pause Pull List',
     text: 'No new titles from follows and no new pre-orders (you can still add titles here), and titles whose order cutoff hasn’t passed aren’t ordered for them. Books already ordered or in the shop stay held. They stay paused until staff resume them.',
     go: 'Pause', rpc: 'staff_pause_customer', done: 'Pull list paused',
   },
   resume: {
-    title: 'Resume pull list',
+    title: 'Resume Pull List',
     text: 'Follows add new issues again, they can pre-order again, and titles before their order cutoff are ordered as usual.',
     go: 'Resume', rpc: 'staff_resume_customer', done: 'Pull list resumed',
   },
   unverify: {
-    title: 'Unverify account',
+    title: 'Unverify Account',
     text: 'The account goes back to waiting for approval. They can still build a list, but none of their titles are ordered until the account is approved again. It stays unverified until staff approve it, whatever the Verify new accounts setting.',
     go: 'Unverify', rpc: 'staff_set_account_state', state: 'unapproved', done: 'Account unverified',
   },
   approve: {
-    title: 'Approve account',
+    title: 'Approve Account',
     text: 'Their titles are ordered from now on (with the weekly limit before their first pickup, when Verify new accounts is on).',
     go: 'Approve', rpc: 'staff_set_account_state', state: 'approved', done: 'Account approved',
   },
   prove: {
-    title: 'Mark account proven',
+    title: 'Mark Account Proven',
     text: 'Their titles are ordered with no weekly limit, as if they had already picked up.',
-    go: 'Mark proven', rpc: 'staff_set_account_state', state: 'proven', done: 'Account marked proven',
+    go: 'Mark Proven', rpc: 'staff_set_account_state', state: 'proven', done: 'Account marked proven',
   },
 };
 
@@ -510,7 +510,7 @@ async function loadStandingLog(el, c) {
     : '<p class="empty">No changes to the account or pull list status yet.</p>';
 }
 
-/** The screen's How this works: Unclaimed and Approvals (drawn on their own) have their own; the list tabs share one. */
+/** The screen's How This Works: Unclaimed and Approvals (drawn on their own) have their own; the list tabs share one. */
 const TAB_HINTS = {
   '': `Customers who made an account on the site, and ones you add here. Open one to edit their pull list while they're in the store or on the phone.`,
   unclaimed: 'Customers with books received and not picked up. Ages are how long the oldest book has really waited.',
@@ -548,7 +548,7 @@ async function loadApprovals(el) {
   box.innerHTML = `
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>New Accounts<span class="fold__note">${accounts.data.length || 'None'} waiting</span></h2></div><div class="fold__body">
       ${accounts.data.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Signed up</th><th scope="col">Asked for</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Signed Up</th><th scope="col">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
         <tbody>${accounts.data.map((r) => `<tr class="is-clickable" data-open="${r.customer_id}">
           <td class="card-title"><a href="#customers" data-open="${r.customer_id}"><strong>${esc(listName(r))}</strong></a>${r.unapproved_reason === 'staff' ? ' <span class="pill pill--warn">Unverified by staff</span>' : ''}</td>
           ${contactCells(r, r.customer_id)}
@@ -571,7 +571,7 @@ async function loadApprovals(el) {
     </div></section>
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Guest Orders<span class="fold__note">Orders from people without an account that don’t match an approved customer</span></h2></div><div class="fold__body">
       ${guests.data.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Placed</th><th scope="col">Asked for</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Placed</th><th scope="col">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
         <tbody>${guests.data.map((r) => `<tr>
           <td class="card-title"><strong>${esc(r.name)}</strong><span class="card__meta"> · Order #${r.order_id}</span></td>
           ${contactCells(r)}
@@ -692,8 +692,8 @@ async function renderCustomer(el) {
     </div>`;
   const field = (id, label, value, attrs = '') => `<div class="field"><label for="cu-${id}">${label}</label><input id="cu-${id}" name="${id}" value="${esc(value)}" ${attrs}></div>`;
   el.innerHTML = `
-    <p><a class="btn btn--ghost btn--small" href="#customers" data-back>← Back to customers</a></p>
-    <div class="admin-title-row cust-title-row"><h1>${isNew ? 'New Customer' : esc(c.name || c.email || '(no name)')}</h1>${isNew ? '' : `<div class="cust-contact">${c.phone ? `<a class="cust-contact__phone" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(formatPhone(c.phone))}</a>` : ''}${c.email ? `<a class="btn btn--ghost btn--small" href="mailto:${esc(c.email)}" data-email-to="${esc(c.email)}" data-email-name="${esc(c.first_name || c.name || '')}" data-email-customer="${c.id}">Email customer</a>` : ''}</div>`}</div>
+    <p><a class="btn btn--ghost btn--small" href="#customers" data-back>← Back to Customers</a></p>
+    <div class="admin-title-row cust-title-row"><h1>${isNew ? 'New Customer' : esc(c.name || c.email || '(no name)')}</h1>${isNew ? '' : `<div class="cust-contact">${c.phone ? `<a class="cust-contact__phone" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(formatPhone(c.phone))}</a>` : ''}${c.email ? `<a class="btn btn--ghost btn--small" href="mailto:${esc(c.email)}" data-email-to="${esc(c.email)}" data-email-name="${esc(c.first_name || c.name || '')}" data-email-customer="${c.id}">Email Customer</a>` : ''}</div>`}</div>
     ${isNew ? '' : `<p class="cust-standing" data-standing hidden></p>`}
     ${isNew ? '' : `<div class="admin-tabs cust-tabs" role="tablist">
       <button type="button" class="admin-tab" role="tab" data-ctab="pull">Pull List</button>
@@ -722,8 +722,8 @@ async function renderCustomer(el) {
           <div class="field field--check"><input id="cu-optin" name="email_opt_in" type="checkbox"${c.email_opt_in ? ' checked' : ''}><label for="cu-optin">Send the weekly pull list email</label></div>
           <div class="field field--check"><input id="cu-arrivals" name="notify_arrivals" type="checkbox"${c.notify_arrivals !== false ? ' checked' : ''}><label for="cu-arrivals">Email when their books are ready for pickup</label></div>
           <p class="form-error" role="alert" data-error></p>
-          <button class="btn btn--primary" type="submit">${isNew ? 'Create customer' : 'Save profile'}</button>
-          ${isNew || !isOwner ? '' : `<button class="btn btn--danger" type="button" data-delete>${solidIcon('trash', 16)} Delete customer…</button>`}
+          <button class="btn btn--primary" type="submit">${isNew ? 'Create Customer' : 'Save Profile'}</button>
+          ${isNew || !isOwner ? '' : `<button class="btn btn--danger" type="button" data-delete>${solidIcon('trash', 16)} Delete Customer…</button>`}
         </form></div>
         </section>
       ${isNew ? '</div>' : `
@@ -735,7 +735,7 @@ async function renderCustomer(el) {
             <div class="field"><label class="visually-hidden" for="cu-notes-text">Notes about ${esc(c.name || 'this customer')}</label>
               <textarea id="cu-notes-text" name="notes" rows="4" maxlength="5000" placeholder="Pickup preferences, who else can collect, anything worth remembering" disabled></textarea></div>
             <p class="form-error" role="alert" data-notes-error></p>
-            <button class="btn btn--primary btn--small" type="submit" disabled>Save notes</button>
+            <button class="btn btn--primary btn--small" type="submit" disabled>Save Notes</button>
             <span class="card__meta" data-notes-meta></span>
           </form></div>
         </section>
@@ -933,9 +933,9 @@ async function loadOrders(el, c, { offerPickup = false } = {}) {
     const readyIds = lines.filter((l) => l.status === 'arrived').map((l) => l.id);
     box.innerHTML = `
       ${unlinked.length ? `<p class="notice cust-link">${unlinked.length} earlier guest ${unlinked.length === 1 ? 'order matches' : 'orders match'} this customer’s phone or email but ${unlinked.length === 1 ? 'isn’t' : 'aren’t'} linked yet.
-        <button class="btn btn--primary btn--small" type="button" data-link>Link ${unlinked.length === 1 ? 'it' : 'them'}</button></p>` : ''}
+        <button class="btn btn--primary btn--small" type="button" data-link>Link ${unlinked.length === 1 ? 'It' : 'Them'}</button></p>` : ''}
       ${shown.length ? summaryChips(shown, disc) : ''}
-      ${readyIds.length ? `<div class="admin-actions cust-pickup"><button class="btn btn--green btn--small" type="button" data-pickup-all>Mark ${readyIds.length === 1 ? 'the ready title' : `all ${readyIds.length} ready titles`} picked up</button></div>` : ''}
+      ${readyIds.length ? `<div class="admin-actions cust-pickup"><button class="btn btn--green btn--small" type="button" data-pickup-all>Mark ${readyIds.length === 1 ? 'the Ready Title' : `All ${readyIds.length} Ready Titles`} Picked Up</button></div>` : ''}
       ${shown.length ? `<div class="admin-table-wrap"><table class="admin-table cust-lines">
         <thead><tr><th scope="col">Title</th><th scope="col" class="cl-out">Out</th><th scope="col" class="cl-qty">Qty</th><th scope="col" class="cl-status">Status</th><th scope="col" class="cl-by" data-sort-label="Added by" title="Added by">By</th><th scope="col" class="cl-rm"><span class="visually-hidden">Remove</span></th></tr></thead>
         ${groupedRows(shown, c, staffNames)}</table></div>${discountTotals(shown, disc)}` : '<p class="empty">Nothing on this customer’s pull list yet.</p>'}`;
@@ -1046,9 +1046,9 @@ function toggleGroup(btn) {
  *  titles each gets a heading in the accent color that folds it (Past starts folded). */
 function groupedRows(lines, c, staffNames) {
   const groups = [
-    ['ready', 'Ready for pickup', (l) => l.status === 'arrived'],
-    ['open', 'Open & ordered', (l) => ['open', 'ordered', 'reordered'].includes(l.status)],
-    ['not_ordered', 'Not ordered', (l) => l.status === 'not_ordered'],
+    ['ready', 'Ready for Pickup', (l) => l.status === 'arrived'],
+    ['open', 'Open & Ordered', (l) => ['open', 'ordered', 'reordered'].includes(l.status)],
+    ['not_ordered', 'Not Ordered', (l) => l.status === 'not_ordered'],
     ['title_canceled', 'Canceled', (l) => l.status === 'title_canceled'],
     ['past', 'Past', (l) => !ACTIVE_STATUSES.includes(l.status) && !SET_ASIDE.includes(l.status)],
   ].map(([key, title, fn]) => [key, title, lines.filter(fn)]).filter(([, , rows]) => rows.length);
@@ -1134,10 +1134,10 @@ async function pickUpReady(el, c, ids, btn) {
  *  with the same green button as the Pull List, so the counter can hand the books over in one tap. */
 function readyDialog(el, c, ready) {
   const copies = ready.reduce((sum, l) => sum + l.quantity, 0);
-  const d = openDialog(`Ready for pickup: ${c.name || c.email || 'Customer'}`, `
+  const d = openDialog(`Ready for Pickup: ${c.name || c.email || 'Customer'}`, `
     <p>${ready.length} ${ready.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) waiting:</p>
     <ul>${ready.map((l) => `<li>${esc(l.item ? itemName(l.item) : `Title #${l.item_id}`)}${l.quantity > 1 ? ` × ${l.quantity}` : ''}</li>`).join('')}</ul>
-    <div class="admin-actions"><button class="btn btn--green" type="button" data-go>Mark ${ready.length === 1 ? 'it' : `all ${ready.length}`} picked up</button><button class="btn btn--ghost" type="button" data-cancel>Not now</button></div>`);
+    <div class="admin-actions"><button class="btn btn--green" type="button" data-go>Mark ${ready.length === 1 ? 'It' : `All ${ready.length}`} Picked Up</button><button class="btn btn--ghost" type="button" data-cancel>Not Now</button></div>`);
   $('[data-cancel]', d).addEventListener('click', () => d.close());
   $('[data-go]', d).addEventListener('click', async (e) => {
     if (await pickUpReady(el, c, ready.map((l) => l.id), e.currentTarget)) d.close();
@@ -1175,7 +1175,7 @@ async function searchTitles(el, c, text) {
           <span class="cust-results__act">
             <label class="visually-hidden" for="aq-${i.id}">Copies</label><input id="aq-${i.id}" class="cust-qty" type="number" min="1" max="100" value="1">
             <button class="btn btn--add btn--small" type="button" data-add="${i.id}" aria-label="Add ${esc(itemName(i))} to pull list">${solidIcon('add', 16)} Add</button>
-            <button class="btn btn--add btn--small" type="button" data-addall="${i.id}" aria-label="Add every cover of ${esc(itemName(i))}">${solidIcon('addAll', 16)} All covers</button>
+            <button class="btn btn--add btn--small" type="button" data-addall="${i.id}" aria-label="Add every cover of ${esc(itemName(i))}">${solidIcon('addAll', 16)} All Covers</button>
           </span></li>`)
         .join('')}</ul>`
     : '<p class="empty">No open pre-order titles match.</p>';
@@ -1311,7 +1311,7 @@ async function loadLog(el, c, more = false) {
       box.innerHTML = `<ul class="job-log">${items}</ul><p class="cust-log__more" data-log-more></p>`;
     } else $('.job-log', box).insertAdjacentHTML('beforeend', items);
     const wrap = $('[data-log-more]', box);
-    wrap.innerHTML = rows.length === LOG_PAGE ? '<button class="btn btn--ghost btn--small" type="button">Show older changes</button>' : '';
+    wrap.innerHTML = rows.length === LOG_PAGE ? '<button class="btn btn--ghost btn--small" type="button">Show Older Changes</button>' : '';
     $('button', wrap)?.addEventListener('click', (e) => ((e.currentTarget.disabled = true), loadLog(el, c, true)));
   } catch (err) {
     box.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;
@@ -1350,7 +1350,7 @@ async function confirmSeriesFollow(sb, c, key, allCovers) {
         </div>`;
   const d = openDialog(`Follow ${f.name}?`, `${issue}
     <p class="admin-hint mt-8">Later issues are added automatically until each order cutoff. ${NEVER_ADDED}</p>
-    <div class="admin-actions"><button class="btn btn--primary" type="button" data-go>Follow${allCovers ? ' all covers' : ''}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
+    <div class="admin-actions"><button class="btn btn--primary" type="button" data-go>Follow${allCovers ? ' All Covers' : ''}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
   return new Promise((resolve) => {
     let go = false;
     $('[data-go]', d).addEventListener('click', () => ((go = true), d.close()));
@@ -1363,7 +1363,7 @@ async function confirmSeriesFollow(sb, c, key, allCovers) {
 // A cover artist on one series ("Peach Momoko on X-Men"): every cover they draw for the series picked here, nothing
 // else of theirs. `done` reloads the customer's follows, orders and log after a follow.
 function followArtistInSeries(c, name, done) {
-  const d = openDialog(`Follow ${name} on one series`, `
+  const d = openDialog(`Follow ${name} on One Series`, `
     <p class="admin-hint">Every cover ${esc(name)} draws for the series you pick goes on ${c.first_name ? `${esc(c.first_name)}’s` : 'their'} pull list, variants included (not incentives). Nothing else of theirs is added.</p>
     <form class="cust-search" role="search" data-fas-form>
       <label class="visually-hidden" for="fas-q">Series name</label>
@@ -1482,16 +1482,16 @@ function setupFollows(el, c) {
     if (error) return void (results.innerHTML = `<p class="form-error">${esc(friendlyError(error))}</p>`);
     const seriesRows = series.data.map((r) => `<li><span><strong>${esc(r.label)}</strong> <span class="card__meta">${r.issues ? `${r.issues} ${r.issues === 1 ? 'issue' : 'issues'}` : 'on the active list, no issues yet'}</span></span>
         <span class="cust-results__act"><button class="btn btn--add btn--small" type="button" data-fs="${esc(r.key)}" aria-label="Follow ${esc(r.label)}, main cover">${solidIcon('follow', 16)} Follow</button>
-          <button class="btn btn--add btn--small" type="button" data-fs="${esc(r.key)}" data-covers="all" aria-label="Follow ${esc(r.label)}, all covers">${solidIcon('follow', 16)} Follow all covers</button></span></li>`);
+          <button class="btn btn--add btn--small" type="button" data-fs="${esc(r.key)}" data-covers="all" aria-label="Follow ${esc(r.label)}, all covers">${solidIcon('follow', 16)} Follow All Covers</button></span></li>`);
     // issues = 0: named only in cover text (a variant cover artist), so there are no books to follow.
     const artistRows = artists.data.map((r) => `<li><span><strong>${esc(r.name)}</strong> <span class="card__meta">${r.covers} covers${r.issues ? ` · ${r.issues} books` : ' (named in cover text)'}</span></span>
         <span class="cust-results__act">
-          <button class="btn btn--add btn--small" type="button" data-fa="${esc(r.name)}" data-role="cover" title="Every cover they draw, on any series">${solidIcon('follow', 16)} Follow their covers</button>
-          ${r.issues ? `<button class="btn btn--add btn--small" type="button" data-fa="${esc(r.name)}" data-role="creator" title="The main cover of each issue they write or draw">${solidIcon('follow', 16)} Follow their books</button>` : ''}
-          <button class="btn btn--ghost btn--small" type="button" data-fa-series="${esc(r.name)}" title="Every cover they draw for one series you pick">Covers on one series…</button></span></li>`);
+          <button class="btn btn--add btn--small" type="button" data-fa="${esc(r.name)}" data-role="cover" title="Every cover they draw, on any series">${solidIcon('follow', 16)} Follow Their Covers</button>
+          ${r.issues ? `<button class="btn btn--add btn--small" type="button" data-fa="${esc(r.name)}" data-role="creator" title="The main cover of each issue they write or draw">${solidIcon('follow', 16)} Follow Their Books</button>` : ''}
+          <button class="btn btn--ghost btn--small" type="button" data-fa-series="${esc(r.name)}" title="Every cover they draw for one series you pick">Covers on One Series…</button></span></li>`);
     results.innerHTML = seriesRows.length || artistRows.length
       ? `${seriesRows.length ? `<h3 class="cust-results__head">Series</h3><ul class="cust-results">${seriesRows.join('')}</ul>` : ''}
-         ${artistRows.length ? `<h3 class="cust-results__head">Artists &amp; writers</h3><ul class="cust-results">${artistRows.join('')}</ul>` : ''}`
+         ${artistRows.length ? `<h3 class="cust-results__head">Artists &amp; Writers</h3><ul class="cust-results">${artistRows.join('')}</ul>` : ''}`
       : '<p class="empty">No series or artists match.</p>';
   };
   form.addEventListener('input', debounce(search, 300));

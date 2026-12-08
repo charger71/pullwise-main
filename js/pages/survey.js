@@ -15,7 +15,7 @@ const wasDone = () => { try { return !!localStorage.getItem(doneKey); } catch { 
 const markDone = () => { try { localStorage.setItem(doneKey, '1'); } catch {} };
 
 function thanks() {
-  root.innerHTML = `<h1>Thank you!</h1>${paragraphs(survey.thank_you) || '<p>We read every response.</p>'}<p><a class="btn btn--primary" href="index.html">Back to the shop</a></p>`;
+  root.innerHTML = `<h1>Thank You!</h1>${paragraphs(survey.thank_you) || '<p>We read every response.</p>'}<p><a class="btn btn--primary" href="index.html">Back to the Shop</a></p>`;
   document.title = `Thank you — ${survey.title}`;
   window.scrollTo(0, 0);
 }
@@ -44,9 +44,9 @@ function field(q, i) {
 }
 
 if (!survey) {
-  root.innerHTML = `<h1>Survey</h1><p>There isn't a survey open right now — check back soon.</p><p><a class="btn btn--primary" href="index.html">Back to the shop</a></p>`;
+  root.innerHTML = `<h1>Survey</h1><p>There isn't a survey open right now — check back soon.</p><p><a class="btn btn--primary" href="index.html">Back to the Shop</a></p>`;
 } else if (!preview && wasDone()) {
-  root.innerHTML = `<h1>${esc(survey.title)}</h1><p>Looks like you've already answered this one — thank you!</p><p><a class="btn btn--primary" href="index.html">Back to the shop</a></p>`;
+  root.innerHTML = `<h1>${esc(survey.title)}</h1><p>Looks like you've already answered this one — thank you!</p><p><a class="btn btn--primary" href="index.html">Back to the Shop</a></p>`;
 } else {
   document.title = `${survey.title} — ${document.title.split(' — ')[0]}`;
   const questions = survey.questions.filter((q) => q.type !== 'section');

@@ -20,7 +20,7 @@ export const hasUnsavedChanges = () => dirty;
 function openPage(el, title, bodyHtml) {
   dirty = false;
   el.innerHTML = `
-    <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to surveys</button></p>
+    <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to Surveys</button></p>
     <h1>${esc(title)}</h1>
     ${bodyHtml}`;
   el.close = () => ((dirty = false), mount(el, { sb }));
@@ -37,7 +37,7 @@ export async function mount(el, ctx) {
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>Surveys</h1>
-      <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New survey</button>
+      <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New Survey</button>
     </div>
     ${hintFold('Customers answer without signing in, at the survey\'s link. Only an open survey can be answered. Link to it from a news post, the Dashboard announcement or a custom page.')}
     <div class="admin-tabs" role="tablist">
@@ -109,11 +109,11 @@ async function load(el) {
     } catch { /* the column just shows direct codes without scan counts */ }
     const qrCell = (s) => {
       const q = saved.get(publicUrl(s.slug));
-      if (!q) return `<td><button class="btn btn--ghost btn--small" type="button" data-make-qr="${s.id}">Make QR code</button></td><td class="card-key card-label">–</td>`;
-      return `<td><a class="btn btn--ghost btn--small" href="${adminHash('qr', q.slug)}" title="Opens this survey's code in QR Codes">View QR code</a></td><td class="card-key card-label">${Number(q.scan_count) || 0}</td>`;
+      if (!q) return `<td><button class="btn btn--ghost btn--small" type="button" data-make-qr="${s.id}">Make QR Code</button></td><td class="card-key card-label">–</td>`;
+      return `<td><a class="btn btn--ghost btn--small" href="${adminHash('qr', q.slug)}" title="Opens this survey's code in QR Codes">View QR Code</a></td><td class="card-key card-label">${Number(q.scan_count) || 0}</td>`;
     };
     box.innerHTML = rows.length
-      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Survey</th><th scope="col" data-sort="text">Status</th><th scope="col" data-sort="num" data-first="desc">Answers</th><th scope="col">QR code</th><th scope="col" data-sort="num" data-first="desc">QR scans</th><th scope="col">Share</th><th scope="col">Preview</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows
+      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Survey</th><th scope="col" data-sort="text">Status</th><th scope="col" data-sort="num" data-first="desc">Answers</th><th scope="col">QR Code</th><th scope="col" data-sort="num" data-first="desc">QR Scans</th><th scope="col">Share</th><th scope="col">Preview</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows
           .map((s) => `<tr class="is-clickable" data-row-open>
             <td class="card-title"><strong>${esc(s.title)}</strong><br><span class="card__meta">${s.questions.filter((q) => q.type !== 'section').length} question${s.questions.filter((q) => q.type !== 'section').length === 1 ? '' : 's'}</span>
             </td>
@@ -126,7 +126,7 @@ async function load(el) {
             </td>
             </tr>`)
           .join('')}</tbody></table></div>`
-      : `<p class="empty">${all.length ? `No ${listTab} surveys.` : 'No surveys yet — start one with “New survey”.'}</p>`;
+      : `<p class="empty">${all.length ? `No ${listTab} surveys.` : 'No surveys yet — start one with “New Survey”.'}</p>`;
     if (rows.length) sortableTable($('table', box), { remember: 'surveys' });
   } catch (err) {
     box.innerHTML = `<p class="form-error">Couldn’t load surveys: ${esc(friendlyError(err))}</p>`;
@@ -223,11 +223,11 @@ async function edit(listEl, id, startTab) {
       <div data-tabpane="questions">
       <h3>Questions</h3>
       <ol class="survey-questions"></ol>
-      <p><button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} Add question</button></p>
+      <p><button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} Add Question</button></p>
       <div class="field field--check"><input id="sv-open" name="is_open" type="checkbox"${sv.is_open ? ' checked' : ''}><label for="sv-open">Open — customers can answer it</label></div>
       </div>
       <div class="admin-actions sticky-actions" data-form-actions>
-        <button class="btn btn--primary" type="submit">${id ? 'Save' : 'Create survey'}</button>
+        <button class="btn btn--primary" type="submit">${id ? 'Save' : 'Create Survey'}</button>
         ${id ? `<button class="btn btn--danger" type="button" data-delete>${solidIcon('trash', 16)} Delete</button>` : ''}
         <span class="admin-status" role="status"></span>
       </div>
@@ -352,7 +352,7 @@ async function renderResults(box, sv) {
     <p><strong>${rows.length}</strong> response${rows.length === 1 ? '' : 's'}${unread ? ` · <span class="pill pill--new">${unread} new</span>` : ''}${rows[0] ? ` · latest ${fmtDateTime(rows[0].created_at)}` : ''}</p>
     <p class="print-only">${esc(sv.title)} · printed ${fmtDate(new Date().toISOString(), { month: 'short', day: 'numeric', year: 'numeric' })}</p>
     ${rows.length ? '<p class="no-print"><button class="btn btn--primary" type="button" data-print>Print / Save as PDF</button> <button class="btn btn--ghost" type="button" data-csv>Download CSV</button></p>' : ''}
-    ${sv.collect_email ? `<p><strong>${entries.length}</strong> email${entries.length === 1 ? '' : 's'} entered for the drawing${entries.length ? ' <button class="btn btn--ghost btn--small no-print" type="button" data-entries>Download emails</button>' : ''}</p>` : ''}
+    ${sv.collect_email ? `<p><strong>${entries.length}</strong> email${entries.length === 1 ? '' : 's'} entered for the drawing${entries.length ? ' <button class="btn btn--ghost btn--small no-print" type="button" data-entries>Download Emails</button>' : ''}</p>` : ''}
     ${rows.length ? summary.join('') : '<p class="empty">No responses yet.</p>'}`;
   // The browser's print dialog has a "Save as PDF" destination; the file name comes from the page title.
   $('[data-print]', d)?.addEventListener('click', () => {
@@ -379,14 +379,14 @@ async function renderShare(box, sv) {
       <div class="fold__head"><h2>Link</h2><span class="fold__note">${sv.is_open ? 'Open: customers can answer it' : 'Closed: the link won’t work until you open it'}</span></div>
       <div class="fold__body">
         <p><input readonly value="${esc(url)}" aria-label="Survey link" data-url></p>
-        <p><button class="btn btn--ghost" type="button" data-copy>Copy link</button> <a class="btn btn--ghost" href="../survey.html?s=${encodeURIComponent(sv.slug)}&amp;preview=1" target="_blank" rel="noopener">Preview</a></p>
+        <p><button class="btn btn--ghost" type="button" data-copy>Copy Link</button> <a class="btn btn--ghost" href="../survey.html?s=${encodeURIComponent(sv.slug)}&amp;preview=1" target="_blank" rel="noopener">Preview</a></p>
       </div>
     </section>
     <section class="fold fold--compact fold--static">
       <div class="fold__head"><h2>QR Code</h2>${qr ? `<span class="fold__note">${qr.scan_count} scan${Number(qr.scan_count) === 1 ? '' : 's'}</span>` : ''}</div>
       <div class="fold__body">
-        ${qr ? `<p><a class="btn btn--ghost" href="${adminHash('qr', qr.slug)}">View QR code</a></p><p class="admin-hint">Print it from Admin → QR Codes. The address can change later without reprinting.</p>`
-          : '<p class="admin-hint">Make a QR code that forwards to this survey, with scan counts.</p><p><button class="btn btn--ghost" type="button" data-make-qr>Make QR code</button></p>'}
+        ${qr ? `<p><a class="btn btn--ghost" href="${adminHash('qr', qr.slug)}">View QR Code</a></p><p class="admin-hint">Print it from Admin → QR Codes. The address can change later without reprinting.</p>`
+          : '<p class="admin-hint">Make a QR code that forwards to this survey, with scan counts.</p><p><button class="btn btn--ghost" type="button" data-make-qr>Make QR Code</button></p>'}
       </div>
     </section>`;
   $('[data-copy]', box).addEventListener('click', async () => {

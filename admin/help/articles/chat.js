@@ -4,7 +4,7 @@ Visitors can chat with you from a button on every page of your website.
 
 ![Chat](chat)
 
-## Turning chat on and off
+## Turning Chat on and Off
 
 - The **switch at the top** of the Chat screen turns chat on or off for visitors. Turn it off when nobody is around to answer.
 - An owner can remove chat from the site completely in **Shop Settings → Online**.
@@ -17,7 +17,7 @@ Visitors can chat with you from a button on every page of your website.
 - Once the visitor has read your reply, it says **Seen** with the time, and the list shows **Seen** instead of **Answered**. They have read it when they open the chat box on your website or app.
 - **Close** a chat when you're done. Closed chats are in the **Closed** tab.
 
-## Starting a chat with a customer
+## Starting a Chat with a Customer
 
 - Open the customer in **Customers**, go to their **Messages** tab, and type in **Send a chat message**.
 - It goes into their open chat, or starts a new one. It also shows in the **Chat** screen like any other chat.

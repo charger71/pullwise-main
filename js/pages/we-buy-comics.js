@@ -21,7 +21,7 @@ async function shrink(file) {
 
 function mountSellForm(root) {
   root.insertAdjacentHTML('beforeend', `
-    <h2 id="sell-form-h" class="mt-0">Send us a few pictures</h2>
+    <h2 id="sell-form-h" class="mt-0">Send Us a Few Pictures</h2>
     <p>Not ready to haul everything in? Tell us what you have and attach a few photos (up to 8) of the covers, the boxes, or the best books. We'll reply with our interest and next steps.</p>
     <form id="sell-form" class="panel" novalidate aria-labelledby="sell-form-h">
       <div hidden aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -52,7 +52,7 @@ function mountSellForm(root) {
       data.delete('photos');
       for (const f of await Promise.all(photos.map(shrink))) data.append('photos', f, f.name);
       await sendSellInquiry(data);
-      form.innerHTML = '<h2>Thank you!</h2><p>We got your message and will reply by email soon.</p>';
+      form.innerHTML = '<h2>Thank You!</h2><p>We got your message and will reply by email soon.</p>';
       form.focus?.();
     } catch (ex) {
       err.textContent = ex.message;

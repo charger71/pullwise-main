@@ -18,5 +18,5 @@ The series customers can follow on your site. Add the ones you carry.
 
 Writers and artists customers can follow. Add a creator, rename one the distributors spell two ways, or block one so they aren't offered.
 
-> **Tip:** on [Store Order](#help/place-order), **Every issue** keeps the store's own number for every new issue of a series, so you don't retype it each week.
+> **Tip:** on [Store Order](#help/place-order), **Every Issue** keeps the store's own number for every new issue of a series, so you don't retype it each week.
 `;

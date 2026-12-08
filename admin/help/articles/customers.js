@@ -4,7 +4,7 @@ export default String.raw`
 
 ![Customers → All Customers](customers-list)
 
-## Find a customer
+## Find a Customer
 
 Type a name, phone number, email or pickup code in the search box. The list tabs help too:
 
@@ -12,7 +12,7 @@ Type a name, phone number, email or pickup code in the search box. The list tabs
 - **Needs Attention**: customers missing a name or email, and guest orders to link to a customer.
 - **Unclaimed** and **Approvals**: see [Approvals, unclaimed books and pauses](#help/accounts).
 
-## A customer's pull list
+## A Customer's Pull List
 
 Open a customer to see their page. The **Pull List** tab shows everything they've reserved, its status, and the series and creators they follow.
 
@@ -26,17 +26,17 @@ Open a customer to see their page. The **Pull List** tab shows everything they'v
 
 ![Add to Pull List](customer-add-title)
 
-## Profile, messages and changes
+## Profile, Messages and Changes
 
 - **Profile**: name, email, phone, address, and whether they get the weekly and "books are in" emails. **Notes** are private to staff.
 - **Messages**: emails sent to them. Click any customer's email address to write to them.
-- **Changes**: every change to their pull list and follows, newest first: what staff changed (their name, then **(staff)**), what the customer changed themselves on the site or in the app (the customer's name, then **(customer)**), and what the shop did on its own, such as a cutoff move (**Automatic**). A change by someone no longer on the staff list shows **Former staff**. **Show older changes** loads the rest.
+- **Changes**: every change to their pull list and follows, newest first: what staff changed (their name, then **(staff)**), what the customer changed themselves on the site or in the app (the customer's name, then **(customer)**), and what the shop did on its own, such as a cutoff move (**Automatic**). A change by someone no longer on the staff list shows **Former staff**. **Show Older Changes** loads the rest.
 
 ![Customer → Profile](customer-profile)
 
-## Add a customer
+## Add a Customer
 
-Click **New customer** for someone without an account, such as a regular who doesn't use the website. With an email, they can sign in later and see the same list.
+Click **New Customer** for someone without an account, such as a regular who doesn't use the website. With an email, they can sign in later and see the same list.
 
 > **Tip:** deleting a customer removes their profile, pull list, orders, follows, notes and login, and can't be undone. Check twice.
 `;

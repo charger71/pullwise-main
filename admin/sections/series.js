@@ -32,7 +32,7 @@ export async function mount(el, ctx) {
         <div class="field span-2"><label for="sa-file">CSV file</label><input id="sa-file" type="file" accept=".csv,text/csv"></div>
         <div class="field span-2"><label for="sa-text">Or paste series names, one per line</label><textarea id="sa-text" rows="5" placeholder="Absolute Batman&#10;Ultimate Spider-Man"></textarea></div>
       </div>
-      <div class="admin-actions sticky-actions"><button class="btn btn--add" type="button" data-sa-go>${solidIcon('add', 18)} Add series</button><span class="admin-status" role="status" data-sa-status></span></div>
+      <div class="admin-actions sticky-actions"><button class="btn btn--add" type="button" data-sa-go>${solidIcon('add', 18)} Add Series</button><span class="admin-status" role="status" data-sa-status></span></div>
       </div>
     </section>
     </div>
@@ -42,9 +42,9 @@ export async function mount(el, ctx) {
       <div class="fold__body">
       <div class="form-grid artist-add">
         <div class="field"><label for="ar-add">Add creatives, one per line</label><textarea id="ar-add" rows="3" placeholder="Peach Momoko"></textarea>
-          <div class="admin-actions"><button class="btn btn--add" type="button" data-ar-add>${solidIcon('add', 18)} Add creatives</button></div></div>
+          <div class="admin-actions"><button class="btn btn--add" type="button" data-ar-add>${solidIcon('add', 18)} Add Creatives</button></div></div>
         <div class="field"><label for="ar-block">Block a name</label><input id="ar-block" type="text" placeholder="Absolute Batman" autocomplete="off">
-          <div class="admin-actions"><button class="btn btn--danger" type="button" data-ar-block>${solidIcon('remove', 18)} Block name</button></div></div>
+          <div class="admin-actions"><button class="btn btn--danger" type="button" data-ar-block>${solidIcon('remove', 18)} Block Name</button></div></div>
       </div>
       <p class="admin-status" role="status" data-ar-status></p>
       </div>
@@ -65,7 +65,7 @@ export async function mount(el, ctx) {
     </div>`;
   let artists = null; // loads the Creatives tab; set once the tab's code is mounted
   setupTabs(el, 'admin-series-tab', 'list', (tab) => tab === 'artists' && artists?.(), {
-    list: `Find series that are really the same book, tick them, pick which one to keep, and merge. Every series is listed; type part of a title or publisher to narrow the list. <strong>Copy link</strong> gives you the series’ page on the website for posts and emails: its issues, and a Follow button that puts every new issue on the customer’s pull list.`,
+    list: `Find series that are really the same book, tick them, pick which one to keep, and merge. Every series is listed; type part of a title or publisher to narrow the list. <strong>Copy Link</strong> gives you the series’ page on the website for posts and emails: its issues, and a Follow button that puts every new issue on the customer’s pull list.`,
     add: `Customers can only follow a series that is in the system, and a series appears when one of its issues is imported. Add the ongoing series here so they can be followed right away; each issue is added to followers’ pull lists as it is imported later. Upload a CSV with a <strong>Series</strong> column (optional <strong>Publisher</strong> and <strong>Cover URL</strong>, an https:// link to the cover image) or paste one series per line. Series already in the system are left alone, except that a Cover URL sets their cover. To remove one, find it below and press Delete (only series with no imported titles can be deleted).`,
     artists: `The list of writers, artists, colorists, editors and other creatives, and what the artist search on the site checks. Everyone credited on an imported title is added automatically. Add a cover artist who only appears in cover text (for example “CVR A PEACH MOMOKO”) so the search finds that exact name. Block a name that keeps showing up as a creative but isn’t one (for example a series); blocked names are never offered to customers. Use Edit in the list below to fix a spelling.`,
   });
@@ -119,8 +119,8 @@ export async function mount(el, ctx) {
               <td class="series-table__tick card-key card-label"><input type="radio" name="keep" value="${esc(r.key)}" aria-label="Keep ${esc(r.label)}"></td>
               <td class="card-title"><strong>${esc(r.label)}</strong></td><td>${esc(r.publisher)}</td><td class="center card-key card-label">${r.issues}</td>
               <td class="series-table__acts card-foot">${r.cover_url ? `<img class="thumb" src="${esc(r.cover_url)}" alt="">` : ''}
-                <button class="btn btn--ghost btn--small" type="button" data-cover="${esc(r.key)}">${r.cover_url ? 'Change cover' : 'Add cover'}<span class="visually-hidden"> for ${esc(r.label)}</span></button>
-                <button class="btn btn--ghost btn--small" type="button" data-series-link="${esc(r.key)}" title="A link for posts and emails: the series' page on the website, with its issues and a Follow button">${solidIcon('link', 16)} Copy link<span class="visually-hidden"> for ${esc(r.label)}</span></button>
+                <button class="btn btn--ghost btn--small" type="button" data-cover="${esc(r.key)}">${r.cover_url ? 'Change Cover' : 'Add Cover'}<span class="visually-hidden"> for ${esc(r.label)}</span></button>
+                <button class="btn btn--ghost btn--small" type="button" data-series-link="${esc(r.key)}" title="A link for posts and emails: the series' page on the website, with its issues and a Follow button">${solidIcon('link', 16)} Copy Link<span class="visually-hidden"> for ${esc(r.label)}</span></button>
                 ${r.issues || !isOwner ? '' : `<button class="btn btn--danger btn--small" type="button" data-delete="${esc(r.key)}">${solidIcon('trash', 16)} Delete<span class="visually-hidden"> ${esc(r.label)}</span></button>`}</td></tr>`)
             .join('')}</tbody></table></div>
           <p class="series-merge__hint" data-hint role="status"></p>
@@ -148,7 +148,7 @@ export async function mount(el, ctx) {
     const btn = $('[data-merge-btn]', f);
     const hint = $('[data-hint]', f);
     btn.disabled = !(keep && from.length);
-    btn.textContent = keep && from.length ? `Merge ${from.length} series into ${labels.get(keep)}` : 'Merge';
+    btn.textContent = keep && from.length ? `Merge ${from.length} Series into ${labels.get(keep)}` : 'Merge';
     hint.textContent = !keep && !from.length ? 'Choose the series to keep, then tick the ones to fold into it.'
       : !keep ? 'Now choose the series to keep.'
       : !from.length ? `Keeping ${labels.get(keep)}. Now tick the series to fold into it.`
@@ -177,9 +177,9 @@ export async function mount(el, ctx) {
     const delBtn = e.target.closest('[data-delete]');
     if (coverBtn) {
       const key = coverBtn.dataset.cover;
-      const d = openDialog(`Series cover — ${labels.get(key)}`, `<div data-cover-field></div>
+      const d = openDialog(`Series Cover — ${labels.get(key)}`, `<div data-cover-field></div>
         <p class="field__hint">Shown with the series when customers search for it and in their Following list. Upload one here (cropped to a 2:3 cover shape), or choose a shared image from the Media Library so it is stored once and reused.</p>
-        <div class="admin-actions sticky-actions"><button class="btn btn--primary" type="button" data-cover-save>Save cover</button><span class="admin-status" role="status"></span></div>`);
+        <div class="admin-actions sticky-actions"><button class="btn btn--primary" type="button" data-cover-save>Save Cover</button><span class="admin-status" role="status"></span></div>`);
       const field = imageField($('[data-cover-field]', d), { folder: 'series', crop: 'cover', maxSize: 700, label: 'Cover image', library: true, thumb: true });
       field.set(covers.get(key));
       $('[data-cover-save]', d).addEventListener('click', async () => {
@@ -223,7 +223,7 @@ export async function mount(el, ctx) {
     const keep = f.elements.keep?.value;
     const from = $$('input[name=from]:checked', f).map((i) => i.value).filter((k) => k !== keep);
     if (!keep || !from.length) return void (err.textContent = 'Choose a series to keep and tick at least one other to merge.');
-    if (!confirm(`Merge ${from.length} series into ${labels.get(keep)}? Customers following them will follow ${labels.get(keep)} instead. This can't be undone from here.`)) return;
+    if (!confirm(`Merge ${from.length} Series into ${labels.get(keep)}? Customers following them will follow ${labels.get(keep)} instead. This can't be undone from here.`)) return;
     try {
       let issues = 0;
       for (const k of from) issues += await must(sb.rpc('staff_merge_series', { p_from: k, p_to: keep }));
@@ -355,7 +355,7 @@ function mountArtists(el, sb, isOwner) {
     if (tl) {
       const cur = all.find((r) => r.key === tl.dataset.key);
       const kind = tl.dataset.titles;
-      const dlg = openDialog(`${cur?.name ?? ''} — ${kind === 'covers' ? 'covers' : 'credits'}`, '<p class="admin-hint" role="status">Loading…</p>', { wide: true });
+      const dlg = openDialog(`${cur?.name ?? ''} — ${kind === 'covers' ? 'Covers' : 'Credits'}`, '<p class="admin-hint" role="status">Loading…</p>', { wide: true });
       try {
         const rows = await fetchAll(() => sb.rpc('staff_artist_titles', { p_key: tl.dataset.key, p_kind: kind }));
         $('.dialog__body', dlg).innerHTML = `<p class="admin-hint">${kind === 'covers'

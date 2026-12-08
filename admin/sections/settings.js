@@ -75,7 +75,7 @@ export async function mount(el, { sb }) {
       </div></div></section>
       <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Opening Hours</h2></div><div class="fold__body">
         <div data-hours></div>
-        <button class="btn btn--add btn--small mt-14" type="button" data-add-hours>${solidIcon('add', 16)} Add hours</button>
+        <button class="btn btn--add btn--small mt-14" type="button" data-add-hours>${solidIcon('add', 16)} Add Hours</button>
         <h3 class="mt-16 mb-8">Holiday Hours</h3>
         <div data-holidays></div>
       </div></section>
@@ -159,14 +159,14 @@ export async function mount(el, { sb }) {
         <div class="field"><label><input type="checkbox" name="discount_enabled"${s.discount_enabled === false ? '' : ' checked'}> Give customers a discount based on how many series they follow (titles added one at a time don’t count)</label>
         <p class="field__hint">Shown on My Pull List and in the pull list emails and printed pull lists. Unticked, no discount is shown or applied anywhere (your tiers are kept).</p></div>
         <div data-tiers></div>
-        <button class="btn btn--add btn--small mt-14" type="button" data-add-tier>${solidIcon('add', 16)} Add a tier</button>
+        <button class="btn btn--add btn--small mt-14" type="button" data-add-tier>${solidIcon('add', 16)} Add a Tier</button>
         <p class="field__hint">Each tier starts at a number of different series on the customer’s active pull list and gives that percent off the cover-price total until the next tier starts. Start numbers must go up. Toys and anything without a series don’t count toward the number.</p>
       </div></section>
       </div>
       <div data-tabpane="trust">${trustPane(trust, trustLog)}</div>
 
       <div class="admin-actions sticky-actions">
-        <button class="btn btn--primary" type="submit">Save settings</button>
+        <button class="btn btn--primary" type="submit">Save Settings</button>
         <span class="admin-status" role="status"></span>
       </div>
     </form>`;
@@ -226,7 +226,7 @@ export async function mount(el, { sb }) {
       [`Accent as text on the page background${accentText !== accent ? ' (adjusted automatically)' : ''}`, accentText, paper, 4.5],
       ['Footer headings on the footer background', site['--footer-heading'] ?? accent, val('footer'), 3],
     ];
-    $('[data-contrast]', form).innerHTML = `<h3>Readability check</h3><ul class="contrast__list">${rows.map(([label, fg, bg, need]) => {
+    $('[data-contrast]', form).innerHTML = `<h3>Readability Check</h3><ul class="contrast__list">${rows.map(([label, fg, bg, need]) => {
       const r = contrast(fg, bg);
       const ok = r >= need;
       return `<li class="${ok ? 'is-ok' : 'is-bad'}"><span class="contrast__sample" style="color:${fg};background:${bg}" aria-hidden="true">Aa</span> <span>${label}: <strong>${r.toFixed(1)}:1</strong> ${ok ? '✓ passes' : `✗ needs ${need}:1`}</span></li>`;
@@ -408,7 +408,7 @@ function fontPicker({ slot, label, hint, default: dflt }, pick = {}) {
     </div>
     <div class="font-pick__upload"${chosen === 'upload' ? '' : ' hidden'}>
       <input id="${id}-file" type="file" accept=".woff2,.woff,font/woff2,font/woff" class="visually-hidden">
-      <label class="btn btn--ghost btn--small" for="${id}-file">Upload font file…</label>
+      <label class="btn btn--ghost btn--small" for="${id}-file">Upload Font File…</label>
       <span class="font-pick__file" data-font-file>${pick.upload ? esc(pick.name || 'Uploaded font') : 'No file yet'}</span>
       <span class="admin-status" role="status"></span>
     </div>

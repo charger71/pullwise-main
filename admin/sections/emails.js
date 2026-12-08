@@ -53,14 +53,14 @@ export async function mount(el, { sb }) {
         <div data-email-logo></div>
         <p class="field__hint">Leave empty to use the site logo. A square image works best; it is shown small, on the header color below.</p>
         <div class="form-grid color-grid">
-          ${[['email_header_color', 'Header color', 'The band behind the logo and shop name.'], ['email_button_color', 'Button color', 'The “Log in” / “View my pull list” button and the section titles.'],
+          ${[['email_header_color', 'Header color', 'The band behind the logo and shop name.'], ['email_button_color', 'Button color', 'The “Log in” / “View My Pull List” button and the section titles.'],
             ['email_page_color', 'Page background color', 'The backdrop behind the whole email.', EMAIL_PAGE_DEFAULT], ['email_body_color', 'Body background color', 'The panel the email’s text sits on.', EMAIL_BODY_DEFAULT]]
             .map(([k, label, hint, standard]) => `<div class="field"><label for="e-${k}">${label}</label>
               <div class="color-row"><input id="e-${k}" name="${k}" type="color" value="${esc(s[k] ?? standard ?? s.colors?.primary ?? SITE_COLOR_FALLBACK)}"${s[k] ? '' : ' disabled'}>
               <label class="color-row__match"><input type="checkbox" data-match="${k}"${s[k] ? '' : ' checked'}> ${standard ? 'Standard' : 'Match the site'}</label></div>
               <p class="field__hint">${hint}</p></div>`).join('')}
         </div>
-        <p class="field__hint">Save, then use Preview or “Send a test to me” below to see how it looks.</p>
+        <p class="field__hint">Save, then use Preview or “Send a Test to Me” below to see how it looks.</p>
       </div></details>
 
       <details class="fold fold--compact"><summary class="fold__head"><h2>Weekly Pull List Email<span class="fold__note">${s.pull_list_email_enabled ? `On: ${WEEKDAYS[s.pull_list_email_day]} around ${hourLabel(s.pull_list_email_hour)}` : 'Off'}</span></h2></summary><div class="fold__body">
@@ -88,7 +88,7 @@ export async function mount(el, { sb }) {
       </div></details>
 
       <div class="admin-actions sticky-actions">
-        <button class="btn btn--primary" type="submit">Save email settings</button>
+        <button class="btn btn--primary" type="submit">Save Email Settings</button>
         <span class="admin-status" role="status"></span>
       </div>
     </form>
@@ -101,11 +101,11 @@ export async function mount(el, { sb }) {
           <h2 class="email-tools__title">Try It First</h2>
           <div class="admin-actions">
             <button class="btn btn--ghost btn--small" type="button" data-email="preview">Preview</button>
-            <button class="btn btn--ghost btn--small" type="button" data-email="test">Send a test to me</button>
+            <button class="btn btn--ghost btn--small" type="button" data-email="test">Send a Test to Me</button>
           </div>
           <p class="field__hint">Uses the customer with the fullest pull list and sends only to you.</p>
           <div class="email-tools__send">
-            <button class="btn btn--danger btn--small" type="button" data-email="send">Send to everyone now</button>
+            <button class="btn btn--danger btn--small" type="button" data-email="send">Send to Everyone Now</button>
             <p class="field__hint">Emails every customer with something to report, right now. Anyone already emailed today is skipped.${s.pull_list_email_last_sent ? ` Last scheduled send: ${esc(s.pull_list_email_last_sent)}.` : ''}</p>
           </div>
           <p class="admin-status" role="status" data-email-status></p>
@@ -120,11 +120,11 @@ export async function mount(el, { sb }) {
           <h2 class="email-tools__title">Try It First</h2>
           <div class="admin-actions">
             <button class="btn btn--ghost btn--small" type="button" data-email="arrivals_preview">Preview</button>
-            <button class="btn btn--ghost btn--small" type="button" data-email="arrivals_test">Send a test to me</button>
+            <button class="btn btn--ghost btn--small" type="button" data-email="arrivals_test">Send a Test to Me</button>
           </div>
           <p class="field__hint">Uses a customer with titles waiting to be announced. If there are none, it shows a sample using someone’s open titles, marked [Sample].</p>
           <div class="email-tools__send">
-            <button class="btn btn--danger btn--small" type="button" data-email="arrivals">Send waiting emails now</button>
+            <button class="btn btn--danger btn--small" type="button" data-email="arrivals">Send Waiting Emails Now</button>
             <p class="field__hint">Emails everyone whose newly arrived titles haven’t been announced yet, right now, ignoring the sending hours.</p>
           </div>
           <p class="admin-status" role="status" data-email-status></p>
@@ -139,10 +139,10 @@ export async function mount(el, { sb }) {
           <p class="field__hint">A friendly “your books are waiting” reminder, then an email when the pull list is paused. They go out on their own, in the same hours as “your books are in”, to customers whose books have waited too long. Customers get them even with their other emails turned off, since they’re about books they reserved. An owner sets the words and the days in Shop Settings → Pickups &amp; Accounts.</p>
           <h2 class="email-tools__title">Try It First</h2>
           <div class="admin-actions">
-            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_preview" data-email-stage="warning">Preview reminder</button>
-            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_preview" data-email-stage="pause">Preview pause email</button>
-            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_test" data-email-stage="warning">Send reminder test to me</button>
-            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_test" data-email-stage="pause">Send pause test to me</button>
+            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_preview" data-email-stage="warning">Preview Reminder</button>
+            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_preview" data-email-stage="pause">Preview Pause Email</button>
+            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_test" data-email-stage="warning">Send Reminder Test to Me</button>
+            <button class="btn btn--ghost btn--small" type="button" data-email="pickup_test" data-email-stage="pause">Send Pause Test to Me</button>
           </div>
           <p class="field__hint">Uses the customer with the most books waiting. If nobody has books waiting, it shows a sample using someone’s open titles, marked [Sample].</p>
           <p class="admin-status" role="status" data-email-status></p>

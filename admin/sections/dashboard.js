@@ -61,7 +61,7 @@ export async function mount(el, ctx) {
         <div data-cutoff aria-busy="true"></div>
       </section>
       <section class="dash-card" aria-labelledby="dash-latest">
-        <div class="admin-title-row"><h2 id="dash-latest">Latest Orders</h2><a class="btn btn--small btn--green" href="#reservations">All reservations →</a></div>
+        <div class="admin-title-row"><h2 id="dash-latest">Latest Orders</h2><a class="btn btn--small btn--green" href="#reservations">All Reservations →</a></div>
         <div data-latest aria-busy="true"></div>
       </section>
     </div>
@@ -211,7 +211,7 @@ async function renderLatest(box, loc = null, stale = () => false) {
           <td class="nowrap" data-sort="${esc(o.created_at)}">${fmtDateTime(o.created_at)}</td>
           <td class="center card-label" data-sort="${lines.length}">${lines.length}${copies !== lines.length ? `<span class="card__meta"> (${copies} copies)</span>` : ''}</td>
           <td class="card-wide">${byStatus.map(([s, n]) => `<span class="pill pill--${s}">${n > 1 || byStatus.length > 1 ? `${n} ` : ''}${LINE_STATUS_SHORT[s]}</span>`).join(' ')}</td>
-          <td class="nowrap card-action">${o.customer_id ? `<a class="btn btn--ghost btn--small" href="#customers" data-customer="${o.customer_id}" data-row-target aria-label="View customer ${esc(o.name)}">View<span class="dash-latest__more" aria-hidden="true"> customer</span></a>` : `<a class="btn btn--ghost btn--small" href="#reservations" data-guest="${o.id}" data-row-target aria-label="View order ${o.id}">View<span class="dash-latest__more" aria-hidden="true"> order</span></a>`}</td>
+          <td class="nowrap card-action">${o.customer_id ? `<a class="btn btn--ghost btn--small" href="#customers" data-customer="${o.customer_id}" data-row-target aria-label="View customer ${esc(o.name)}">View<span class="dash-latest__more" aria-hidden="true"> Customer</span></a>` : `<a class="btn btn--ghost btn--small" href="#reservations" data-guest="${o.id}" data-row-target aria-label="View order ${o.id}">View<span class="dash-latest__more" aria-hidden="true"> Order</span></a>`}</td>
         </tr>`;
       })
       .join('')}</tbody>
@@ -293,7 +293,7 @@ async function renderAttention(box, loc = null, stale = () => false) {
   };
   // Owners: nag when the last backup download is more than a week old (or there never was one).
   const backup = isOwner && !scoped ? await lastBackup(sb).catch(() => undefined) : undefined;
-  const backupRow = backup === undefined || (backup && backup.days <= 7) ? '' : `<li class="has-fix"><span class="dash-facts__text"><strong>${backup ? `${backup.days} days` : 'Never'}</strong> <span>${backup ? 'since the last backup' : 'backed up: download a backup'}</span></span><a class="btn btn--primary btn--small" href="#backup">${solidIcon('fix', 16)} Back up</a></li>`;
+  const backupRow = backup === undefined || (backup && backup.days <= 7) ? '' : `<li class="has-fix"><span class="dash-facts__text"><strong>${backup ? `${backup.days} days` : 'Never'}</strong> <span>${backup ? 'since the last backup' : 'backed up: download a backup'}</span></span><a class="btn btn--primary btn--small" href="#backup">${solidIcon('fix', 16)} Back Up</a></li>`;
   const visible = { visibility: 'visible' };
   const rows = [
     backupRow,

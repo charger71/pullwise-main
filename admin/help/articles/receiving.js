@@ -2,14 +2,14 @@
 export default String.raw`
 On new-release day, tell Pullwise what came in. Customers then see their books as ready for pickup, and the "your books are in" email can go out.
 
-## Mark books ready
+## Mark Books Ready
 
 Open **Ordering → Received**.
 
 ![Ordering → Received](received)
 
 1. Every title releasing this week is listed, with the copies customers reserved and the store's own copies on order. Tick **Only titles with copies coming** to hide the rest.
-2. Select what came in. Titles out this week that have copies coming start selected; **Select all** and **Clear** help with the rest. Unselect anything that didn't arrive or came up short.
+2. Select what came in. Titles out this week that have copies coming start selected; **Select All** and **Clear** help with the rest. Unselect anything that didn't arrive or came up short.
 3. Click **Mark … ready**.
 
 ![The Mark ready button](received-mark-ready)
@@ -18,7 +18,7 @@ Customers' copies become **Ready**, and the hold window starts today (its length
 
 > **Tip:** titles with no release date, from earlier weeks, or only re-ordered aren't selected for you. Select them by hand when they arrive.
 
-## Hand books over
+## Hand Books Over
 
 When a customer collects, mark their titles **picked up**: open them on [Customers](#help/customers), or use **Pickup Code** there to find them from the code on their phone. A scan opens their pull list and lists what's ready, with one button to mark it all picked up.
 

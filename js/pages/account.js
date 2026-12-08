@@ -108,7 +108,7 @@ async function show(sb) {
       console.error(err);
       showing = null;
       if (APP && showSaved()) return; // no answer from the shop: most likely a bad connection
-      root.innerHTML = `<p class="form-error" role="alert">${esc(errText(err))}</p><p><button class="btn" type="button" data-out>Sign out</button></p>`;
+      root.innerHTML = `<p class="form-error" role="alert">${esc(errText(err))}</p><p><button class="btn" type="button" data-out>Sign Out</button></p>`;
       $('[data-out]', root).addEventListener('click', () => sb.auth.signOut());
     }
   } else {
@@ -167,9 +167,9 @@ function signedOut(sb) {
   root.innerHTML = `
     ${deleted ? '<p class="notice account-deleted" role="status" tabindex="-1">Your account is deleted, and you’re signed out on this device. The shop keeps your contact details and any books it has already ordered for you.</p>' : ''}
     ${toFollow ? `<p class="notice account-follow-next" role="status">Sign in to follow <strong>${esc(nameFromKey(toFollow))}</strong>. Once you’re in, we’ll ask you to confirm, and every new issue goes on your pull list automatically.</p>` : ''}
-    ${APP ? '<h2 class="app-view__title">Sign in</h2>' : ''}
+    ${APP ? '<h2 class="app-view__title">Sign In</h2>' : ''}
     <div class="panel account-panel">
-      ${APP ? '' : '<h2>Sign in</h2>'}
+      ${APP ? '' : '<h2>Sign In</h2>'}
       <p>Enter your email and we’ll send you ${APP ? 'a 6-digit code' : 'a link and a 6-digit code'}. No password needed — if you’re new, this creates your account.</p>
       <form id="email-form" novalidate>
         <div class="field">
@@ -177,7 +177,7 @@ function signedOut(sb) {
           <input id="a-email" name="email" type="email" autocomplete="email" required maxlength="254">
         </div>
         <p class="form-error" role="alert">${esc(linkNote ?? '')}</p>
-        <button class="btn btn--primary" type="submit">${APP ? 'Email me a sign-in code' : 'Email me a sign-in link'}</button>
+        <button class="btn btn--primary" type="submit">${APP ? 'Email Me a Sign-In Code' : 'Email Me a Sign-In Link'}</button>
       </form>
       <form id="code-form" hidden novalidate>
         <p role="status">${APP ? 'Check your email and enter the 6-digit code here.' : 'Check your email. Click the link, or enter the code here.'}</p>
@@ -186,8 +186,8 @@ function signedOut(sb) {
           <input id="a-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
         </div>
         <p class="form-error" role="alert"></p>
-        <button class="btn btn--primary" type="submit">Sign in</button>
-        <button class="btn btn--ghost" type="button" data-back>Use a different email</button>
+        <button class="btn btn--primary" type="submit">Sign In</button>
+        <button class="btn btn--ghost" type="button" data-back>Use a Different Email</button>
       </form>
     </div>`;
   const emailForm = $('#email-form', root);
@@ -256,7 +256,7 @@ async function signedIn(sb, user) {
   const locations = await getLocations(sb);
   pickupName = [customer.last_name, customer.first_name].map((n) => n?.trim()).filter(Boolean).join(', ');
 
-  const who = `<p class="account-who">Signed in as <strong>${esc(user.email)}</strong> · <button class="link-button" type="button" data-out>Sign out</button></p>`;
+  const who = `<p class="account-who">Signed in as <strong>${esc(user.email)}</strong> · <button class="link-button" type="button" data-out>Sign Out</button></p>`;
   // The app folds what they follow into My List, under one line with the counts; its search box is the header's
   // (js/pages/app.js), which finds series and artists above the titles.
   const followHint = `<p class="field__hint">New issues from anything you follow are added to your pull list automatically, until the order cutoff. A series adds its main cover; tick <strong>All covers</strong> to get every variant too (never incentive covers). Remove any you don’t want from Coming Up.${APP ? ' To follow more, tap the search button at the top and search for a series or artist.' : ''}</p>`;
@@ -311,15 +311,15 @@ async function signedIn(sb, user) {
           </div>
           <p class="form-error" role="alert"></p>
           <p class="account-saved" role="status"></p>
-          <button class="btn btn--primary" type="submit">Save profile</button>
+          <button class="btn btn--primary" type="submit">Save Profile</button>
         </form>`);
   // Deleting the account (the app stores require it): the shop's choice is to disable it and keep the contact details,
   // which is said plainly here and in the question (supabase/migrations/…_delete_my_account.sql has the details).
-  const deleteAccount = folded('delete-h', 'Delete my account', `
+  const deleteAccount = folded('delete-h', 'Delete My Account', `
         <p>Deleting your account signs you out everywhere and turns off sign-in, following and notifications. Titles the shop hasn’t ordered yet come off your list.</p>
         <p class="field__hint">The shop keeps your name and contact details, and any books it has already ordered or is holding for you, so it can reach you about them. Signing in again with ${esc(user.email)} opens your account again.</p>
         <p class="form-error" role="alert" data-delete-error></p>
-        <button class="btn btn--ghost" type="button" data-delete-account>Delete my account</button>`);
+        <button class="btn btn--ghost" type="button" data-delete-account>Delete My Account</button>`);
   // The app shows one view at a time under its tab bar (js/pages/app.js); the page lays them out side by side.
   root.innerHTML = APP
     ? `
@@ -448,15 +448,15 @@ const setWelcomed = () => {
 };
 const WELCOME = `
     <section class="app-welcome" aria-labelledby="welcome-h" data-welcome>
-      <h3 id="welcome-h" class="app-welcome__title">Welcome! Here’s how it works</h3>
+      <h3 id="welcome-h" class="app-welcome__title">Welcome! Here’s How It Works</h3>
       <ol class="app-welcome__steps">
         <li><strong>Follow what you read.</strong> Tap the search button at the top, find a series or artist and tap Follow.</li>
         <li><strong>New issues land on your list by themselves,</strong> until the shop’s order cutoff. Take off any you don’t want.</li>
         <li><strong>Hear when they’re in.</strong> <span data-push-welcome>Turn on notifications on the Account tab.</span></li>
       </ol>
       <div class="app-welcome__actions">
-        <button class="btn btn--primary" type="button" data-search-open>Follow a series</button>
-        <button class="btn btn--ghost" type="button" data-welcome-done>Got it</button>
+        <button class="btn btn--primary" type="button" data-search-open>Follow a Series</button>
+        <button class="btn btn--ghost" type="button" data-welcome-done>Got It</button>
       </div>
     </section>`;
 
@@ -516,10 +516,10 @@ function watchHot(...args) {
 async function setupProfile(sb, user, customer) {
   const locations = await getLocations(sb);
   root.innerHTML = `
-    <p class="account-who">Signed in as <strong>${esc(user.email)}</strong> · <button class="link-button" type="button" data-out>Sign out</button></p>
-    ${APP ? '<h2 id="setup-h" class="app-view__title">Welcome! Let’s finish your account</h2>' : ''}
+    <p class="account-who">Signed in as <strong>${esc(user.email)}</strong> · <button class="link-button" type="button" data-out>Sign Out</button></p>
+    ${APP ? '<h2 id="setup-h" class="app-view__title">Welcome! Let’s Finish Your Account</h2>' : ''}
     <section class="panel account-setup" aria-labelledby="setup-h">
-      ${APP ? '' : '<h2 id="setup-h">Welcome! Let’s finish your account</h2>'}
+      ${APP ? '' : '<h2 id="setup-h">Welcome! Let’s Finish Your Account</h2>'}
       <p class="field__hint">We need your name and phone number so the shop can set aside your books and reach you when they arrive.</p>
       <form id="setup-form" novalidate>
         <div class="account-row">
@@ -642,7 +642,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
     ? ''
     : APP
       ? `<details class="account-summary account-summary--fold">
-          <summary><span>Estimated total</span><span class="account-summary__amount">${esc(price(total))}</span></summary>
+          <summary><span>Estimated Total</span><span class="account-summary__amount">${esc(price(total))}</span></summary>
           <div>
             ${tierNote}
             <dl class="account-summary__totals">${subtotalRows}</dl>
@@ -724,17 +724,17 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
 
   el.innerHTML = `
     ${last ? `<p class="card__meta account-lastupdate">Last updated ${esc(whenLabel(last.updated_at, settings.timezone))} ${esc(BY[last.updated_via] ?? '')}</p>` : ''}
-    ${waiting.length ? `<p class="notice account-move">You have ${waiting.length} ${waiting.length === 1 ? 'title' : 'titles'} on a guest pull list on this device. <button class="btn btn--primary" type="button" data-move>Add ${waiting.length === 1 ? 'it' : 'them'} to my pull list</button></p>` : ''}
+    ${waiting.length ? `<p class="notice account-move">You have ${waiting.length} ${waiting.length === 1 ? 'title' : 'titles'} on a guest pull list on this device. <button class="btn btn--primary" type="button" data-move>Add ${waiting.length === 1 ? 'It' : 'Them'} to My Pull List</button></p>` : ''}
     <p class="form-error" role="alert" data-error></p>
     ${notice === 'on_hold' ? '<p class="notice" role="status">Your pull list is on hold for now, so new titles can’t be added and follows won’t add new issues. Titles the shop has already ordered for you are still yours. Questions? Get in touch with the shop.</p>' : ''}
     ${notice === 'waiting' ? '<p class="notice" role="status">Thanks for signing up! We’re waiting for the shop to confirm your account. You can keep building your list in the meantime.</p>' : ''}
     ${freshNote}
     ${summary}
-    ${section('Ready for pickup', ready, APP ? pickupCard(customerId) : '')}
-    ${[...groups].map(([date, rows]) => section(date ? `Out ${fmtDate(date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'Release date to be announced', rows)).join('')}
-    ${section('Not ordered by the shop', notOrdered)}
-    ${section('Canceled by the publisher', canceled)}
-    ${!active.length ? '<p class="empty">Your pull list is empty. Tap <strong>Add to pull list</strong> on any title on the <a href="pre-orders.html">Pre-Orders</a> page, or <strong>Add all covers</strong> to pull every cover of an issue.</p>' : ''}
+    ${section('Ready for Pickup', ready, APP ? pickupCard(customerId) : '')}
+    ${[...groups].map(([date, rows]) => section(date ? `Out ${fmtDate(date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'Release Date to Be Announced', rows)).join('')}
+    ${section('Not Ordered by the Shop', notOrdered)}
+    ${section('Canceled by the Publisher', canceled)}
+    ${!active.length ? '<p class="empty">Your pull list is empty. Tap <strong>Add to Pull List</strong> on any title on the <a href="pre-orders.html">Pre-Orders</a> page, or <strong>Add All Covers</strong> to pull every cover of an issue.</p>' : ''}
     ${past.length ? `<details class="account-past"><summary>Past (${past.length})</summary>${section('', past)}</details>` : ''}`;
   // Export my comics sits under My Profile, once something has been picked up. Drawn only when that changes, so a
   // redraw of the list doesn't close it.
@@ -815,10 +815,10 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
 }
 
 // Export my comics: the books picked up, for a comic collection app (js/collection-export.js has the file layout).
-const EXPORT = folded('export-h', 'Export my comics', `
+const EXPORT = folded('export-h', 'Export My Comics', `
         <p>Download the comics you’ve picked up, to add them to a collection app.</p>
         <div class="account-export__actions">
-          <button class="btn btn--ghost" type="button" data-export>Download spreadsheet (CSV)</button>
+          <button class="btn btn--ghost" type="button" data-export>Download Spreadsheet (CSV)</button>
         </div>
         <p class="form-error" role="alert" data-export-error></p>
         <ul class="account-export__how">
@@ -1016,14 +1016,14 @@ async function setupFollowing(sb, customerId, seenBefore) {
   const following = (label) => `<span class="btn btn--ghost btn--small is-on" aria-disabled="true">${btnIcon('on')}${esc(label)}</span>`;
   const seriesRow = (r) => `<li><span class="follow-item">${r.cover_url ? `<img class="follow-thumb" src="${esc(thumbOf(r.cover_url))}" ${thumbFallback(r.cover_url)} alt="Cover of ${esc(r.label)}" loading="lazy">` : ''}<span><strong>${esc(r.label)}</strong><br><span class="card__meta">${r.issues ? `${r.issues} ${r.issues === 1 ? 'issue' : 'issues'}` : 'Ongoing series · new issues are added as they’re announced'}</span></span></span>
       <span class="follow-results__act">${pull.findSubscription('series', r.key)
-        ? following(pull.findSubscription('series', r.key).all_covers ? 'Following all covers' : 'Following')
+        ? following(pull.findSubscription('series', r.key).all_covers ? 'Following All Covers' : 'Following')
         : `<button class="btn btn--primary btn--small" type="button" data-fs="${esc(r.key)}">${btnIcon('follow')}Follow<span class="visually-hidden"> ${esc(r.label)}</span></button>
-           <button class="btn btn--ghost btn--small" type="button" data-fs="${esc(r.key)}" data-covers="all">${btnIcon('covers')}<span class="visually-hidden">Follow </span>All covers<span class="visually-hidden"> of ${esc(r.label)}</span></button>`}</span></li>`;
+           <button class="btn btn--ghost btn--small" type="button" data-fs="${esc(r.key)}" data-covers="all">${btnIcon('covers')}<span class="visually-hidden">Follow </span>All Covers<span class="visually-hidden"> of ${esc(r.label)}</span></button>`}</span></li>`;
   // issues = 0: named only in cover text (a variant cover artist), so there are no books to follow.
   const artistBtn = (r, role) =>
     pull.findSubscription('artist', pull.personKey(r.name), role)
-      ? following(`Following their ${role === 'cover' ? 'covers' : 'books'}`)
-      : `<button class="btn ${role === 'cover' ? 'btn--primary' : 'btn--ghost'} btn--small" type="button" data-fa="${esc(r.name)}" data-role="${role}">${btnIcon(role === 'cover' ? 'covers' : 'books')}Follow their ${role === 'cover' ? 'covers' : 'books'}<span class="visually-hidden"> by ${esc(r.name)}</span></button>`;
+      ? following(`Following Their ${role === 'cover' ? 'Covers' : 'Books'}`)
+      : `<button class="btn ${role === 'cover' ? 'btn--primary' : 'btn--ghost'} btn--small" type="button" data-fa="${esc(r.name)}" data-role="${role}">${btnIcon(role === 'cover' ? 'covers' : 'books')}Follow Their ${role === 'cover' ? 'Covers' : 'Books'}<span class="visually-hidden"> by ${esc(r.name)}</span></button>`;
   const artistRow = (r) => `<li><span><strong>${esc(r.name)}</strong><br><span class="card__meta">${artistMeta(r)}</span></span>
       <span class="follow-results__act">
         ${artistBtn(r, 'cover')}
@@ -1037,7 +1037,7 @@ async function setupFollowing(sb, customerId, seenBefore) {
     const keep = focused && results.contains(focused) ? (focused.dataset.fs ? `[data-fs="${CSS.escape(focused.dataset.fs)}"]${focused.dataset.covers ? '[data-covers="all"]' : ':not([data-covers])'}` : `[data-fa="${CSS.escape(focused.dataset.fa)}"][data-role="${focused.dataset.role}"]`) : null;
     results.innerHTML = series.length || artists.length
       ? `${series.length ? `<h3 class="follow-results__head">Series</h3><ul class="follow-results">${series.map(seriesRow).join('')}</ul>` : ''}
-         ${artists.length ? `<h3 class="follow-results__head">Artists &amp; writers</h3><ul class="follow-results">${artists.map(artistRow).join('')}</ul>
+         ${artists.length ? `<h3 class="follow-results__head">Artists &amp; Writers</h3><ul class="follow-results">${artists.map(artistRow).join('')}</ul>
            <p class="field__hint"><strong>Their covers</strong> = every cover they draw, on any series (variants included, not incentives). <strong>Their books</strong> = the main cover of each issue they write or draw.</p>` : ''}
          ${series.length ? '<p class="field__hint">Follow = the main cover of each new issue. All covers = every variant too (not incentives).</p>' : ''}`
       : '<p class="empty">No series or artists match.</p>';

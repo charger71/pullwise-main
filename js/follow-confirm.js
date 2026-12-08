@@ -41,7 +41,7 @@ export async function confirmSeriesFollow(key, { label, allCovers = false } = {}
       <p class="follow-confirm__note">Later issues are added automatically until each order cutoff, and you can remove any you don’t want. ${NEVER_ADDED}</p>
       <div class="follow-confirm__foot">
         <button class="btn btn--ghost" type="button" data-close>Cancel</button>
-        <button class="btn btn--primary" type="button" data-go>Follow${allCovers ? ' all covers' : ' series'}</button>
+        <button class="btn btn--primary" type="button" data-go>Follow${allCovers ? ' All Covers' : ' Series'}</button>
       </div>
     </div>`;
   document.body.append(d);

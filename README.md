@@ -54,7 +54,7 @@ One-time setup (the email address and day/time are then edited in Shop Settings)
    select vault.create_secret('<the same random string>', 'weekly_email_secret');
    ```
 4. In Shop Settings → Weekly pull list email: set **From** (an address on the verified domain), use
-   **Preview** and **Send a test to me**, then tick **Send the weekly email**. The default is Thursday 9:00 AM
+   **Preview** and **Send a Test to Me**, then tick **Send the weekly email**. The default is Thursday 9:00 AM
    shop time.
 
 ### "Your books are in" email
@@ -65,7 +65,7 @@ the weekly email, so there is nothing extra to set up beyond the migration and r
 
 - Off until you tick **Send "your books are in" emails** in Shop Settings. It is checked hourly and only sends
   between the "no earlier than / before" hours you choose (default noon to 8 PM shop time), so set the start to
-  when the new books are actually on the shelf. Use **Preview** and **Send a test to me** first.
+  when the new books are actually on the shelf. Use **Preview** and **Send a Test to Me** first.
 - Each customer gets one email listing what just arrived, plus anything still waiting. A title is only ever
   announced once (`reservations.arrival_notified_at`); if a send fails it is retried the next hour.
 - Customers can turn it off in their profile ("Email me when my books are ready for pickup") or with the link in
@@ -327,7 +327,7 @@ though it still can for things the catalog doesn't carry.
   description once a month.
   What PRH said (found, domain, its availability code) is in `prh_titles`; runs that changed something show in
   Recent Runs as "PRH title updates". Covers aren't fetched yet (the function can't sign in to upload to R2).
-- **Fill in from PRH** (catalog admin only, `IS_CATALOG` in the Worker's `config.js`): in Edit Title / New Title,
+- **Fill In from PRH** (catalog admin only, `IS_CATALOG` in the Worker's `config.js`): in Edit Title / New Title,
   looks the ISBN or UPC up through the staff-only `prh-lookup` function and fills in the fields that are blank
   (title, issue, variant, publisher, category, retail price, dates, creators, description), plus the cover if there
   isn't one. It reads PRH's reply with the PRH sheet's rules (`prhApiItem` in `js/import/distributors.js`) and never
@@ -341,4 +341,5 @@ trigger keeps `items.price` (what everything shows and totals) as the shop price
 - **Titles are in Title Case.** Every title — comic/item titles, page titles, post and event titles,
   and all section headings (public site and admin) — is written in Title Case: `Closing Soon for
   Pre-Order`, not `Closing soon for pre-order`. Small words (a, an, the, and, for, of, at, to…) stay
-  lowercase unless first or last.
+  lowercase unless first or last. Buttons and table headings follow the same rule; field labels, hints, status
+  text and counts stay in sentence case. `tools/title-case.test.mjs` checks it.

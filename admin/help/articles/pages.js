@@ -4,7 +4,7 @@ Change the words on your website without a web designer.
 
 ![Pages → All Pages](pages-list)
 
-## Edit a page
+## Edit a Page
 
 1. Open **Pages** and click a page.
 2. **Page Text**: change the words with the editor. The homepage also has **Shelf Intros** (the text above each shelf, such as Closing Soon).
@@ -13,7 +13,7 @@ Change the words on your website without a web designer.
 
 Switch a page off to take it off the site: its links leave the menu, footer and search, and its text is kept for when you switch it back on. You can also add a page of your own.
 
-## Menu order
+## Menu Order
 
 **Menu Order** sets the order of pages in your site's menu.
 
@@ -21,7 +21,7 @@ Switch a page off to take it off the site: its links leave the menu, footer and 
 
 ## FAQ
 
-**FAQ** holds the questions on your FAQ page, in order. Add a question with **New question**, move questions with the arrows, and save each one.
+**FAQ** holds the questions on your FAQ page, in order. Add a question with **New Question**, move questions with the arrows, and save each one.
 
 ![FAQ](faq)
 

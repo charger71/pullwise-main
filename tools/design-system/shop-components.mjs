@@ -23,7 +23,7 @@ const toolbar = (count, list) => `<div class="list-toolbar"><p class="results-co
 // Mirrors itemCard() in js/components.js: .card__info holds the text, .card__actions the buttons (under the text in a
 // grid, at the right of a list row).
 const card = ({ status, icon, label, title, variant, meta, chips, pick, top, foc, soon, foot = true, on = false, covers = false, follow = false }) => {
-  const actions = foot ? `<div class="card__foot">${on ? '<button class="btn btn--ghost" aria-pressed="true"><span aria-hidden="true">✓</span> On your pull list</button>' : '<button class="btn btn--primary" aria-pressed="false">Add to pull list</button>'}${covers ? '<button class="btn btn--ghost" type="button">Add all covers</button>' : ''}</div>${follow ? '<button class="follow-open" type="button">+ Follow<span class="follow-open__more"> series / artist</span></button>' : ''}` : '';
+  const actions = foot ? `<div class="card__foot">${on ? '<button class="btn btn--ghost" aria-pressed="true"><span aria-hidden="true">✓</span> On Your Pull List</button>' : '<button class="btn btn--primary" aria-pressed="false">Add to Pull List</button>'}${covers ? '<button class="btn btn--ghost" type="button">Add All Covers</button>' : ''}</div>${follow ? '<button class="follow-open" type="button">+ Follow<span class="follow-open__more"> Series / Artist</span></button>' : ''}` : '';
   return `<article class="card">
   <div class="card__media${top ? ' has-top-badge' : ''}">
     ${ph}
@@ -84,11 +84,11 @@ The other three home page heroes a shop can pick in Shop Settings → Layout (Ba
 - Consumer provides: the same as ShopHero, plus the layout pick and, for covers, New This Week.`,
     html: page('ShopHeroLayouts', `
 ${label('Split')}
-<section class="hero hero--split" style="--hero-image: linear-gradient(135deg, #3a2c0c, #7a5a1a)"><div class="container"><h1>Your week in comics, <span>held at the counter</span></h1><p>Reserve this week's books and next month's pre-orders.</p><div class="hero__actions"><a class="btn btn--primary" href="#">Start your pull list</a><a class="btn btn--ghost" href="#">See what's new</a></div></div><div class="hero__photo"></div></section>
+<section class="hero hero--split" style="--hero-image: linear-gradient(135deg, #3a2c0c, #7a5a1a)"><div class="container"><h1>Your week in comics, <span>held at the counter</span></h1><p>Reserve this week's books and next month's pre-orders.</p><div class="hero__actions"><a class="btn btn--primary" href="#">Start Your Pull List</a><a class="btn btn--ghost" href="#">See What's New</a></div></div><div class="hero__photo"></div></section>
 ${label("This week's covers")}
-<section class="hero hero--covers"><div class="container"><h1>New this Wednesday at <span>Galaxy Comics</span></h1><div class="hero__covers">${'<button class="hero__cover" type="button" aria-label="Title (details)"><span class="cover cover--placeholder">Image coming soon</span></button>'.repeat(6)}</div><div class="hero__actions"><a class="btn btn--primary" href="#">Start your pull list</a><a class="btn btn--ghost" href="#">See what's new</a></div></div></section>
+<section class="hero hero--covers"><div class="container"><h1>New this Wednesday at <span>Galaxy Comics</span></h1><div class="hero__covers">${'<button class="hero__cover" type="button" aria-label="Title (details)"><span class="cover cover--placeholder">Image coming soon</span></button>'.repeat(6)}</div><div class="hero__actions"><a class="btn btn--primary" href="#">Start Your Pull List</a><a class="btn btn--ghost" href="#">See What's New</a></div></div></section>
 ${label('Slim')}
-<section class="hero hero--slim"><div class="container"><h1>Galaxy Comics — <span>your local comic shop</span></h1><p data-setting="tagline">Comics, collectibles &amp; more</p><div class="hero__actions"><a class="btn btn--primary" href="#">Start your pull list</a><a class="btn btn--ghost" href="#">See what's new</a></div></div></section>`, 'pw-shop'),
+<section class="hero hero--slim"><div class="container"><h1>Galaxy Comics — <span>your local comic shop</span></h1><p data-setting="tagline">Comics, collectibles &amp; more</p><div class="hero__actions"><a class="btn btn--primary" href="#">Start Your Pull List</a><a class="btn btn--ghost" href="#">See What's New</a></div></div></section>`, 'pw-shop'),
   },
   {
     name: 'ShopFooterLayouts', group: G('Layout'), height: 785, width: 1000,
@@ -103,7 +103,7 @@ The other two footers a shop can pick in Shop Settings → Layout (Full is ShopF
 ${label('Simple')}
 <div data-footer="simple"><footer id="site-footer"><div class="container footer__simple"><a class="brand footer__brand" href="#"><span class="brand__name">Galaxy Comics <span>&amp;</span> Games</span></a><ul class="footer__links footer__links--inline">${footLinks}</ul><p class="footer__line">${visit}</p><ul class="socials">${soc('instagram')}${soc('discord')}</ul></div>${legal}</footer></div>
 ${label('Sign-up first')}
-<div data-footer="signup"><section class="newsletter newsletter--lead"><div class="container"><h2>Get the Weekly New&#8209;Release Email</h2><div class="lede"><p>Every Tuesday: what's out Wednesday and what's at FOC.</p></div><div id="newsletter-form"><button class="btn btn--primary" type="button">Sign up</button></div></div></section><footer id="site-footer"><div class="container footer__grid"><section><h2 class="footer__heading">Visit</h2><p class="footer__line">${visit}</p></section><section><h2 class="footer__heading">More</h2><ul class="footer__links">${footLinks}</ul></section></div>${legal}</footer></div>`, 'pw-shop'),
+<div data-footer="signup"><section class="newsletter newsletter--lead"><div class="container"><h2>Get the Weekly New&#8209;Release Email</h2><div class="lede"><p>Every Tuesday: what's out Wednesday and what's at FOC.</p></div><div id="newsletter-form"><button class="btn btn--primary" type="button">Sign Up</button></div></div></section><footer id="site-footer"><div class="container footer__grid"><section><h2 class="footer__heading">Visit</h2><p class="footer__line">${visit}</p></section><section><h2 class="footer__heading">More</h2><ul class="footer__links">${footLinks}</ul></section></div>${legal}</footer></div>`, 'pw-shop'),
   },
 ];
 
@@ -197,7 +197,7 @@ The home page opener: the shop's headline over a faint halftone dot screen, an i
 <section class="hero"><div class="container">
   <h1>Your week in comics, <span>held at the counter</span></h1>
   <p>Reserve this week's books and next month's pre-orders. We pull them and hold them for you.</p>
-  <div class="hero__actions"><a class="btn btn--primary" href="#">See pre-orders</a><a class="btn btn--ghost" href="#">New this week</a></div>
+  <div class="hero__actions"><a class="btn btn--primary" href="#">See Pre-Orders</a><a class="btn btn--ghost" href="#">New This Week</a></div>
 </div></section>`, 'pw-shop'),
   },
   {
@@ -217,15 +217,15 @@ Storefront buttons: upper-case labels on square-cornered (3px) blocks, \`shop-fi
 - Consumer provides: the label and \`type\`. Use \`<a class="btn">\` only for navigation.`,
     html: page('ShopButton', `
 <div class="pw-row">
-  <button class="btn btn--primary" type="button">Add to pull list</button>
+  <button class="btn btn--primary" type="button">Add to Pull List</button>
   <button class="btn" type="button">Search</button>
-  <button class="btn btn--ghost" type="button" aria-pressed="true"><span aria-hidden="true">✓</span> On your pull list</button>
-  <button class="btn btn--primary" type="button" disabled>Cutoff passed</button>
-  <button class="link-button" type="button">Sign out</button>
+  <button class="btn btn--ghost" type="button" aria-pressed="true"><span aria-hidden="true">✓</span> On Your Pull List</button>
+  <button class="btn btn--primary" type="button" disabled>Cutoff Passed</button>
+  <button class="link-button" type="button">Sign Out</button>
 </div>
 <div class="pw-row">
   <button class="btn btn--primary btn--small" type="button"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Follow</button>
-  <button class="btn btn--ghost btn--small" type="button"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11v15"/><path d="M5 6h11v15H5z"/></svg>All covers</button>
+  <button class="btn btn--ghost btn--small" type="button"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11v15"/><path d="M5 6h11v15H5z"/></svg>All Covers</button>
   <span class="btn btn--ghost btn--small is-on" aria-disabled="true"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Following</span>
 </div>`),
   },
@@ -319,7 +319,7 @@ A title in the catalog grid: cover, status, collector notes, title, meta, the or
 ${card({ status: 'pre_order', icon: '◷', label: 'Pre-Order', title: 'Absolute Batman #12', variant: 'Cover B Jock', meta: 'DC Comics · Out Nov 4 · $4.99', chips: ['Key Issue'], top: true, pick: true, foc: 'Add by Sat, Oct 31', soon: false })}
 ${card({ status: 'pre_order', icon: '◷', label: 'Pre-Order', title: 'Saga #71', meta: 'Image Comics · Out Nov 11 · $3.99', foc: 'Add by tomorrow night <span class="card__meta">(Sat, Oct 24)</span>', soon: true, on: true })}
 ${card({ status: 'just_arrived', icon: '★', label: 'Just Arrived', title: 'Monstress #60', meta: 'Image Comics · $3.99', chips: ['Final Issue'], foot: false })}
-<article class="card"><div class="card__media">${ph}<span class="card__banner" aria-hidden="true">Series</span></div><div class="card__body"><h3 class="card__title">Transformers</h3><p class="card__meta">Series · 24 issues listed</p><button class="follow-open" type="button">+ Follow<span class="follow-open__more"> this series</span></button></div></article>
+<article class="card"><div class="card__media">${ph}<span class="card__banner" aria-hidden="true">Series</span></div><div class="card__body"><h3 class="card__title">Transformers</h3><p class="card__meta">Series · 24 issues listed</p><button class="follow-open" type="button">+ Follow<span class="follow-open__more"> This Series</span></button></div></article>
 </div>`),
   },
   {
@@ -393,7 +393,7 @@ The title details dialog that opens from a cover or title: the cover (and other 
         <p class="foc"><span aria-hidden="true">⏱</span> Add by Sat, Oct 31</p>
         <p class="title-modal__desc">Bruce Wayne has no fortune and no butler, only a city that keeps pushing back. The story arc continues.</p>
         <ul class="chips" aria-label="Creators"><li>Scott Snyder</li><li>Nick Dragotta</li></ul>
-        <div class="card__foot"><button class="btn btn--primary">Add to pull list</button><button class="btn btn--ghost">Add all covers</button></div>
+        <div class="card__foot"><button class="btn btn--primary">Add to Pull List</button><button class="btn btn--ghost">Add All Covers</button></div>
       </div>
     </div>
   </div>
@@ -415,7 +415,7 @@ The reservation list: a bar fixed to the bottom of the screen while a guest has 
     <li class="list-line"><div class="cover cover--placeholder" aria-hidden="true">No cover</div><div class="list-line__info"><strong>Saga #71</strong><p class="foc foc--soon"><span aria-hidden="true">⏱</span> Add by tonight</p></div><div class="list-line__controls"><label class="visually-hidden" for="q2">Quantity</label><input class="list-line__qty" id="q2" type="number" min="1" value="1"><button class="list-line__remove" type="button">Remove</button></div></li>
   </ul>
 </div>
-<div class="list-bar" style="position:static;margin-top:16px"><div class="container list-bar__inner"><p class="list-bar__text"><strong>Your Pull List</strong> · 2 titles, 3 copies</p><button class="btn btn--primary" type="button">Review and send</button></div></div>`),
+<div class="list-bar" style="position:static;margin-top:16px"><div class="container list-bar__inner"><p class="list-bar__text"><strong>Your Pull List</strong> · 2 titles, 3 copies</p><button class="btn btn--primary" type="button">Review and Send</button></div></div>`),
   },
   {
     name: 'ShopEvent', group: G('Content'), height: 328,
@@ -433,11 +433,11 @@ An event on the calendar: a tear-off date block beside the type, title, time and
 <h2 class="month-heading">November 2026</h2>
 <article class="event">
   <div class="event__date" aria-hidden="true"><span class="event__month">Nov</span><span class="event__day">7</span></div>
-  <div class="event__body"><div class="event__text"><span class="event__type">Signing <span class="event__repeat">· Repeats weekly</span></span><p class="event__tags"><span class="event__tag event__tag--today">Today</span> <span class="event__tag event__tag--open">8 spots left</span></p><h3><a href="#">Meet the Monstress team</a></h3><p class="event__when">Saturday, November 7 · 1:00 PM–4:00 PM · Main Street</p><p class="event__summary">Bring your books; two signatures per person.</p><div class="event__actions"><a href="#">Add to calendar</a><a href="#">Details</a></div></div></div>
+  <div class="event__body"><div class="event__text"><span class="event__type">Signing <span class="event__repeat">· Repeats weekly</span></span><p class="event__tags"><span class="event__tag event__tag--today">Today</span> <span class="event__tag event__tag--open">8 spots left</span></p><h3><a href="#">Meet the Monstress Team</a></h3><p class="event__when">Saturday, November 7 · 1:00 PM–4:00 PM · Main Street</p><p class="event__summary">Bring your books; two signatures per person.</p><div class="event__actions"><a href="#">Add to calendar</a><a href="#">Details</a></div></div></div>
 </article>
 <article class="event event--compact" style="margin-top:20px">
   <div class="event__date" aria-hidden="true"><span class="event__month">Nov</span><span class="event__day">14</span></div>
-  <div><span class="event__type">Tournament</span><h3><a href="#">Pokémon League night</a></h3><p class="event__when">Sat, Nov 14 · 6:00 PM</p></div>
+  <div><span class="event__type">Tournament</span><h3><a href="#">Pokémon League Night</a></h3><p class="event__when">Sat, Nov 14 · 6:00 PM</p></div>
 </article>`),
   },
   {
@@ -455,7 +455,7 @@ The Calendar page's month view, beside the list. A List / Calendar switch (\`.vi
 <div class="cal"><div class="cal__nav"><button class="btn btn--ghost btn--small" type="button">← Prev</button><h2 class="cal__title">November 2026</h2><button class="btn btn--ghost btn--small" type="button">Next →</button></div>
 <ul class="cal__weekdays" aria-hidden="true"><li>Sun</li><li>Mon</li><li>Tue</li><li>Wed</li><li>Thu</li><li>Fri</li><li>Sat</li></ul>
 <ol class="cal__grid">
-<li class="cal__day cal__day--has cal__day--today"><span class="cal__num"><span class="cal__label">Sat 14</span><span class="cal__digit" aria-hidden="true">14</span></span><ul class="cal__events"><li><a class="cal__event cal__event--release_party" href="#"><span class="cal__time">11:00 AM</span> New Comic Day party</a></li><li><a class="cal__event cal__event--tournament" href="#"><span class="cal__time">6:00 PM</span> Pokémon League</a></li></ul><button class="cal__more" type="button">+1 more</button></li>
+<li class="cal__day cal__day--has cal__day--today"><span class="cal__num"><span class="cal__label">Sat 14</span><span class="cal__digit" aria-hidden="true">14</span></span><ul class="cal__events"><li><a class="cal__event cal__event--release_party" href="#"><span class="cal__time">11:00 AM</span> New Comic Day party</a></li><li><a class="cal__event cal__event--tournament" href="#"><span class="cal__time">6:00 PM</span> Pokémon League</a></li></ul><button class="cal__more" type="button">+1 More</button></li>
 <li class="cal__day cal__day--has"><span class="cal__num"><span class="cal__label">Mon 16</span><span class="cal__digit" aria-hidden="true">16</span></span><ul class="cal__events"><li><a class="cal__event cal__event--signing cal__event--cancelled" href="#"><span class="cal__time">1:00 PM</span> Creator signing</a></li></ul></li>
 </ol>
 <ul class="cal__legend"><li><span class="cal__swatch cal__swatch--release_party"></span>Release party</li><li><span class="cal__swatch cal__swatch--signing"></span>Signing</li><li><span class="cal__swatch cal__swatch--tournament"></span>Tournament</li></ul></div>`),
@@ -527,7 +527,7 @@ The live chat: a button in the bottom-right corner opens a small chat box. It ap
 - **Head** (\`.chat__head\`): the title in \`shop-type-compact\` and a labelled **Close** (\`.btn--ghost .btn--small\`, 44px tall on phones). Escape closes it too, and focus goes back to where the visitor opened it.
 - **Start form** (\`.chat__form\`): the ordinary storefront fields (name, optional email, message), a hidden honeypot and a \`.btn--primary\` "Start chat". Errors use \`.form-error\`.
 - **Conversation** (\`.chat__log\`, \`role="log"\`): the visitor's messages sit on the right on \`shop-red-btn\` with \`shop-on-primary\` text (\`.chat__msg--mine\`); the shop's sit on the left on \`raised\` and may contain links. Each has a small time (\`.chat__time\`). Enter sends on screens 600px and wider; a phone's Return key adds a line.
-- **Hide this button** (\`.chat__hide\`): a link-style button in the foot (\`shop-teal\`, 44px tall). It hides the floating button in that browser. The footer's "Chat with us" link (\`a[href="#chat"]\`) opens the chat whether the button shows or not, so there is always a way back.
+- **Hide This Button** (\`.chat__hide\`): a link-style button in the foot (\`shop-teal\`, 44px tall). It hides the floating button in that browser. The footer's "Chat with us" link (\`a[href="#chat"]\`) opens the chat whether the button shows or not, so there is always a way back.
 - The balloon and the visitor's bubbles follow their fill (\`shop-on-primary\`); everything else follows the page, so the chat reads on any colors a shop picks.
 - Consumer provides: shop settings (\`chat_available\` and \`chat_enabled\`, both needed, through \`chatOn()\` in js/util.js; \`chat_greeting\`; the shop name). Staff answer from Admin → Chat (AdminChat).`,
     html: page('ShopChat', `
@@ -543,10 +543,10 @@ The live chat: a button in the bottom-right corner opens a small chat box. It ap
       <div class="field"><label for="pw-chat-name">Your name</label><input id="pw-chat-name" name="name"></div>
       <div class="field"><label for="pw-chat-email">Email (optional)</label><input id="pw-chat-email" name="email" type="email"><p class="field__hint">So we can reach you if you close this page.</p></div>
       <div class="field"><label for="pw-chat-first">Message</label><textarea id="pw-chat-first" name="body" rows="2"></textarea></div>
-      <button class="btn btn--primary" type="submit">Start chat</button>
+      <button class="btn btn--primary" type="submit">Start Chat</button>
     </form>
   </div>
-  <p class="chat__foot"><button class="chat__hide" type="button">Hide this button</button><span>Find it again in the page footer.</span></p>
+  <p class="chat__foot"><button class="chat__hide" type="button">Hide This Button</button><span>Find it again in the page footer.</span></p>
 </section>
 <div>
 <section class="chat" aria-label="Chat with Pop's Comics" style="position:static;max-height:none">
@@ -565,7 +565,7 @@ The live chat: a button in the bottom-right corner opens a small chat box. It ap
       <button class="btn btn--primary" type="submit">Send</button>
     </form>
   </div>
-  <p class="chat__foot"><button class="chat__hide" type="button">Hide this button</button><span>Find it again in the page footer.</span></p>
+  <p class="chat__foot"><button class="chat__hide" type="button">Hide This Button</button><span>Find it again in the page footer.</span></p>
 </section>
 <p style="margin-top:16px"><button class="btn btn--primary chat-launch" type="button" style="position:relative;right:auto;bottom:auto" aria-label="Chat with us, the shop has replied" title="Chat with us, the shop has replied"><svg class="chat-launch__icon" viewBox="0 0 307 246" aria-hidden="true" focusable="false"><path d="M47.5 179.4A153.4 103.8 0 1 1 100.2 201.4L27 246L20 244zM88.3 103.9a14.5 14.5 0 1 0 29 0a14.5 14.5 0 1 0-29 0zM138.3 103.9a14.5 14.5 0 1 0 29 0a14.5 14.5 0 1 0-29 0zM188.3 103.9a14.5 14.5 0 1 0 29 0a14.5 14.5 0 1 0-29 0z"/></svg><span class="chat-launch__dot"></span></button></p>
 </div>
@@ -581,12 +581,12 @@ The customer's pull list on My Pull List: grouped lines with a cover, title, qua
 - A line (\`.account-line\`): 56px cover, title and variant, quantity, then the status on the right: \`shop-ok\` for arrived, \`shop-gold-text\` for not ordered yet. A title a follow added since the last visit gets a gold left edge, a faint gold wash and a New badge.
 - \`.account-summary\`: a \`raised\` box of totals with the total line bold over a rule.
 - Saved changes show \`.account-saved\` in \`shop-ok\`.
-- On the website, Coming Up fills the wide column; the narrow one holds the terms callout, then **Following**, **My Profile**, **Export my comics** (once something has been picked up) and **Delete my account**. All four are \`.account-fold\` panels: a \`<details class="panel">\` whose \`<summary>\` holds the \`h2\`, with the chevron on the right; Following starts open, the others closed. The app keeps them as titled panels.
-- **Export my comics**: a ghost **Download spreadsheet (CSV)** button and short import steps for collection apps, under My Profile.
-- **Delete my account** (its own panel after My Profile, on the website and in the app's Account view; the app stores require it): a paragraph saying what goes (sign-in on every device, following, notifications, titles not yet ordered), a \`field__hint\` saying what the shop keeps (name and contact details, books already ordered or waiting; signing in again with the same email reopens the account), then a ghost **Delete my account** button. It asks first; done, the sign-in form shows with a \`.notice\` (\`.account-deleted\`) saying the account is deleted, focused so a screen reader reads it.
+- On the website, Coming Up fills the wide column; the narrow one holds the terms callout, then **Following**, **My Profile**, **Export My Comics** (once something has been picked up) and **Delete My Account**. All four are \`.account-fold\` panels: a \`<details class="panel">\` whose \`<summary>\` holds the \`h2\`, with the chevron on the right; Following starts open, the others closed. The app keeps them as titled panels.
+- **Export My Comics**: a ghost **Download Spreadsheet (CSV)** button and short import steps for collection apps, under My Profile.
+- **Delete My Account** (its own panel after My Profile, on the website and in the app's Account view; the app stores require it): a paragraph saying what goes (sign-in on every device, following, notifications, titles not yet ordered), a \`field__hint\` saying what the shop keeps (name and contact details, books already ordered or waiting; signing in again with the same email reopens the account), then a ghost **Delete My Account** button. It asks first; done, the sign-in form shows with a \`.notice\` (\`.account-deleted\`) saying the account is deleted, focused so a screen reader reads it.
 - Consumer provides: the customer's lines. Built by js/pages/account.js.`,
     html: page('ShopAccount', `
-<h2 class="account-group">Ready for pickup</h2>
+<h2 class="account-group">Ready for Pickup</h2>
 <ul class="account-lines">
   <li class="account-line"><div class="cover cover--placeholder" aria-hidden="true"></div><div class="account-line__info"><strong>Saga #70</strong><span class="card__meta">Image Comics · Out Oct 21</span></div><span class="account-line__qty">× 1</span><span class="account-line__status account-line__status--arrived">Arrived</span></li>
   <li class="account-line account-line--new"><div class="cover cover--placeholder" aria-hidden="true"></div><div class="account-line__info"><span class="new-badge">New</span><strong>Absolute Batman #12</strong><span class="card__variant">Cover B Jock</span></div><span class="account-line__qty">× 2</span><span class="account-line__status account-line__status--not_ordered">Not ordered yet</span></li>
@@ -614,9 +614,9 @@ The shop's installable pull list app (app.html, at /app; app.<shop domain> forwa
 - \`.app-note\`: a \`surface\` strip under the header, like \`.app-install\`: "You’re offline. Showing your list from Sat 4:09 PM." (the last copy of the list, read-only with its controls left out, \`.account-saved-list\`), or "A new version of the app is ready" with a primary Update button.
 - The app's icon shows the number of books ready for pickup (set when the list loads and by the ready-for-pickup notification); long-pressing it on Android offers My List, Hot and Shop, each with the tab bar's icon (\`/icons/shortcut-*.png\`). A shortcut, a notification or a link into the app while it's open brings that window forward (\`launch_handler\` \`navigate-existing\`) instead of opening a second one. A notification about one title opens its details.
 - Home Screen icon and install sheet: the shop can upload an app icon (Shop Settings → Pull List App, 512 × 512, a solid square with the logo in its middle 60%), used as Android's maskable icon and the iPhone's icon; without one the tab icon or logo is used. Up to four screenshots (1080 × 2340) turn Android's install offer into a full sheet showing the app.
-- \`.app-install\`: a \`surface\` strip under the header offering Add to Home Screen with a ✕ to dismiss. Where the browser hands over its install prompt (Chrome, Edge) the button is **Install** (one tap); on any other phone browser it's **Show me how**, which opens the step-by-step guide from js/vendor/add-to-homescreen (philfung/add-to-homescreen, MIT): a modal with the shop's name and icon and pictures of that browser's own buttons (Safari on iOS 26 and 27, Chrome on iPhone, Chrome and Edge on Android, Instagram/Facebook/X in-app browsers), in the page's font, its bouncing arrow still under reduced motion.
-- Welcome (\`.app-welcome\`): at the top of Coming Up until **Got it** (remembered on the phone): three numbered steps (follow, titles land on the list by themselves, turn on notifications, with a small primary **Turn on notifications** button when this device can), then **Follow a series** (primary, opens the search) and **Got it** (ghost).
-- Asking for notifications (js/app-push-prompts.js; only when this device could turn them on right now). \`.push-nudge\`: after an add or a follow, a \`surface\` card with \`shadow-lg\` slides up (\`sheet-up\`, none under reduced motion) just above the tab bar, up to 480px wide: "Want a heads-up when **Saga #70** is ready for pickup?" (a follow: "…when new **Saga** issues arrive?") with small **Turn on** (primary) and **Not now** (ghost). Once per app open; Not now waits 14 days. \`.push-banner\`: the same offer at the top of My List once the welcome is dismissed, like \`.app-install\` with a ✕ that waits 30 days; never alongside the card. Turn on brings up the phone's own permission box; once on, "Notifications are on. Change which ones on the Account tab." shows in the card for 4 seconds. If the phone's box is declined, every prompt goes.
+- \`.app-install\`: a \`surface\` strip under the header offering Add to Home Screen with a ✕ to dismiss. Where the browser hands over its install prompt (Chrome, Edge) the button is **Install** (one tap); on any other phone browser it's **Show Me How**, which opens the step-by-step guide from js/vendor/add-to-homescreen (philfung/add-to-homescreen, MIT): a modal with the shop's name and icon and pictures of that browser's own buttons (Safari on iOS 26 and 27, Chrome on iPhone, Chrome and Edge on Android, Instagram/Facebook/X in-app browsers), in the page's font, its bouncing arrow still under reduced motion.
+- Welcome (\`.app-welcome\`): at the top of Coming Up until **Got It** (remembered on the phone): three numbered steps (follow, titles land on the list by themselves, turn on notifications, with a small primary **Turn On Notifications** button when this device can), then **Follow a Series** (primary, opens the search) and **Got It** (ghost).
+- Asking for notifications (js/app-push-prompts.js; only when this device could turn them on right now). \`.push-nudge\`: after an add or a follow, a \`surface\` card with \`shadow-lg\` slides up (\`sheet-up\`, none under reduced motion) just above the tab bar, up to 480px wide: "Want a heads-up when **Saga #70** is ready for pickup?" (a follow: "…when new **Saga** issues arrive?") with small **Turn On** (primary) and **Not Now** (ghost). Once per app open; Not now waits 14 days. \`.push-banner\`: the same offer at the top of My List once the welcome is dismissed, like \`.app-install\` with a ✕ that waits 30 days; never alongside the card. Turn on brings up the phone's own permission box; once on, "Notifications are on. Change which ones on the Account tab." shows in the card for 4 seconds. If the phone's box is declined, every prompt goes.
 - Following (\`.app-follows\`): a \`raised\` fold at the top of Coming Up (under the welcome), closed by default: **Following** with the counts on the right in \`muted\` ("3 series · 1 artist", or "Nothing yet"). Open, it holds the how-following-works hint and each follow with All covers, copies of each issue and Unfollow. There is no Following tab; following more starts from the search.
 - Full-screen pickup code (\`.pickup-full\`, js/app-pickup.js): tapping the QR code on My List fills the screen with it, dark on white whatever the page, up to 420px, with the name, **#number** in the display face and "Show this at the counter · tap to close". The screen is kept awake while it shows (Screen Wake Lock; taken again on return to the app). A tap anywhere, the ✕, Escape or Back closes it.
 - Sticky date headings: My List's group headings (\`.account-group\`) stay pinned under the header on a band of their container's color (\`surface\` in My List's panel, else \`paper\`) while their titles scroll under them; the next slides over it. The app keeps scroll padding for the header, a pinned heading and the tab bar, so keyboard focus never lands under them.
@@ -636,7 +636,7 @@ The shop's installable pull list app (app.html, at /app; app.<shop domain> forwa
 - Consumer provides: the shop's settings and the signed-in customer. Built by js/pages/app.js and js/pages/account.js (views in \`[data-view]\`).`,
     html: page('ShopApp', `
 <div class="app-bar" style="border-bottom:1px solid var(--line)"><a class="brand" href="#"><span class="brand__name">Your Comic Shop</span></a><button class="app-bar__search" type="button" aria-label="Search titles" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div>
-<div class="app-install" style="padding-inline:12px"><p class="app-install__text"><strong>Add Your Comic Shop to your Home Screen</strong> for one-tap access to your pull list.</p><button class="btn btn--primary" type="button">Show me how</button><button class="app-install__close" type="button" aria-label="Not now">✕</button></div>
+<div class="app-install" style="padding-inline:12px"><p class="app-install__text"><strong>Add Your Comic Shop to your Home Screen</strong> for one-tap access to your pull list.</p><button class="btn btn--primary" type="button">Show Me How</button><button class="app-install__close" type="button" aria-label="Not now">✕</button></div>
 <div class="app-shop panel" style="margin-top:16px"><p class="app-shop__name">Your Comic Shop</p><p class="app-shop__tagline">Comics, collectibles &amp; more</p></div>
 <nav class="tab-bar" aria-label="App" style="position:static;margin-top:16px"><ul>
   <li><a href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span>My List</span><span class="tab-bar__count">3</span></a></li>
@@ -659,7 +659,7 @@ Follow a series or a creator from a title: choices as large toggle buttons in a 
     html: page('ShopFollow', `
 <div class="follow-dialog" style="max-width:560px">
   <p class="follow-dialog__for">Absolute Batman #12 · Cover B Jock</p>
-  <div class="follow-group"><h3>Series</h3><div class="follow-choices"><button class="follow-choice is-on" type="button" aria-pressed="true"><span class="follow-choice__label">✓ Every issue</span><span class="follow-choice__hint">The main cover of each new issue</span></button><button class="follow-choice" type="button" aria-pressed="false"><span class="follow-choice__label">Every cover</span><span class="follow-choice__hint">All variant covers too</span></button></div></div>
+  <div class="follow-group"><h3>Series</h3><div class="follow-choices"><button class="follow-choice is-on" type="button" aria-pressed="true"><span class="follow-choice__label">✓ Every Issue</span><span class="follow-choice__hint">The main cover of each new issue</span></button><button class="follow-choice" type="button" aria-pressed="false"><span class="follow-choice__label">Every Cover</span><span class="follow-choice__hint">All variant covers too</span></button></div></div>
   <div class="follow-group"><div class="follow-person"><strong>Jock</strong> <span class="follow-person__tag">Cover</span><div class="follow-choices"><button class="follow-choice" type="button" aria-pressed="false"><span class="follow-choice__label">Covers by Jock</span><span class="follow-choice__hint">Any series</span></button></div></div></div>
   <p class="follow-dialog__status" role="status">Following Absolute Batman.</p>
 </div>`),
@@ -696,7 +696,7 @@ Rows of side-by-side text and pictures from the page editor's Columns button.
 - The first and last child of a column have no outer margin, so columns line up at the top and bottom.
 - Consumer provides: the layout and each column's text and pictures.`,
     html: page('ShopColumns', `
-<div class="cols cols--1-2"><div class="col"><h3>Hours</h3><p>Mon–Sat 10–7<br>Sun 12–5</p></div><div class="col"><h3>Pull list pickup</h3><p>Come in any time after your books arrive and pay at the counter. We hold your books for 30 days.</p></div></div>
+<div class="cols cols--1-2"><div class="col"><h3>Hours</h3><p>Mon–Sat 10–7<br>Sun 12–5</p></div><div class="col"><h3>Pull List Pickup</h3><p>Come in any time after your books arrive and pay at the counter. We hold your books for 30 days.</p></div></div>
 <div class="cols cols--3"><div class="col"><p>Comics</p></div><div class="col"><p>Toys</p></div><div class="col"><p>Games</p></div></div>`),
   },
   {
@@ -710,7 +710,7 @@ News posts and search results as simple stacked lists.
 - Consumer provides: the posts or hits.`,
     html: page('ShopPostList', `
 <ul class="post-list">
-  <li><time datetime="2026-10-20">Oct 20, 2026</time><h3 class="post-list__title"><a href="#">Halloween ComicFest is on</a></h3><p>Free books for costumes, all day Saturday.</p></li>
+  <li><time datetime="2026-10-20">Oct 20, 2026</time><h3 class="post-list__title"><a href="#">Halloween ComicFest Is On</a></h3><p>Free books for costumes, all day Saturday.</p></li>
 </ul>
 <ul class="search-hits" style="margin-top:16px"><li><a href="#"><strong>FAQ</strong></a><p>How long do you hold my <mark>pull list</mark> books?</p></li></ul>`),
   },

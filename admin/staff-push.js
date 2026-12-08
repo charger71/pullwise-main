@@ -11,7 +11,7 @@ import { desktopAlerts, askForDesktopAlerts } from './chat-alerts.js';
 /** How to allow notifications again once they are blocked, for the browsers staff use. */
 function showUnblockHelp() {
   const site = esc(location.host || 'this site');
-  const d = openDialog('Allow notifications', `
+  const d = openDialog('Allow Notifications', `
     <p>Notifications for <strong>${site}</strong> were blocked in this browser. Allow them again, reload this page, then choose <strong>Turn on chat notifications</strong>.</p>
     <h3>Chrome</h3>
     <ol>
@@ -95,12 +95,12 @@ export async function setupStaffPush(line, sb) {
       // No Web Push here: alerts while the admin is open in a background tab.
       return show(permission === 'granted'
         ? 'Desktop alerts are on in this browser: a message shows on your screen while the admin is open in a background tab.'
-        : `Get a desktop alert when a visitor writes while the admin is in a background tab. ${button('Turn on desktop alerts', 'data-alerts-on')}`);
+        : `Get a desktop alert when a visitor writes while the admin is in a background tab. ${button('Turn On Desktop Alerts', 'data-alerts-on')}`);
     }
     if (await currentSubscription()) {
-      return show(`Chat notifications are on for this device, even when the admin is closed. ${button('Send a test', 'data-push-test')} · ${button('Turn off on this device', 'data-push-off')}`);
+      return show(`Chat notifications are on for this device, even when the admin is closed. ${button('Send a Test', 'data-push-test')} · ${button('Turn Off on This Device', 'data-push-off')}`);
     }
-    show(`Get a notification on this device when a visitor writes, even when the admin is closed. ${button('Turn on chat notifications', 'data-push-on')}`);
+    show(`Get a notification on this device when a visitor writes, even when the admin is closed. ${button('Turn On Chat Notifications', 'data-push-on')}`);
   }
 
   async function turnOn() {

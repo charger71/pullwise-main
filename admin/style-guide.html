@@ -50,12 +50,12 @@
   <header class="admin-header">
     <div class="container admin-header__bar">
       <a class="brand" href="index.html"><span class="brand__name">Staff · Style guide</span></a>
-      <div class="admin-header__user"><a class="btn btn--ghost btn--small" href="index.html">Back to admin</a></div>
+      <div class="admin-header__user"><a class="btn btn--ghost btn--small" href="index.html">Back to Admin</a></div>
     </div>
   </header>
 
   <main class="container admin-main">
-    <h1>Admin components</h1>
+    <h1>Admin Components</h1>
     <div class="sg-lede-row">
       <p class="lede">Every screen in the staff admin is built from the pieces on this page, using <code>admin/base.css</code> and <code>admin/admin.css</code>. Each example is the live component; the code under it is generated from the same markup, so the two cannot drift apart. Resize the window to see the phone layouts (tablets and phones are up to 899px wide).</p>
       <div class="sg-theme" role="group" aria-label="Preview theme"><span class="admin-hint m-0">Theme</span>
@@ -94,10 +94,10 @@
       <div>
         <!-- ===================================================== -->
         <section class="sg-section" id="tokens">
-          <h2>Colors &amp; tokens</h2>
+          <h2>Colors &amp; Tokens</h2>
           <p>The admin has a light and a dark theme (Staff → My Account → Appearance, or the switch above). Both use one slate hue; the variables below change with the theme, so always use them and never a raw hex or <code>#fff</code> for a background. The value under each name is the live value in the current theme.</p>
           <div class="sg-item">
-            <h3>Brand and text</h3>
+            <h3>Brand and Text</h3>
             <div class="sg-tokens">
               <div class="sg-token"><i style="background:var(--brand-primary)"></i><span>Primary<code data-var="--brand-primary">--brand-primary</code></span></div>
               <div class="sg-token"><i style="background:var(--brand-accent)"></i><span>Accent<code data-var="--brand-accent">--brand-accent</code></span></div>
@@ -108,7 +108,7 @@
             </div>
           </div>
           <div class="sg-item">
-            <h3>Surfaces and lines</h3>
+            <h3>Surfaces and Lines</h3>
             <div class="sg-tokens">
               <div class="sg-token"><i style="background:var(--paper)"></i><span>Page<code data-var="--paper">--paper</code></span></div>
               <div class="sg-token"><i style="background:var(--surface)"></i><span>Cards, inputs<code data-var="--surface">--surface</code></span></div>
@@ -138,8 +138,8 @@
           <div class="sg-item" data-code>
             <h3>Scale</h3>
             <div class="sg-demo">
-              <h1 class="m-0 mb-6">Page title (h1)</h1>
-              <h2 class="m-0 mb-6">Section heading (h2)</h2>
+              <h1 class="m-0 mb-6">Page Title (h1)</h1>
+              <h2 class="m-0 mb-6">Section Heading (h2)</h2>
               <h3 class="m-0 mb-6">Sub-heading (h3)</h3>
               <p class="m-0 mb-6">Body text in the system font. Links look <a href="#type">like this</a>.</p>
               <p class="admin-hint m-0 mb-6">Hint text: small and muted, for explanations under a heading or field.</p>
@@ -150,7 +150,7 @@
 --fs-title 1.25rem · --fs-card 1.15rem · --fs-sub 1.1rem · --fs-compact 1rem</pre>
           </div>
           <div class="sg-item">
-            <h3>Size steps</h3>
+            <h3>Size Steps</h3>
             <p class="admin-hint">Every font size is one of these; <code>consistency.test.js</code> rejects a bare rem value.</p>
             <div class="sg-demo">
               <div class="stack gap-4">
@@ -171,12 +171,13 @@
         <!-- ===================================================== -->
         <section class="sg-section" id="buttons">
           <h2>Buttons</h2>
+          <p><strong>Title Case:</strong> buttons, headings (h1 to h6), fold and dialog titles and table headings are in Title Case: “Add to a Pull List”. Small words (a, an, the, and, or, for, of, to, in, on, at, by, from, with…) stay lowercase unless first or last; a verb’s particle is capitalized (“Sign In”, “Turn On Notifications”). Sentence case stays for field labels and choices, hints, status text (“Saving…”), counts (“3 orders”), tooltips and screen-reader text, and names people type. “Re-order” keeps its small o. <code>tools/title-case.test.mjs</code> checks it.</p>
           <p>One primary action per screen area. Use <code>btn--small</code> inside tables, toolbars and card headers. On phones every button is at least 48px tall and small ones 44px, so they are always easy to tap. Buttons also have a minimum width (<code>--btn-w</code>, <code>--btn-w-sm</code> for small ones) so Save / Delete pairs and pagers match; a place that wants buttons to shrink to their label or share a row is added to the “Natural-width buttons” list at the end of <code>admin.css</code>.</p>
           <div class="sg-item" data-code>
             <h3>Variants</h3>
             <div class="sg-demo"><div class="sg-row">
               <button class="btn btn--primary" type="button">Primary</button>
-              <button class="btn" type="button">Default (gold)</button>
+              <button class="btn" type="button">Default (Gold)</button>
               <button class="btn btn--ghost" type="button">Ghost</button>
               <button class="btn btn--green" type="button">Green</button>
               <button class="btn btn--blue" type="button">Blue</button>
@@ -186,19 +187,19 @@
           </div>
           <div class="sg-item" data-code>
             <h3>Small</h3>
-            <p class="admin-hint">Green marks a batch of lines done in one go, with the count in its words: <strong>Mark ordered</strong>, <strong>Mark ready</strong>, Orders' <strong>Mark all 3 arrived titles picked up</strong>, and a customer's Pull List <strong>Mark all 3 ready titles picked up</strong> (in an <code>admin-actions cust-pickup</code> row under the summary pills, on the right with <code>--sp-16</code> under it before the list, shown while anything is Ready).</p>
+            <p class="admin-hint">Green marks a batch of lines done in one go, with the count in its words: <strong>Mark Ordered</strong>, <strong>Mark Ready</strong>, Orders' <strong>Mark All 3 Arrived Titles Picked Up</strong>, and a customer's Pull List <strong>Mark all 3 ready titles picked up</strong> (in an <code>admin-actions cust-pickup</code> row under the summary pills, on the right with <code>--sp-16</code> under it before the list, shown while anything is Ready).</p>
             <div class="sg-demo"><div class="sg-row">
               <button class="btn btn--primary btn--small" type="button">Save</button>
               <button class="btn btn--ghost btn--small" type="button">Cancel</button>
-              <button class="btn btn--green btn--small" type="button">Mark ordered</button>
+              <button class="btn btn--green btn--small" type="button">Mark Ordered</button>
               <button class="btn btn--ghost btn--small cust-email" type="button">Email</button>
-              <button class="admin-link-button" type="button">Link-style button</button>
+              <button class="admin-link-button" type="button">Link-Style Button</button>
             </div></div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Add and remove outside a table: icon and word</h3>
+            <h3>Add and Remove Outside a Table: Icon and Word</h3>
             <div class="sg-demo"><div class="sg-row">
-              <button class="btn btn--add" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 6.5h2V11h4.5v2H13v4.5h-2V13H6.5v-2H11z"/></svg> New customer</button>
+              <button class="btn btn--add" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 6.5h2V11h4.5v2H13v4.5h-2V13H6.5v-2H11z"/></svg> New Customer</button>
               <button class="btn btn--add btn--small" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 6.5h2V11h4.5v2H13v4.5h-2V13H6.5v-2H11z"/></svg> Add</button>
               <button class="btn btn--add btn--small" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11 7h11v15H11zM15.7 11.5h1.6v2.2h2.2v1.6h-2.2v2.2h-1.6v-2.2h-2.2v-1.6h2.2zM8 4h11v1.8H9.8V19H8zM5 1h11v1.8H6.8V16H5z"/></svg> Follow</button>
               <button class="btn btn--danger btn--small" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM6.5 11h11v2h-11z"/></svg> Remove</button>
@@ -206,17 +207,17 @@
             </div></div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Tool buttons: icon and word</h3>
-            <p class="admin-hint">A ghost button that starts a job (rather than adding or removing one thing) leads with a 16px <code>solidIcon</code> that says what it does: <code>sync</code> for Titles → Sync now, <code>scan</code> for Customers → Pickup Code, <code>clean</code> for Backup → Clean up old titles, <code>download</code> for downloads. When the label changes while it runs (“Syncing…”), wrap the words in a <code>span</code> and change only that, so the icon stays. A row's green <strong>Mark received</strong> (Re-order's shelf copies) leads with <code>check</code>, and its <code>aria-label</code> says which title.</p>
+            <h3>Tool Buttons: Icon and Word</h3>
+            <p class="admin-hint">A ghost button that starts a job (rather than adding or removing one thing) leads with a 16px <code>solidIcon</code> that says what it does: <code>sync</code> for Titles → Sync now, <code>scan</code> for Customers → Pickup Code, <code>clean</code> for Backup → Clean up old titles, <code>download</code> for downloads. When the label changes while it runs (“Syncing…”), wrap the words in a <code>span</code> and change only that, so the icon stays. A row's green <strong>Mark Received</strong> (Re-order's shelf copies) leads with <code>check</code>, and its <code>aria-label</code> says which title.</p>
             <div class="sg-demo"><div class="sg-row">
-              <button class="btn btn--ghost" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg> <span>Sync now</span></button>
-              <button class="btn btn--ghost" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M16 11h-1V3c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v8H8c-2.76 0-5 2.24-5 5v7h18v-7c0-2.76-2.24-5-5-5zm3 10h-2v-3c0-.55-.45-1-1-1s-1 .45-1 1v3h-2v-3c0-.55-.45-1-1-1s-1 .45-1 1v3H9v-3c0-.55-.45-1-1-1s-1 .45-1 1v3H5v-5c0-1.65 1.35-3 3-3h8c1.65 0 3 1.35 3 3v5z"/></svg> Clean up old titles…</button>
-              <button class="btn btn--green btn--small" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM10.6 16.4 6.4 12.2l1.4-1.4 2.8 2.8 5.6-5.6 1.4 1.4z"/></svg> Mark received</button>
-              <button class="btn btn--ghost" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11 3h2v9.2l2.8-2.8 1.4 1.4L12 16.2l-5.2-5.2 1.4-1.4 2.8 2.8zM6.8 18h10.4v3H6.8z"/></svg> Download media backup (.zip)</button>
+              <button class="btn btn--ghost" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg> <span>Sync Now</span></button>
+              <button class="btn btn--ghost" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M16 11h-1V3c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v8H8c-2.76 0-5 2.24-5 5v7h18v-7c0-2.76-2.24-5-5-5zm3 10h-2v-3c0-.55-.45-1-1-1s-1 .45-1 1v3h-2v-3c0-.55-.45-1-1-1s-1 .45-1 1v3H9v-3c0-.55-.45-1-1-1s-1 .45-1 1v3H5v-5c0-1.65 1.35-3 3-3h8c1.65 0 3 1.35 3 3v5z"/></svg> Clean Up Old Titles…</button>
+              <button class="btn btn--green btn--small" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM10.6 16.4 6.4 12.2l1.4-1.4 2.8 2.8 5.6-5.6 1.4 1.4z"/></svg> Mark Received</button>
+              <button class="btn btn--ghost" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11 3h2v9.2l2.8-2.8 1.4 1.4L12 16.2l-5.2-5.2 1.4-1.4 2.8 2.8zM6.8 18h10.4v3H6.8z"/></svg> Download Media Backup (.zip)</button>
             </div></div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Add and remove in a table row: icon only</h3>
+            <h3>Add and Remove in a Table Row: Icon Only</h3>
             <div class="sg-demo"><div class="sg-row">
               <button class="icon-btn icon-btn--add" type="button" aria-label="Add Batman #1 to pull list" title="Add to pull list"><svg class="solid-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 6.5h2V11h4.5v2H13v4.5h-2V13H6.5v-2H11z"/></svg></button>
               <button class="icon-btn icon-btn--remove" type="button" aria-label="Remove Batman #1 from pull list" title="Remove from pull list"><svg class="solid-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM6.5 11h11v2h-11z"/></svg></button>
@@ -224,22 +225,22 @@
             <p class="admin-hint mt-8">The rule: <strong>inside a table row or under a Media Library picture, icon only</strong> (<code>icon-btn</code>, with <code>aria-label</code> and <code>title</code>); <strong>everywhere else, icon plus the word</strong>.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>More help from inside a sentence: the info button</h3>
+            <h3>More Help from Inside a Sentence: The Info Button</h3>
             <div class="sg-demo">
               <p class="admin-hint">Notifications are blocked for this site. To get them, allow notifications for this site in your browser’s settings. <button class="icon-btn icon-btn--info" type="button" aria-label="How to allow notifications" title="How to allow notifications"><svg class="solid-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 10.5h2V17h-2zM12 6.3a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg></button></p>
             </div>
-            <p class="admin-hint mt-8">When a line of help needs steps too long for the screen (where to click in each browser), end the line with <code>icon-btn icon-btn--info</code> holding <code>solidIcon('info', 20)</code>, with <code>aria-label</code> and <code>title</code> saying what it opens, and open the steps with <code>openDialog</code>. It sits on the text’s middle without making the line taller, and is a 44px target on phones. For a screen’s own “How this works”, use the hint fold instead.</p>
+            <p class="admin-hint mt-8">When a line of help needs steps too long for the screen (where to click in each browser), end the line with <code>icon-btn icon-btn--info</code> holding <code>solidIcon('info', 20)</code>, with <code>aria-label</code> and <code>title</code> saying what it opens, and open the steps with <code>openDialog</code>. It sits on the text’s middle without making the line taller, and is a 44px target on phones. For a screen’s own “How This Works”, use the hint fold instead.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Save row with status</h3>
+            <h3>Save Row with Status</h3>
             <div class="sg-demo">
-              <div class="admin-actions"><button class="btn btn--primary" type="button">Save changes</button><span class="admin-status admin-status--ok" role="status">Saved.</span></div>
+              <div class="admin-actions"><button class="btn btn--primary" type="button">Save Changes</button><span class="admin-status admin-status--ok" role="status">Saved.</span></div>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Sticky save bar</h3>
+            <h3>Sticky Save Bar</h3>
             <div class="sg-demo">
-              <div class="admin-actions sticky-actions" style="position:static"><button class="btn btn--primary" type="submit">Save settings</button><span class="admin-status" role="status">Last saved Oct 21, 10:42 PM</span></div>
+              <div class="admin-actions sticky-actions" style="position:static"><button class="btn btn--primary" type="submit">Save Settings</button><span class="admin-status" role="status">Last saved Oct 21, 10:42 PM</span></div>
             </div>
             <p class="admin-hint mt-8">On long forms the save button stays pinned to the bottom of the screen (here shown in place). It is always the last thing in its form or dialog: a hint or status line goes above it, because anything after it sits under the pinned bar and can’t be read.</p>
           </div>
@@ -252,7 +253,7 @@
           <h2>Forms</h2>
           <p>Every input, select and search box is the same height (<code>--field-h</code>, 44px). Wrap each control in <code>.field</code> with a visible <code>&lt;label&gt;</code>. Group fields in a <code>form-grid</code>; <code>form-grid--pairs</code> puts short fields two to a row and <code>.span-2</code> (or <code>.field--full</code>) keeps a field on the whole row.</p>
           <div class="sg-item" data-code>
-            <h3>Fields in a pairs grid</h3>
+            <h3>Fields in a Pairs Grid</h3>
             <div class="sg-demo">
               <div class="form-grid form-grid--pairs">
                 <div class="field"><label for="sg-name">Name <span class="req" aria-hidden="true">*</span></label><input id="sg-name" type="text" value="Jane Smith" required></div>
@@ -267,7 +268,7 @@
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>On/off switch</h3>
+            <h3>On/off Switch</h3>
             <p>For a setting that is either on or off. Build it with <code>switchHtml(label, { name, checked })</code> from lib.js: a checkbox with <code>role="switch"</code> and its words beside it, on the green <code>--success</code> fill when on, with a 44px touch area and the ordinary focus ring. Change the words with the state (“Chat is on” / “Chat is off”). A switch on its own screen saves the moment it is flipped and says so in a toast, going back if the save fails; a switch inside a settings form waits for Save like every other field there. Use a plain checkbox for “also do this” options in a list of choices.</p>
             <div class="sg-demo">
               <div class="stack">
@@ -278,7 +279,7 @@
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Choice list</h3>
+            <h3>Choice List</h3>
             <p>One question with a few answers, picked by radio button, where each answer is a whole line (a series name, a score beside it): a <code>fieldset.choice-list</code> with the question as its <code>legend</code> and one <code>label.choice-list__option</code> per answer, each a 44px tap row. Always end with the way out (“Skip this title”). Picking an answer saves it straight away, so there is no Save button under it; while it saves the fieldset gets <code>aria-busy="true"</code>. Import → Pull lists uses it for each title that needs a look. For two or three short options side by side, use <code>font-pick__radios</code> instead.</p>
             <div class="sg-demo">
               <fieldset class="choice-list">
@@ -290,7 +291,7 @@
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Picture cards</h3>
+            <h3>Picture Cards</h3>
             <p>One question whose answers are looks, picked by radio button, each answer a card with a small picture, its name and one line of hint: a <code>fieldset.choice-cards</code> with the question as its <code>legend</code>, a <code>choice-cards__grid</code>, and one <code>label.choice-card</code> per answer wrapping a visually hidden radio, an <code>img</code> (decorative, <code>alt=""</code>), <code>choice-card__name</code> and <code>choice-card__hint</code>. The picked card gets the selection fill and edge; keyboard focus rings the whole card. An answer that can't be picked yet is <code>disabled</code> (dimmed) with its reason as the hint. It waits for Save like the rest of a settings form. Shop Settings → Logo, Colors &amp; Fonts → Layout uses it (pictures in <code>admin/layouts/</code>). For answers that are whole lines of text, use <code>choice-list</code>.</p>
             <div class="sg-demo">
               <fieldset class="choice-cards"><legend>Footer</legend><div class="choice-cards__grid">
@@ -301,27 +302,27 @@
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Fill-in button under the fields it reads</h3>
-            <p>A ghost small button that fills blank fields from somewhere else (Edit Title's “Fill in from PRH”, master catalog only), on a full row right after the fields it reads, with its status beside it and a hint saying what it changes. It never replaces what's typed, and the form still needs Save.</p>
+            <h3>Fill-In Button Under the Fields It Reads</h3>
+            <p>A ghost small button that fills blank fields from somewhere else (Edit Title's “Fill In from PRH”, master catalog only), on a full row right after the fields it reads, with its status beside it and a hint saying what it changes. It never replaces what's typed, and the form still needs Save.</p>
             <div class="sg-demo">
               <div class="form-grid form-grid--pairs">
                 <div class="field"><label for="sg-upc">UPC</label><input id="sg-upc" inputmode="numeric" value="75960621436500421"></div>
                 <div class="field"><label for="sg-isbn">ISBN</label><input id="sg-isbn"></div>
                 <div class="field span-2">
-                  <div class="admin-actions"><button class="btn btn--ghost btn--small" type="button">Fill in from PRH</button><span class="admin-status admin-status--ok" role="status">Filled in 7 fields and the cover. Check them, then save.</span></div>
+                  <div class="admin-actions"><button class="btn btn--ghost btn--small" type="button">Fill In from PRH</button><span class="admin-status admin-status--ok" role="status">Filled in 7 fields and the cover. Check them, then save.</span></div>
                   <p class="field__hint">Looks the ISBN (or UPC) up at Penguin Random House and fills in the fields that are blank, and the cover if there isn’t one. Nothing you’ve typed is replaced.</p>
                 </div>
               </div>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Drop zone</h3>
+            <h3>Drop Zone</h3>
             <div class="sg-demo">
               <label class="dropzone" for="sg-drop"><input id="sg-drop" type="file" class="visually-hidden"><strong>Choose spreadsheets</strong> or drop them here</label>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Small select (in a table row)</h3>
+            <h3>Small Select (in a Table Row)</h3>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table">
                 <thead><tr><th scope="col">Title</th><th scope="col">Status</th></tr></thead>
@@ -331,7 +332,7 @@
             <p class="admin-hint mt-8">For a status changed right in a list row (Titles, the pull list, an open order), or a sort order in a list’s toolbar (Media Library), where it grows to the 44px tap size on phones. Anywhere else, use a normal select in a <code>.field</code>.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Tick option in a filter row</h3>
+            <h3>Tick Option in a Filter Row</h3>
             <div class="sg-demo">
               <form class="filters admin-filters" onsubmit="return false">
                 <div class="field field--search"><label for="sg-rdq">Title</label><input id="sg-rdq" type="search" placeholder="Filter by title or publisher"></div>
@@ -341,9 +342,9 @@
             <p class="admin-hint mt-8"><code>cust-export-opt</code> is a quiet tick-box that changes what a list or an export includes. On phones it takes its own full-width row.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Select buttons, a tick option and Mark ready above a list (Received)</h3>
+            <h3>Select Buttons, a Tick Option and Mark Ready Above a List (Received)</h3>
             <div class="sg-demo">
-              <div class="list-toolbar"><div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small">Select all</button><button type="button" class="btn btn--ghost btn--small" aria-label="Clear selection">Clear</button><label class="cust-export-opt" for="sg-rdr"><input type="checkbox" id="sg-rdr"> Only titles with copies coming</label><button type="button" class="btn btn--green ready-picks__go">Mark 3 titles (7 copies) ready</button></div><label class="visually-hidden" for="sg-rds">Sort list</label><select id="sg-rds" class="select--small media-toolbar__sort"><option>Sort by…</option><option>Title ↑</option></select></div>
+              <div class="list-toolbar"><div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small">Select All</button><button type="button" class="btn btn--ghost btn--small" aria-label="Clear selection">Clear</button><label class="cust-export-opt" for="sg-rdr"><input type="checkbox" id="sg-rdr"> Only titles with copies coming</label><button type="button" class="btn btn--green ready-picks__go">Mark 3 Titles (7 Copies) Ready</button></div><label class="visually-hidden" for="sg-rds">Sort list</label><select id="sg-rds" class="select--small media-toolbar__sort"><option>Sort by…</option><option>Title ↑</option></select></div>
             </div>
             <p class="admin-hint mt-8">One row above a list staff pick titles from (<code>toorder__actions ready-picks</code>, which <code>sortableTable()</code> moves into the list toolbar): Select all and Clear on the left, then any tick-box that only narrows the list, then the main action (<code>ready-picks__go</code>) on the right, beside the sort select. The list’s heading counts what’s selected. On phones the row wraps. A list that redraws on each change puts the keyboard focus back where it was.</p>
           </div>
@@ -361,14 +362,14 @@
             <p class="admin-hint mt-8"><code>color-grid</code> is a pairs grid of full-width swatches; <code>color-row</code> is one swatch with an "Automatic" tick that disables it.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Font picker and preview</h3>
+            <h3>Font Picker and Preview</h3>
             <div class="sg-demo">
               <div class="form-grid form-grid--pairs">
                 <div class="field font-pick"><label for="sg-f1">Headlines</label>
                   <select id="sg-f1"><optgroup label="Display"><option>Archivo Black (default)</option><option>Bangers</option></optgroup><optgroup label="Your own"><option selected>Your own font file…</option></optgroup></select>
                   <p class="field__hint">Page titles and the shop name</p>
                   <div class="font-pick__options"><fieldset class="font-pick__choice"><legend>Size</legend><span class="font-pick__radios"><label><input type="radio" name="sg-f1-size"> Small</label><label><input type="radio" name="sg-f1-size" checked> Medium</label><label><input type="radio" name="sg-f1-size"> Large</label></span></fieldset><fieldset class="font-pick__choice"><legend>Letter spacing</legend><span class="font-pick__radios"><label><input type="radio" name="sg-f1-sp"> Tight</label><label><input type="radio" name="sg-f1-sp" checked> Normal</label><label><input type="radio" name="sg-f1-sp"> Wide</label></span></fieldset></div>
-                  <div class="font-pick__upload"><input id="sg-f1-file" type="file" accept=".woff2,.woff" class="visually-hidden"><label class="btn btn--ghost btn--small" for="sg-f1-file">Upload font file…</label><span class="font-pick__file">my-shop-font</span></div>
+                  <div class="font-pick__upload"><input id="sg-f1-file" type="file" accept=".woff2,.woff" class="visually-hidden"><label class="btn btn--ghost btn--small" for="sg-f1-file">Upload Font File…</label><span class="font-pick__file">my-shop-font</span></div>
                   <div class="field--check mt-8"><input id="sg-f1-caps" type="checkbox" checked><label for="sg-f1-caps">Headlines in capitals</label></div>
                 </div>
               </div>
@@ -381,7 +382,7 @@
             <p class="admin-hint mt-8"><code>font-pick</code> is a select of fonts for one place on the public site, with <code>font-pick__options</code> under it, a <code>font-pick__choice</code> row of radio buttons (<code>font-pick__radios</code>, under its legend) for each option: Size (Small / Medium / Large, scaling the site's sizes for that slot, on top of each built-in font's own adjustment so Medium looks about as big as the default) and Letter spacing (Tight / Normal / Wide, moving the font's own spacing); picking "Your own font file…" shows <code>font-pick__upload</code> (a file input behind a ghost button, and the file's name). <code>font-preview</code> shows the chosen fonts on the shop's own page colors, set inline (<code>--pv-*</code> variables) by the settings screen. Only on Shop Settings; the public site gets the same fonts from <code>js/theme-vars.js</code>.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Opening hours row</h3>
+            <h3>Opening Hours Row</h3>
             <div class="sg-demo">
               <div class="hours-row">
                 <div class="hours-row__days" role="group" aria-label="Days"><label class="chip"><input type="checkbox" checked> Mon</label><label class="chip"><input type="checkbox" checked> Tue</label><label class="chip"><input type="checkbox"> Wed</label><label class="chip"><input type="checkbox"> Sat</label></div>
@@ -393,7 +394,7 @@
             <p class="admin-hint mt-8">Days are chips with a tick-box inside. Settings (one shop) and Locations (each location) use the same row; on phones the days and Remove take their own lines.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Holiday hours row</h3>
+            <h3>Holiday Hours Row</h3>
             <div class="sg-demo">
               <div class="holiday-row">
                 <div class="field"><label for="sg-hd">Date</label><input id="sg-hd" type="date" value="2026-12-24"></div>
@@ -415,7 +416,7 @@
             <p class="admin-hint mt-8">One date when the shop keeps different hours or is closed, built by <code>holidayEditor()</code> in <code>admin/holiday-hours.js</code> under Opening Hours (Settings) and in each location's card (Locations). Ticking the <code>holiday-row__closed</code> chip turns the times off. From 1200px everything sits on one line (<code>160px 1fr auto 120px 120px auto</code>); below it, Date sits beside the chip, then the name, Open and Close, and Remove. Past dates aren't shown and are dropped on save; the website lists the next 60 days under its opening hours.</p>
           </div>
           <div class="sg-item">
-            <h3>Rich-text editor</h3>
+            <h3>Rich-Text Editor</h3>
             <pre class="sg-code" tabindex="0">&lt;div class="editor-block"&gt;
   &lt;label id="p-body-label"&gt;Text&lt;/label&gt;
   &lt;p class="editor-block__hint"&gt;What this text is for, in one line.&lt;/p&gt;
@@ -426,7 +427,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <p class="admin-hint mt-8"><code>makeEditor</code> (editor.js) builds the Quill toolbar, names its icon buttons for screen readers, ties the editor to the label, and adds image, video, table and divider tools. <code>'body'</code> gives a tall editor (<code>editor--body</code>), <code>'lede'</code> a short one (<code>editor--lede</code>). Each kind keeps only its toolbar's formats, so pasted fonts, sizes and code are dropped (the words stay); indent stops at three levels, as far as the storefront styles it. A fourth argument, <code>{ placeholder: ['With great questions come great answers…', …] }</code>, sets what the empty editor says (in <code>--muted</code>): a string, or a list it picks from each time. Keep them playful and comic-flavoured, with a hint of what goes there; without one, each kind has its own set (“How would Stan Lee start this…”). Quill (kept in <code>js/vendor/quill</code>) loads when editor.js is first imported, so only the screens that edit page text wait for it (never add it to index.html); it isn't live on this page.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Picture list (Media)</h3>
+            <h3>Picture List (Media)</h3>
             <div class="sg-demo">
               <div class="media-toolbar"><p class="results-count">2 images</p><label class="visually-hidden" for="sg-media-sort">Sort images</label><select id="sg-media-sort" class="select--small media-toolbar__sort"><option>Newest first</option><option>Oldest first</option><option>Name A–Z</option><option>Largest first</option></select><div class="view-switch" role="group" aria-label="Show images as"><button class="icon-btn" type="button" aria-pressed="true" aria-label="Grid" title="Grid"><svg class="solid-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg></button><button class="icon-btn" type="button" aria-pressed="false" aria-label="List" title="List"><svg class="solid-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z"/></svg></button></div></div>
               <ul class="media-grid">
@@ -457,9 +458,9 @@ setHtml(quill, saved); … getHtml(quill)</pre>
 
         <!-- ===================================================== -->
         <section class="sg-section" id="tabs">
-          <h2>Tabs, chips &amp; filters</h2>
+          <h2>Tabs, Chips &amp; Filters</h2>
           <div class="sg-item" data-code>
-            <h3>Header search</h3>
+            <h3>Header Search</h3>
             <div class="sg-demo">
               <div class="admin-header"><div class="admin-header__bar"><span class="brand__name">Dashboard</span><div class="admin-search-group"><a class="admin-store" href="#tabs" title="View storefront" aria-label="View storefront (opens in a new tab)"><svg class="solid-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 9l1.5-5h15L21 9v1.5a2.5 2.5 0 0 1-4.5 1.5 2.5 2.5 0 0 1-4.5 0 2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10.5zM5 14h14v7H5zM10 16.5h4V21h-4z"/></svg></a><form class="admin-search" role="search" aria-label="Search customers and titles" onsubmit="return false"><label class="visually-hidden" for="sg-hsearch">Search customers and titles</label><svg class="solid-icon admin-search__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg><input id="sg-hsearch" type="search" value="spider" placeholder="Search customers, titles or #pickup code…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="sg-hsearch-list" aria-activedescendant="sg-hs-1"><kbd class="admin-search__key" aria-hidden="true">/</kbd><ul class="admin-search__panel" id="sg-hsearch-list" role="listbox" aria-label="Search results"><li class="admin-search__group" role="presentation"><span class="admin-search__label" aria-hidden="true">Customers</span><ul role="group" aria-label="Customers"><li class="admin-search__option" role="option" id="sg-hs-0" aria-selected="false"><span class="admin-search__main">Peter Spiderson</span><span class="admin-search__meta">peter@example.com · (555) 010-2030</span></li><li class="admin-search__option" role="option" aria-selected="false"><span class="admin-search__more">All customers matching “spider”</span></li></ul></li><li class="admin-search__group" role="presentation"><span class="admin-search__label" aria-hidden="true">Titles</span><ul role="group" aria-label="Titles"><li class="admin-search__option" role="option" id="sg-hs-1" aria-selected="true"><span class="thumb thumb--sm admin-search__nocover" aria-hidden="true"></span><span class="admin-search__text"><span class="admin-search__main">Amazing Spider-Man #7</span><span class="admin-search__meta">Marvel</span></span></li><li class="admin-search__option" role="option" aria-selected="false"><span class="admin-search__more">All titles matching “spider”</span></li></ul></li></ul></form></div><div class="admin-header__user"><div class="account-menu"><button class="account-menu__btn" type="button" aria-label="Account: Dana Reyes"><span aria-hidden="true">D</span></button></div></div></div></div>
               <div class="sg-hsearch-room" aria-hidden="true"></div>
@@ -467,14 +468,14 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <p class="admin-hint mt-8">One wide search box (<code>admin-search</code>, up to 40rem, centered) sits between the section name and the account menu on every screen, with the storefront link (<code>admin-store</code>, a store icon that opens the shop’s site in a new tab) joined to its left end in an <code>admin-search-group</code>, from <code>admin/search.js</code>. It finds customers (name, email, phone or <code>#</code>pickup code, up to 5; the placeholder names the code) and titles (the Titles screen’s matching plus SKU, UPC and ISBN, newest release first, up to 6) once two characters are typed. It is a combobox: the input has <code>role="combobox"</code>, <code>aria-expanded</code> and <code>aria-activedescendant</code>; results are an <code>admin-search__panel</code> listbox grouped under <code>admin-search__label</code> headings, each row an <code>admin-search__option</code> (the highlighted one has <code>aria-selected="true"</code>, a hover tint and an accent bar). ↑ ↓ move, Enter opens the highlighted row (or the first), Escape closes the list and then clears the box. A customer opens on Customers. A <code>#</code>pickup code (or a pickup code's link, typed by a handheld QR scanner) opens like a scan: Enter goes straight to the customer's Pull List with the Ready for pickup dialog, and the result row says “Pickup code #1042”. A title opens Title Info over the current screen; the last row of each group (<code>admin-search__more</code>) opens that screen’s full list already searched. <kbd>/</kbd> anywhere outside a field jumps to the box (the <code>admin-search__key</code> hint, hidden under 900px and while typing). A <code>role="status"</code> line tells screen readers how many were found. Under 900px the placeholder shortens to “Search or #pickup code…”. On phones the shop name shrinks to make room, the placeholder is just “Search” and the grey detail lines are dropped.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Account menu (header)</h3>
+            <h3>Account Menu (Header)</h3>
             <div class="sg-demo">
-              <div class="admin-header"><div class="admin-header__bar"><span class="brand__name">Galaxy Comics</span><div class="admin-header__user"><span class="account__name">Dana Reyes</span><div class="account-menu"><button class="account-menu__btn" type="button" aria-expanded="true" aria-controls="sg-account" aria-label="Account: Dana Reyes"><span aria-hidden="true">D</span></button><div class="account-menu__panel" id="sg-account"><p class="account-menu__who"><strong>Dana Reyes</strong><span>dana@galaxycomics.example</span></p><a class="account-menu__item" href="#tabs">My account</a><button class="account-menu__item" type="button">Sign out</button></div></div></div></div></div>
+              <div class="admin-header"><div class="admin-header__bar"><span class="brand__name">Galaxy Comics</span><div class="admin-header__user"><span class="account__name">Dana Reyes</span><div class="account-menu"><button class="account-menu__btn" type="button" aria-expanded="true" aria-controls="sg-account" aria-label="Account: Dana Reyes"><span aria-hidden="true">D</span></button><div class="account-menu__panel" id="sg-account"><p class="account-menu__who"><strong>Dana Reyes</strong><span>dana@galaxycomics.example</span></p><a class="account-menu__item" href="#tabs">My Account</a><button class="account-menu__item" type="button">Sign Out</button></div></div></div></div></div>
             </div>
-            <p class="admin-hint mt-8">The header shows the staff member’s name (hidden on phones; their email when they have no name), then a circle with its first letter (<code>account-menu__btn</code>, <code>--brand-accent</code> with <code>--on-accent</code>, a 44px target). It is a disclosure button: <code>aria-expanded</code> and <code>aria-controls</code> open <code>account-menu__panel</code> with the name and email, <strong>My account</strong> (Staff → My Account, which every staff member can open) and <strong>Sign out</strong>. Escape closes it and returns focus to the circle; a click elsewhere or on My account closes it.</p>
+            <p class="admin-hint mt-8">The header shows the staff member’s name (hidden on phones; their email when they have no name), then a circle with its first letter (<code>account-menu__btn</code>, <code>--brand-accent</code> with <code>--on-accent</code>, a 44px target). It is a disclosure button: <code>aria-expanded</code> and <code>aria-controls</code> open <code>account-menu__panel</code> with the name and email, <strong>My Account</strong> (Staff → My Account, which every staff member can open) and <strong>Sign Out</strong>. Escape closes it and returns focus to the circle; a click elsewhere or on My account closes it.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Tabs, with a count badge</h3>
+            <h3>Tabs, with a Count Badge</h3>
             <div class="sg-demo">
               <div class="admin-tabs" role="tablist">
                 <button type="button" class="admin-tab" role="tab" aria-selected="true">All</button>
@@ -485,14 +486,14 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <p class="admin-hint mt-8">Tabs are compact (<code>--fs-ui</code> labels, 8px × 12px padding, 4px apart) so a screen’s tabs fit on one row; at every width the row never wraps onto a second line: when it is wider than the screen it scrolls sideways, never up and down. Under 700px each tab shows its icon only.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Menu button</h3>
+            <h3>Menu Button</h3>
             <div class="sg-demo">
               <div class="admin-nav"><button class="admin-nav__toggle" type="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true')"><span class="admin-nav__icon" aria-hidden="true"></span><svg class="admin-nav__grid" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path class="admin-nav__square" d="M3 3h8v8H3z"/><path class="admin-nav__square" d="M13 3h8v8h-8z"/><path class="admin-nav__square" d="M3 13h8v8H3z"/><path class="admin-nav__square" d="M13 13h8v8h-8z"/><path class="admin-nav__x" d="M5 5l14 14M19 5L5 19"/></svg><span class="visually-hidden">Menu: </span><span data-nav-label>Dashboard</span><span class="admin-nav__badge" data-nav-total>7<span class="visually-hidden"> waiting</span></span></button></div>
             </div>
             <p class="admin-hint mt-8">From 900px the admin is full width (<code>body.admin-wide</code>) and its menu is this one button, at the left of the header, outlined in <code>--header-fg</code> there. Under the pointer the squares jiggle; a click turns them into an X and opens <code>#admin-nav-list</code> over a dimmed page (<code>admin-nav__shade</code>): Overview (the items outside a group), then a column per group under an <code>admin-nav__title</code>, with nothing to unfold. It opens on a click only, never on hover. A choice, Escape or a click elsewhere closes it. The open section’s name sits beside it in place of the shop’s name (<code>#admin-shop</code>; signed out, it is the shop’s name), so a screen’s <code>h1</code> never repeats it as a path: a screen with tabs is headed by its open tab (“Out This Week”), and <code>crumbHeading()</code> in <code>admin.js</code> does this. So name a first tab “All Titles”, not “All”. A page about one thing keeps that thing’s name. Under reduced motion nothing jiggles or grows. Under 900px it is a full-width button naming the open screen.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Menu item with a count badge</h3>
+            <h3>Menu Item with a Count Badge</h3>
             <div class="sg-demo">
               <div class="admin-nav is-open"><ul>
                 <li><a href="#chat"><span>Chat</span><span class="admin-nav__badge">2<span class="visually-hidden"> unread chats</span></span></a></li>
@@ -504,17 +505,17 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <p class="admin-hint mt-8">On phones and tablets (under 900px) the menu’s groups fold under their headings (<code>admin-nav__heading</code> with <code>aria-expanded</code>). Pull List starts open; Website and Utilities start folded, set in <code>admin/index.html</code>. Opening or folding a group is remembered on the device (<code>admin-nav-groups</code> in <code>localStorage</code>), and the group holding the open screen always opens so the current item is never hidden. Utilities (Import, Settings, Locations, Staff, Backup, Restore) is for owners only: the group carries <code>data-owner-only</code> and stays hidden for staff, and its screens other than Staff are in <code>OWNER_ONLY</code> in <code>admin.js</code>, so a typed link goes to the Dashboard instead. Staff reach their own My Account from the header’s account menu (the circle with their initial).</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Quick-filter chips</h3>
+            <h3>Quick-Filter Chips</h3>
             <div class="sg-demo">
               <div class="status-chips" role="group" aria-label="Quick filters">
                 <button type="button" class="chip" aria-pressed="true">Active</button>
                 <button type="button" class="chip" aria-pressed="false">Ready</button>
-                <button type="button" class="chip" aria-pressed="false">Past pickup <span data-quick-count>3</span></button>
+                <button type="button" class="chip" aria-pressed="false">Past Pickup <span data-quick-count>3</span></button>
               </div>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Filter bar</h3>
+            <h3>Filter Bar</h3>
             <div class="sg-demo">
               <form class="filters admin-filters" role="search" aria-label="Find reservations" onsubmit="return false">
                 <div class="field field--search"><label for="sg-q">Customer</label><input id="sg-q" name="q" type="search" placeholder="Name, phone or email"></div>
@@ -537,7 +538,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
           <h2>Tables</h2>
           <p>Every list is an <code>.admin-table</code> inside <code>.admin-table-wrap</code>. The header row is the slate band (white text) with rounded top corners, on every list with or without the wrap, ↕ on each sortable heading (▲ or ▼ on the sorted one), and every other row is striped automatically. Do not add your own row colors except for a row state (overdue, merge). Keep headings to a short word (<code>Dist.</code>, <code>Pub.</code>, <code>Cust.</code>); put the full name in <code>title</code> and <code>data-sort-label</code>, which the sort select and the cards show instead.</p>
           <div class="sg-item" data-code>
-            <h3>List table</h3>
+            <h3>List Table</h3>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table cards" data-sg-stack>
                 <thead><tr><th scope="col" class="col-cust-name" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center">Ready</th><th scope="col">Updated</th><th scope="col">Status</th></tr></thead>
@@ -560,11 +561,11 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <li>Row colours paint the <code>&lt;tr&gt;</code>, never its cells, and live in one block of <code>admin.css</code> in priority order (stripe, hover, states, open). Add a new state there; no <code>!important</code>.</li>
           </ul>
           <div class="sg-item" data-code>
-            <h3>On / off switch in a row (Pages)</h3>
+            <h3>On / Off Switch in a Row (Pages)</h3>
             <p class="admin-hint">A row that can be switched on or off gets a <code>switchHtml()</code> in its own sortable column: its label says the state (On / Off), its <code>aria-label</code> names the row, and flipping it saves at once with a toast. The row itself opens the item, as in every list table. Rows that can't be switched say why in plain text (“Always on”) instead of a disabled switch. Its <code>&lt;td&gt;</code> carries <code>data-sort="on"</code> / <code>"off"</code> so the column sorts by state.</p>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table cards" data-sg-stack>
-                <thead><tr><th scope="col">Page</th><th scope="col">Linked from</th><th scope="col">On the site</th></tr></thead>
+                <thead><tr><th scope="col">Page</th><th scope="col">Linked From</th><th scope="col">On the Site</th></tr></thead>
                 <tbody>
                   <tr class="is-clickable"><td class="card-title"><a href="#tables"><strong>Home</strong></a></td><td class="card-line card-label">Home page</td><td class="card-wide" data-sort="on"><span class="card__meta">Always on</span></td></tr>
                   <tr class="is-clickable"><td class="card-title"><a href="#tables"><strong>Visit Us</strong></a></td><td class="card-line card-label">Main menu</td><td class="card-wide" data-sort="on"><label class="switch"><input type="checkbox" role="switch" checked aria-label="Visit Us on the site"><span class="switch__track" aria-hidden="true"></span><span class="switch__text">On</span></label></td></tr>
@@ -574,13 +575,13 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Quantity box in a row (Store Order)</h3>
+            <h3>Quantity Box in a Row (Store Order)</h3>
             <p class="admin-hint">A list where staff type a number on each row uses the <code>cust-qty</code> box (<code>type="number"</code>, a visually hidden label naming the row), in a centred <code>card-key card-label</code> cell so phones show the box under its Store heading. Each number saves as it is typed (after a short pause, and at once on Enter or leaving the box), with no Save button; the row’s own figures (Copies) update from the server’s answer. Enter moves to the next row’s box and Shift+Enter to the one above. A refused number keeps what was typed, sets <code>aria-invalid</code> and says why in an <code>admin-status admin-status--error qty-error</code> line under the row’s title (so the column doesn’t widen); a saved one shows nothing. A number that is a default (the series’ every-issue number, else last issue’s) says so in the box’s label and <code>title</code>. Under the title, a muted <code>.qty-help</code> line gives what helps the number: “Last issue 3 store of 12”, “Every issue 4” with a Stop button, and, once staff type a number of their own, Use N (back to the starting number) and Every issue (keep theirs for every new issue of the series). The buttons are <code>.admin-link-button</code> text links joined by “·”, so a long list stays quiet; a row with nothing to say has no line. Each button saves at once and redraws the row.</p>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table cards cards--slim order-cards" data-sg-stack>
                 <thead><tr><th scope="col">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" class="center" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center">Store</th><th scope="col" class="center">Copies</th></tr></thead>
                 <tbody>
-                  <tr><td class="card-title" data-sort="Absolute Batman #15">Absolute Batman #15<span class="order-code"><span class="visually-hidden">UPC / SKU: </span>76194138514001511</span><span class="qty-help">Last issue 4 store of 13 · <button type="button" class="admin-link-button">Use 4</button> · <button type="button" class="admin-link-button">Every issue</button></span></td><td>DC</td><td class="center card-key card-label">9</td><td class="center card-key card-label"><label class="visually-hidden" for="sg-so-1">Store copies, Absolute Batman #15</label><input id="sg-so-1" class="cust-qty" type="number" inputmode="numeric" min="0" max="999" value="6"></td><td class="center card-key card-label"><strong>15</strong></td></tr>
+                  <tr><td class="card-title" data-sort="Absolute Batman #15">Absolute Batman #15<span class="order-code"><span class="visually-hidden">UPC / SKU: </span>76194138514001511</span><span class="qty-help">Last issue 4 store of 13 · <button type="button" class="admin-link-button">Use 4</button> · <button type="button" class="admin-link-button">Every Issue</button></span></td><td>DC</td><td class="center card-key card-label">9</td><td class="center card-key card-label"><label class="visually-hidden" for="sg-so-1">Store copies, Absolute Batman #15</label><input id="sg-so-1" class="cust-qty" type="number" inputmode="numeric" min="0" max="999" value="6"></td><td class="center card-key card-label"><strong>15</strong></td></tr>
                   <tr><td class="card-title" data-sort="Saga #74">Saga #74<span class="order-code"><span class="visually-hidden">UPC / SKU: </span>70985302074001</span><span class="qty-help">Last issue 3 store of 8</span></td><td>Image</td><td class="center card-key card-label">5</td><td class="center card-key card-label"><label class="visually-hidden" for="sg-so-2">Store copies, Saga #74 (last issue’s number)</label><input id="sg-so-2" class="cust-qty" type="number" inputmode="numeric" min="0" max="999" value="3" title="Last issue’s number"></td><td class="center card-key card-label"><strong>8</strong></td></tr>
                   <tr><td class="card-title" data-sort="Kroma #3">Kroma #3<span class="order-code"><span class="visually-hidden">UPC / SKU: </span>70985304511</span><span class="admin-status admin-status--error qty-error" role="status">Not saved: The order cutoff for Kroma #3 has passed.</span></td><td>Image</td><td class="center card-key card-label">–</td><td class="center card-key card-label"><label class="visually-hidden" for="sg-so-3">Store copies, Kroma #3</label><input id="sg-so-3" class="cust-qty" type="number" inputmode="numeric" min="0" max="999" value="2" aria-invalid="true"></td><td class="center card-key card-label"><strong>2</strong></td></tr>
                 </tbody>
@@ -588,13 +589,13 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Distributor file (Place Order)</h3>
+            <h3>Distributor File (Place Order)</h3>
             <p class="admin-hint">Under the cutoff and distributor pickers of the tools panel, <code>.order-file</code> holds the file for one cutoff and one distributor (Lunar or PRH; any other choice says to pick one, or that the CSV and PDF cover it). A heading, an <code>admin-hint</code> saying exactly where the file goes and why (Lunar’s Upload FOC Edits page replaces quantities; PRH’s paste adds), then one primary button. What it built appears under the button: titles with no usable code first, as an <code>admin-status--error</code> line and a list (<code>.order-file__list</code>), then the batches as <code>ol.order-file__batches</code>, one row each with its range and copies, <code>btn--small</code> Copy and Download .xlsx (<code>.order-file__acts</code>), and a <code>pill--done</code> Copied once used. Titles that went down since the last order follow in a <code>cards</code> table of Sent and Now, to change by hand. Nothing to export is said in a plain <code>empty</code> line. The builders are pure functions in <code>admin/order-export.js</code>.</p>
             <div class="sg-demo">
               <div class="order-file">
-                <h3>PRH cart paste</h3>
+                <h3>PRH Cart Paste</h3>
                 <p class="admin-hint">PRH’s paste adds to the cart and takes at most 500 titles at a time, so the lines come in numbered batches.</p>
-                <div class="admin-actions"><button class="btn btn--primary" type="button">Get PRH lines</button></div>
+                <div class="admin-actions"><button class="btn btn--primary" type="button">Get PRH Lines</button></div>
                 <div class="order-file__list"><p class="admin-status admin-status--error">1 title has no UPC or ISBN and is left out. Add it on the distributor’s site by hand, or fix the code in Titles:</p><ul><li>Hulk #12 <span class="card__meta">· 3 copies</span></li></ul></div>
                 <p class="card__meta">Full order: 612 titles, 1,840 copies in 2 batches. Copy a batch and paste it into the PRH cart, one batch at a time.</p>
                 <ol class="order-file__batches">
@@ -605,7 +606,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Row states</h3>
+            <h3>Row States</h3>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table">
                 <thead><tr><th scope="col">Row</th><th scope="col">Class</th></tr></thead>
@@ -622,7 +623,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Cover thumbnails</h3>
+            <h3>Cover Thumbnails</h3>
             <div class="sg-demo"><div class="sg-row">
               <img class="thumb" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2260%22%3E%3Crect width=%2240%22 height=%2260%22 fill=%22%23c8ced6%22/%3E%3C/svg%3E" alt="">
               <a class="thumb thumb--fix" href="#tables" aria-label="Find a cover"><span>Fix</span></a>
@@ -632,17 +633,17 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <p class="admin-hint mt-8"><code>thumb</code> is a cover at list size (96×144); <code>thumb--fix</code> stands in when a title has no cover and links to a cover search; <code>thumb-box</code> around either one holds <code>canceled-bar</code>, the red bar across a canceled title’s cover (the status beside it says Canceled in words); <code>thumb--sm</code> is for dense lists (Dashboard → Most Reserved, Series).</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Empty state</h3>
+            <h3>Empty State</h3>
             <div class="sg-demo"><p class="empty">No customers match.</p></div>
           </div>
         </section>
 
         <!-- ===================================================== -->
         <section class="sg-section" id="cards">
-          <h2>Card lists (phones)</h2>
+          <h2>Card Lists (Phones)</h2>
           <p>On phones and tablets (up to 899px) a <code>cards</code> table becomes a list of cards; any other table stays a table and scrolls sideways. Add <code>cards</code> to the table and say what each cell is with a role class; <code>admin.js</code> copies each column heading onto its cell as <code>data-label</code>. Narrow the window to see this table stack.</p>
           <div class="sg-item" data-code>
-            <h3>A card list</h3>
+            <h3>A Card List</h3>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table cards" data-sg-stack>
                 <thead><tr><th scope="col">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col">Copies</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -662,7 +663,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
 cards--slim   a narrow action (an icon button)       card-expand   a row that holds a table or other content under a card</pre>
           </div>
           <div class="sg-item">
-            <h3>Ordering’s cards</h3>
+            <h3>Ordering’s Cards</h3>
             <p class="admin-hint">Every Ordering list (Store Order, Place Order and its Past orders, Received, Re-order) adds <code>order-cards</code> to its <code>cards</code> table, so all of them show the same card: the title, its code under it (<code>order-code</code>), with its tick box or icon button; the publisher, distributor and date in small print; then the <code>card-key</code> figures three to a line, each under its heading (a dash when there is none, so they stay lined up); then a full-width <code>card-foot</code> button. On phones the list’s main action spans the toolbar, with the sort select under it. <a href="#tables">Quantity box in a row</a> shows one.</p>
           </div>
           <p class="sg-do"><strong>Do</strong> reuse these roles for every new list instead of writing a screen-specific phone layout.</p>
@@ -670,14 +671,14 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
 
         <!-- ===================================================== -->
         <section class="sg-section" id="month-calendar">
-          <h2>Month calendar</h2>
+          <h2>Month Calendar</h2>
           <p>Events &gt; Calendar shows one month. Build it from <code>admin-cal</code>: a <code>admin-cal__nav</code> row (Prev, the month in <code>admin-cal__title</code>, Next), a <code>admin-cal__today</code> row with This month, the <code>admin-cal__weekdays</code> names, then an <code>admin-cal__grid</code> of <code>admin-cal__day</code> cells. Each cell has an <code>admin-cal__head</code> (the day, and an <code>icon-btn admin-cal__add</code> + that adds on that day) and an <code>admin-cal__events</code> list of <code>admin-cal__chip</code> buttons that open the item. Chips are <code>draggable</code>: dropping one on another day moves it (the cell shows <code>is-over</code> while it is the target). A cancelled item uses <code>admin-cal__chip--cancelled</code> (struck through, muted).</p>
           <div class="sg-item">
-            <h3>A month</h3>
+            <h3>A Month</h3>
             <div class="sg-demo">
               <div class="admin-cal">
                 <div class="admin-cal__nav"><button class="btn btn--ghost btn--small" type="button" aria-label="Previous month">← Prev</button><h2 class="admin-cal__title">March 2027</h2><button class="btn btn--ghost btn--small" type="button" aria-label="Next month">Next →</button></div>
-                <p class="admin-cal__today"><button class="btn btn--ghost btn--small" type="button">This month</button></p>
+                <p class="admin-cal__today"><button class="btn btn--ghost btn--small" type="button">This Month</button></p>
                 <ul class="admin-cal__weekdays" aria-hidden="true"><li>Sun</li><li>Mon</li><li>Tue</li><li>Wed</li><li>Thu</li><li>Fri</li><li>Sat</li></ul>
                 <ol class="admin-cal__grid">
                   <li class="admin-cal__day admin-cal__day--blank" aria-hidden="true"></li>
@@ -692,10 +693,10 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
 
         <!-- ===================================================== -->
         <section class="sg-section" id="status">
-          <h2>Status &amp; pills</h2>
+          <h2>Status &amp; Pills</h2>
           <p>Pills carry text, so they never rely on color alone. One component, <code>.pill</code>, with a tone named for its meaning. Pills are always upper case.</p>
           <div class="sg-item" data-code>
-            <h3>Line status</h3>
+            <h3>Line Status</h3>
             <div class="sg-demo"><div class="sg-row">
               <span class="pill pill--open">Open</span>
               <span class="pill pill--ordered">Ordered</span>
@@ -709,7 +710,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div></div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Titles, kinds and roles</h3>
+            <h3>Titles, Kinds and Roles</h3>
             <div class="sg-demo"><div class="sg-row">
               <span class="pill pill--pre_order">Pre-order</span>
               <span class="pill pill--coming_soon">Coming soon</span>
@@ -729,10 +730,10 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div></div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Customer standing (pickups and accounts)</h3>
+            <h3>Customer Standing (Pickups and Accounts)</h3>
             <p>Under a customer’s name, <code>.cust-standing</code>: the account state and any pause as pills, what is waiting in muted text, then the staff actions at the end (<code>.cust-standing__actions</code>): the pickup cadence picker (<code>.cust-standing__cadence</code>, a small select that saves the moment it changes and says so in a toast), and small ghost buttons that each open a confirm dialog with an optional staff-only reason. Paused is <code>pill--danger</code>; the states are Waiting for approval <code>pill--warn</code>, Approved <code>pill--info</code> and Proven <code>pill--done</code>. Lists (Customers, Unclaimed) show only the exceptions: a pause, or an account that isn’t proven yet. Staff only: customers never see any of it.</p>
             <div class="sg-demo">
-              <p class="cust-standing"><span class="cust-standing__pills"><span class="pill pill--danger">Paused · auto</span><span class="pill pill--info">Approved</span></span><span class="cust-standing__facts">2 books waiting (3 copies) · $12.48 · oldest 16 days · last pickup Oct 30</span><span class="cust-standing__actions"><span class="cust-standing__cadence"><label for="sg-cadence">Pickup</label><select id="sg-cadence" class="select--small"><option>Weekly</option><option>Monthly</option><option>Exempt (no reminders or pauses)</option></select></span><button class="btn btn--ghost btn--small" type="button">Resume pull list</button><button class="btn btn--ghost btn--small" type="button">Mark proven</button><button class="btn btn--ghost btn--small" type="button">Unverify account</button></span></p>
+              <p class="cust-standing"><span class="cust-standing__pills"><span class="pill pill--danger">Paused · auto</span><span class="pill pill--info">Approved</span></span><span class="cust-standing__facts">2 books waiting (3 copies) · $12.48 · oldest 16 days · last pickup Oct 30</span><span class="cust-standing__actions"><span class="cust-standing__cadence"><label for="sg-cadence">Pickup</label><select id="sg-cadence" class="select--small"><option>Weekly</option><option>Monthly</option><option>Exempt (no reminders or pauses)</option></select></span><button class="btn btn--ghost btn--small" type="button">Resume Pull List</button><button class="btn btn--ghost btn--small" type="button">Mark Proven</button><button class="btn btn--ghost btn--small" type="button">Unverify Account</button></span></p>
               <p class="cust-standing"><span class="cust-standing__pills"><span class="pill pill--done">Proven</span></span><span class="cust-standing__facts">Nothing waiting for pickup · last pickup Nov 12</span></p>
               <p class="cust-standing"><span class="cust-standing__pills"><span class="pill pill--warn">Waiting for approval</span></span><span class="cust-standing__facts">Nothing waiting for pickup · no pickups yet</span></p>
             </div>
@@ -741,10 +742,10 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
 
         <!-- ===================================================== -->
         <section class="sg-section" id="icons">
-          <h2>Status icons</h2>
+          <h2>Status Icons</h2>
           <p>Compact solid icons in list tables. <strong>An icon appears only when something needs attention</strong>, so a healthy row has none. Red means staff should act; amber (<code>is-minor</code>) is a minor issue. On the Customers list a <strong>Fix</strong> button follows only the problems fixed by editing the customer’s details (no address while arrivals ship, no email, a first or last name missing, no phone); those customers, and ones with unlinked guest orders, make up the Needs Attention tab. Past pickup and emails switched off keep their red icon but get no Fix button. Always give each a <code>title</code> and an <code>aria-label</code>. Never show positive states (has account, email on) as icons. Icons are filled shapes: <code>.is-solid</code> fills every path and cuts holes with even-odd fill, so draw details as sub-paths of the same path rather than as strokes.</p>
           <div class="sg-item" data-code>
-            <h3>Customer issues</h3>
+            <h3>Customer Issues</h3>
             <div class="sg-demo"><span class="cust-icons">
               <span class="cust-icon is-solid is-alert" role="img" aria-label="Past pickup window" title="Past pickup window"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM11 6h2v5.1l3.3 1.9-1 1.7L11 12.2z"/></svg></span>
               <span class="cust-icon is-solid is-alert" role="img" aria-label="Ships arrivals but has no address" title="Ships arrivals but has no address"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 3l9 8.5V21H3zM10.9 10h2.2v5.6h-2.2zM12 17.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg></span>
@@ -759,19 +760,19 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
 
         <!-- ===================================================== -->
         <section class="sg-section" id="containers">
-          <h2>Panels &amp; folds</h2>
+          <h2>Panels &amp; Folds</h2>
           <p>A <strong>panel</strong> is a white card. A <strong>fold</strong> is a card with a slate header band; if you click the band it opens and closes. Every header, open-and-close or always-open, is the same band: at least 52px tall (<code>--tap-head</code>), square at the bottom while its body shows.</p>
           <div class="sg-item" data-code>
-            <h3>Page title row</h3>
+            <h3>Page Title Row</h3>
             <div class="sg-demo">
-              <div class="admin-title-row"><h1>Jane Smith</h1><div class="cust-contact"><a class="cust-contact__phone" href="tel:5551234567">(555) 123-4567</a><a class="btn btn--ghost btn--small" href="#containers">Email customer</a></div></div>
+              <div class="admin-title-row"><h1>Jane Smith</h1><div class="cust-contact"><a class="cust-contact__phone" href="tel:5551234567">(555) 123-4567</a><a class="btn btn--ghost btn--small" href="#containers">Email Customer</a></div></div>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Screen top: title row, How this works, tabs, then everything else</h3>
-            <p class="admin-hint">Every screen starts in this order. (1) The title row: the <code>h1</code> and at most two buttons on the right, like Titles. A screen with no buttons can use a bare <code>h1</code>: it takes the same height and gap as a title row with buttons, so the hint and tabs start at the same place on every screen. (2) “How this works”, the <code>?</code> at the end of the title. Every screen has one. One hint for the whole screen is <code>${hintFold(…)}</code>. When each tab has its own, put <code>${hintSlot()}</code> there and pass the texts to <code>setupTabs(el, key, fallback, onShow, { tab: html })</code>, or call <code>setHint(el, html)</code> when a view draws itself. (3) The tabs. (4) Everything else (status lines, filters, announcements, export and print, more buttons) goes below the tabs. A form's own hint inside a fold can stay with its form. <code>consistency.test.js</code> checks the order and the two-button limit.</p>
+            <h3>Screen Top: Title Row, How This Works, Tabs, Then Everything Else</h3>
+            <p class="admin-hint">Every screen starts in this order. (1) The title row: the <code>h1</code> and at most two buttons on the right, like Titles. A screen with no buttons can use a bare <code>h1</code>: it takes the same height and gap as a title row with buttons, so the hint and tabs start at the same place on every screen. (2) “How This Works”, the <code>?</code> at the end of the title. Every screen has one. One hint for the whole screen is <code>${hintFold(…)}</code>. When each tab has its own, put <code>${hintSlot()}</code> there and pass the texts to <code>setupTabs(el, key, fallback, onShow, { tab: html })</code>, or call <code>setHint(el, html)</code> when a view draws itself. (3) The tabs. (4) Everything else (status lines, filters, announcements, export and print, more buttons) goes below the tabs. A form's own hint inside a fold can stay with its form. <code>consistency.test.js</code> checks the order and the two-button limit.</p>
             <div class="sg-demo">
-              <div class="admin-title-row"><h1>Titles <button class="icon-btn icon-btn--hint" type="button" aria-label="How this works" title="How this works"><svg class="solid-icon hint-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6.5c2.2 0 3.8 1.3 3.8 3.3 0 1.4-.7 2.2-1.7 3-.9.7-1.3 1.1-1.3 2v.3h-2v-.4c0-1.4.6-2.1 1.6-2.9.9-.7 1.3-1.1 1.3-1.9 0-.9-.7-1.5-1.7-1.5-1 0-1.7.7-1.8 1.7h-2C8.2 7.9 9.8 6.5 12 6.5zM13.2 17.4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0z"/></svg></button></h1><button class="btn btn--ghost" type="button">Button 1</button><button class="btn btn--add" type="button">Button 2</button></div>
+              <div class="admin-title-row"><h1>Titles <button class="icon-btn icon-btn--hint" type="button" aria-label="How This Works" title="How This Works"><svg class="solid-icon hint-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6.5c2.2 0 3.8 1.3 3.8 3.3 0 1.4-.7 2.2-1.7 3-.9.7-1.3 1.1-1.3 2v.3h-2v-.4c0-1.4.6-2.1 1.6-2.9.9-.7 1.3-1.1 1.3-1.9 0-.9-.7-1.5-1.7-1.5-1 0-1.7.7-1.8 1.7h-2C8.2 7.9 9.8 6.5 12 6.5zM13.2 17.4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0z"/></svg></button></h1><button class="btn btn--ghost" type="button">Button 1</button><button class="btn btn--add" type="button">Button 2</button></div>
               <div class="admin-tabs" role="tablist">
                 <button type="button" class="admin-tab" role="tab" aria-selected="true">All</button>
                 <button type="button" class="admin-tab" role="tab" aria-selected="false">Tab</button>
@@ -785,34 +786,34 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <div class="sg-demo"><section class="panel"><h2>Notes</h2><p class="admin-hint">Pickup preferences, anything worth remembering.</p></section></div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Folds: open and closed, with a note on the right</h3>
+            <h3>Folds: Open and Closed, with a Note on the Right</h3>
             <div class="sg-demo">
               <details class="fold" open><summary class="fold__head"><h2>Profile</h2><span class="card__meta">don@example.com · (555) 123-4567</span></summary><div class="fold__body"><p class="m-0">Fold contents go here. The chevron is added automatically.</p></div></details>
-              <details class="fold"><summary class="fold__head"><h2>Closed fold</h2></summary><div class="fold__body">Hidden until opened.</div></details>
+              <details class="fold"><summary class="fold__head"><h2>Closed Fold</h2></summary><div class="fold__body">Hidden until opened.</div></details>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Static fold (always open, not clickable)</h3>
+            <h3>Static Fold (Always Open, Not Clickable)</h3>
             <p class="admin-hint">A <code>&lt;section&gt;</code> with a <code>&lt;div class="fold__head"&gt;</code>, not <code>&lt;details&gt;</code>: a header that can't open must not be a tab stop or be announced as one.</p>
             <div class="sg-demo">
               <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Shop<span class="fold__note">Name and tagline</span></h2></div><div class="fold__body"><p class="m-0">Used to give a long form a titled section.</p></div></section>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Fold with a count and an action at the top (Place Order cutoff)</h3>
+            <h3>Fold with a Count and an Action at the Top (Place Order Cutoff)</h3>
             <div class="sg-demo">
               <details class="fold fold--compact" data-foc="2026-10-29" open>
                 <summary class="fold__head"><h2>Cutoff Thu, Oct 29<span class="fold__note">2 titles · 4 copies</span></h2></summary>
                 <div class="fold__body">
-                  <div class="list-toolbar"><div class="admin-actions toorder__actions"><button class="btn btn--green" type="button">Mark 4 copies ordered</button></div><label class="visually-hidden" for="sg-mo-1">Sort list</label><select id="sg-mo-1" class="select--small media-toolbar__sort"><option>Sort by…</option><option>Title ↑</option></select></div>
+                  <div class="list-toolbar"><div class="admin-actions toorder__actions"><button class="btn btn--green" type="button">Mark 4 Copies Ordered</button></div><label class="visually-hidden" for="sg-mo-1">Sort list</label><select id="sg-mo-1" class="select--small media-toolbar__sort"><option>Sort by…</option><option>Title ↑</option></select></div>
                   <p class="m-0">The main action sits at the top of the body, left of the list’s sort select, never in the header (a button in the header makes it hard to tap open).</p>
                 </div>
               </details>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Cutoff ordered early (Place Order)</h3>
-            <p class="admin-hint">A cutoff marked ordered before its date stays on Place Order until the date passes. Fully ordered, it gets an <span class="pill pill--ordered">Ordered</span> pill after the title and a read-only table with no action. New reservations after ordering show the usual to-order table and button, with an “Already ordered” table under it.</p>
+            <h3>Cutoff Ordered Early (Place Order)</h3>
+            <p class="admin-hint">A cutoff marked ordered before its date stays on Place Order until the date passes. Fully ordered, it gets an <span class="pill pill--ordered">Ordered</span> pill after the title and a read-only table with no action. New reservations after ordering show the usual to-order table and button, with an “Already Ordered” table under it.</p>
             <div class="sg-demo">
               <details class="fold fold--compact" data-foc="2026-11-05" open>
                 <summary class="fold__head"><h2>Cutoff Thu, Nov 5 <span class="pill pill--ordered">Ordered</span><span class="fold__note">2 titles · 5 copies ordered</span></h2></summary>
@@ -829,12 +830,12 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
               <details class="fold fold--compact mt-16" data-foc="2026-11-12" open>
                 <summary class="fold__head"><h2>Cutoff Thu, Nov 12<span class="fold__note">1 title · 1 copy · 4 already ordered</span></h2></summary>
                 <div class="fold__body">
-                  <div class="list-toolbar"><div class="admin-actions toorder__actions"><button class="btn btn--green" type="button">Mark 1 copy ordered</button></div><label class="visually-hidden" for="sg-mo-2">Sort list</label><select id="sg-mo-2" class="select--small media-toolbar__sort"><option>Sort by…</option><option>Title ↑</option></select></div>
+                  <div class="list-toolbar"><div class="admin-actions toorder__actions"><button class="btn btn--green" type="button">Mark 1 Copy Ordered</button></div><label class="visually-hidden" for="sg-mo-2">Sort list</label><select id="sg-mo-2" class="select--small media-toolbar__sort"><option>Sort by…</option><option>Title ↑</option></select></div>
                   <table class="admin-table cards cards--slim order-cards">
                     <thead><tr><th scope="col">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" class="center" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center">Store</th><th scope="col" class="center">Copies</th></tr></thead>
                     <tbody><tr><td class="card-title" data-sort="Monstress #60">Monstress #60<span class="order-code"><span class="visually-hidden">UPC / SKU: </span>70985302150</span></td><td>Image</td><td>Lunar</td><td class="center card-key card-label"><button type="button" class="people-btn" aria-expanded="false" aria-label="1: see who reserved this title"><svg class="solid-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM1.5 20c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5zM15.5 4.2a4 4 0 0 1 0 7.6 5.8 5.8 0 0 0 0-7.6zM16.2 13.6c3.6.3 6.3 2.7 6.3 6.4h-4c0-2.6-.8-4.8-2.3-6.4z"/></svg><span>1</span></button></td><td class="center card-key card-label">–</td><td class="center card-key card-label"><strong>1</strong></td></tr></tbody>
                   </table>
-                  <h3 class="mt-16 mb-8">Already ordered</h3>
+                  <h3 class="mt-16 mb-8">Already Ordered</h3>
                   <table class="admin-table cards cards--slim order-cards">
                     <thead><tr><th scope="col">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort-label="Distributor" title="Distributor">Dist.</th><th scope="col" class="center" data-sort-label="Customers" title="Customers">Cust.</th><th scope="col" class="center">Store</th><th scope="col" class="center">Copies</th></tr></thead>
                     <tbody><tr><td class="card-title" data-sort="Monstress #60">Monstress #60<span class="order-code"><span class="visually-hidden">UPC / SKU: </span>70985302150</span></td><td>Image</td><td>Lunar</td><td class="center card-key card-label"><button type="button" class="people-btn" aria-expanded="false" aria-label="4: see who reserved this title"><svg class="solid-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM1.5 20c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5zM15.5 4.2a4 4 0 0 1 0 7.6 5.8 5.8 0 0 0 0-7.6zM16.2 13.6c3.6.3 6.3 2.7 6.3 6.4h-4c0-2.6-.8-4.8-2.3-6.4z"/></svg><span>4</span></button></td><td class="center card-key card-label">–</td><td class="center card-key card-label"><strong>4</strong></td></tr></tbody>
@@ -842,16 +843,16 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
                 </div>
               </details>
             </div>
-            <p class="admin-hint mt-8">Exports and “Mark ordered” use only the open lines. Once the cutoff passes it moves to Past orders at the bottom of Place Order.</p>
+            <p class="admin-hint mt-8">Exports and “Mark Ordered” use only the open lines. Once the cutoff passes it moves to Past orders at the bottom of Place Order.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>“How this works” (hintFold)</h3>
+            <h3>“How This Works” (hintFold)</h3>
             <div class="sg-demo">
-              <button class="icon-btn icon-btn--hint" type="button" aria-label="How this works" title="How this works"><svg class="solid-icon hint-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6.5c2.2 0 3.8 1.3 3.8 3.3 0 1.4-.7 2.2-1.7 3-.9.7-1.3 1.1-1.3 2v.3h-2v-.4c0-1.4.6-2.1 1.6-2.9.9-.7 1.3-1.1 1.3-1.9 0-.9-.7-1.5-1.7-1.5-1 0-1.7.7-1.8 1.7h-2C8.2 7.9 9.8 6.5 12 6.5zM13.2 17.4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0z"/></svg></button><p class="admin-hint mt-8">The accent help icon (an accent disc with a <code>?</code>) (<code>icon-btn--hint</code>, <code>--brand-accent</code> with <code>--on-accent</code>; 44px on phones) at the end of a screen’s title, with no “How this works” words. It opens the text in a dialog. Build it with <code>hintFold(html)</code> from <code>lib.js</code> (it writes a <code>template</code>; <code>hintsInto</code> moves it into the title), or <code>setHint(el, html)</code> for a tab’s own text. Inside a dialog it goes into the dialog’s title.</p>
+              <button class="icon-btn icon-btn--hint" type="button" aria-label="How This Works" title="How This Works"><svg class="solid-icon hint-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6.5c2.2 0 3.8 1.3 3.8 3.3 0 1.4-.7 2.2-1.7 3-.9.7-1.3 1.1-1.3 2v.3h-2v-.4c0-1.4.6-2.1 1.6-2.9.9-.7 1.3-1.1 1.3-1.9 0-.9-.7-1.5-1.7-1.5-1 0-1.7.7-1.8 1.7h-2C8.2 7.9 9.8 6.5 12 6.5zM13.2 17.4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0z"/></svg></button><p class="admin-hint mt-8">The accent help icon (an accent disc with a <code>?</code>) (<code>icon-btn--hint</code>, <code>--brand-accent</code> with <code>--on-accent</code>; 44px on phones) at the end of a screen’s title, with no “How This Works” words. It opens the text in a dialog. Build it with <code>hintFold(html)</code> from <code>lib.js</code> (it writes a <code>template</code>; <code>hintsInto</code> moves it into the title), or <code>setHint(el, html)</code> for a tab’s own text. Inside a dialog it goes into the dialog’s title.</p>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Reorderable fold (FAQ)</h3>
+            <h3>Reorderable Fold (FAQ)</h3>
             <div class="sg-demo">
               <ul class="faq-items">
                 <li class="faq-item">
@@ -866,7 +867,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <p class="admin-hint mt-8">The arrows sit over the header band but outside the <code>&lt;summary&gt;</code>, so they can be reached and announced, and each one is described by its question.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Columns row (editor)</h3>
+            <h3>Columns Row (Editor)</h3>
             <div class="sg-demo">
               <div class="ql-editor">
                 <div class="cols cols--1-2"><div class="col"><p>Narrow</p></div><div class="col"><p>Wide</p></div></div>
@@ -875,7 +876,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <p class="admin-hint mt-8">The editor’s Columns button (and a click on a row in the text) opens a dialog: a Layout select and one small editor per column (<code>editor--cell</code>, inside <code>cols-edit__col</code>). A row is a <code>cols</code> block with a layout class and a <code>col</code> per column: <code>cols--2</code>, <code>cols--3</code>, <code>cols--4</code> (equal), <code>cols--1-2</code> (narrow, then wide) and <code>cols--2-1</code> (wide, then narrow). In the editor it shows as a dashed grid you click to edit. On the website the columns stack on phones, first on top, and sit side by side from 600px (three from 700px, four from 800px). More rows are more Columns blocks.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Gallery editor list</h3>
+            <h3>Gallery Editor List</h3>
             <div class="sg-demo">
               <ul class="gallery-edit">
                 <li class="gallery-edit__item">
@@ -891,7 +892,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <p class="admin-hint mt-8">The editor’s Gallery button (and a click on a gallery in the text) opens this in a wide dialog: a row per picture with a thumbnail, an optional caption, a required description (alt text; Done won’t save until every picture has one), ↑ ↓ to reorder and a remove button, then Upload pictures… and Choose from Media… (the Media picker lets you tap several, each <code>media-pick__btn</code> showing <code>aria-pressed="true"</code> when picked). Done saves, Cancel changes nothing. In the editor a gallery is a dashed <code>gallery</code> grid you click to edit; on the website it is a grid of square pictures that open in the lightbox with next/previous.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Menu order list</h3>
+            <h3>Menu Order List</h3>
             <div class="sg-demo">
               <ol class="menu-order">
                 <li class="menu-order__item" draggable="true"><span class="menu-order__grip" aria-hidden="true">⋮⋮</span><span class="menu-order__label" id="sg-mo-1">Pre-Orders</span><span class="menu-order__move"><button class="btn btn--ghost btn--small" type="button" aria-label="Move up" aria-describedby="sg-mo-1" disabled>↑</button><button class="btn btn--ghost btn--small" type="button" aria-label="Move down" aria-describedby="sg-mo-1">↓</button></span></li>
@@ -901,14 +902,14 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <p class="admin-hint mt-8">A short list the staff put in order with ↑ and ↓ buttons that save at once (Pages → Main menu order). Each button is described by its row’s label; the first row’s ↑ and the last row’s ↓ are disabled. Rows are also <code>draggable</code>, with a <code>menu-order__grip</code> (⋮⋮): dropping one on another puts it there (the target shows <code>is-over</code>, the dragged row <code>is-dragging</code>). The drag is only a shortcut; the buttons stay for keyboards and phones. An item that must stay put uses <code>menu-order__item--fixed</code>, with no buttons.</p>
           </div>
           <div class="sg-item" data-code>
-            <h3>Activity log</h3>
+            <h3>Activity Log</h3>
             <div class="sg-demo">
               <ul class="job-log">
                 <li><span class="job-log__when">Oct 25, 10:12 AM</span><span>Import</span><span class="job-log__msg">lunar-foc-0123.xlsx: 48 added, 12 updated</span></li>
                 <li><span class="job-log__when">Oct 24, 10:00 AM</span><span>Dana</span><span class="job-log__msg">Changed status: Spawn #350 → Ready</span></li>
               </ul>
             </div>
-            <p class="admin-hint mt-8">A striped list of dated entries: a customer's Changes, Staff → Change Log. Time first, then who or what, then the detail. A long log loads a page at a time with a small ghost <strong>Show older changes</strong> button under it (in <code>cust-log__more</code> on a customer's Changes); the button goes once the last page is in. A customer's Changes names who made each change the same way as the pull list's "Updated … by" line: <strong>Name (staff)</strong>, <strong>Name (customer)</strong> (their own change on the site or app), <strong>Former staff</strong> (no longer on the staff list) or <strong>Automatic</strong> (no one signed in).</p>
+            <p class="admin-hint mt-8">A striped list of dated entries: a customer's Changes, Staff → Change Log. Time first, then who or what, then the detail. A long log loads a page at a time with a small ghost <strong>Show Older Changes</strong> button under it (in <code>cust-log__more</code> on a customer's Changes); the button goes once the last page is in. A customer's Changes names who made each change the same way as the pull list's "Updated … by" line: <strong>Name (staff)</strong>, <strong>Name (customer)</strong> (their own change on the site or app), <strong>Former staff</strong> (no longer on the staff list) or <strong>Automatic</strong> (no one signed in).</p>
             <p class="admin-hint mt-8">Runs from the job log (Import → Recent Runs, Backup → Log) are a sortable card table instead, built by <code>loadRunLog(sb, box, { jobs, name, by })</code> from <code>lib.js</code>: When, Run, By (with <code>by: true</code>, the staff email split off the message), an OK / Failed pill, and the details; a failed run is an <code>is-overdue</code> row. Don't build a run log by hand.</p>
           </div>
           <p class="sg-dont"><strong>Don’t</strong> put buttons inside a clickable header. Put them in the body, beside the header (like the FAQ arrows), or use a static fold.</p>
@@ -918,7 +919,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
         <section class="sg-section" id="messages">
           <h2>Messages</h2>
           <div class="sg-item" data-code>
-            <h3>Hints, status and notices</h3>
+            <h3>Hints, Status and Notices</h3>
             <div class="sg-demo">
               <p class="admin-hint">A hint explains something without demanding attention.</p>
               <p class="admin-status admin-status--ok" role="status">Saved.</p>
@@ -928,7 +929,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Toasts (bottom-right, auto-dismiss)</h3>
+            <h3>Toasts (Bottom-Right, Auto-Dismiss)</h3>
             <div class="sg-demo"><div class="sg-row"><span class="toast" style="position:static">Title marked arrived</span><span class="toast toast--error" style="position:static">Not saved: network error</span><span class="toast toast--ok" style="position:static">New chat message from Sam <a class="toast__link" href="#chat">Open chat</a></span></div></div>
             <p class="admin-hint mt-8">Call <code>toast('message')</code> or <code>toast('message', 'error')</code> from <code>lib.js</code>; do not build these by hand. For news from another screen (a visitor’s chat message), pass a link as the third argument, <code>toast('New chat message from Sam', 'ok', { href, text: 'Open chat' })</code>: it adds <code>.toast__link</code> and stays up 10 seconds. A toast disappears, so whatever it reports must also be reachable another way (the Chat menu item’s count).</p>
           </div>
@@ -938,7 +939,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
         <section class="sg-section" id="chat">
           <h2>Chat</h2>
           <div class="sg-item" data-code>
-            <h3>A chat with its reply box</h3>
+            <h3>A Chat with Its Reply Box</h3>
             <div class="sg-demo">
               <div class="chat-thread" role="log" aria-label="Messages with Jane Smith" tabindex="0">
                 <div class="chat-msg"><p>Hi! Is the new Absolute Batman in yet?</p><span class="chat-msg__meta">Visitor · Nov 4, 9:12 AM</span></div>
@@ -955,9 +956,9 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
 
         <!-- ===================================================== -->
         <section class="sg-section" id="push">
-          <h2>Shop news notifications</h2>
+          <h2>Shop News Notifications</h2>
           <div class="sg-item" data-code>
-            <h3>The send form with its notice preview</h3>
+            <h3>The Send Form with Its Notice Preview</h3>
             <div class="sg-demo">
               <form class="admin-form push-compose" novalidate>
                 <div class="push-compose__fields">
@@ -991,25 +992,25 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Card with facts</h3>
+            <h3>Card with Facts</h3>
             <div class="sg-demo">
               <div class="dash-card">
-                <div class="admin-title-row"><h2>This week</h2><a class="btn btn--ghost btn--small" href="#dashboard">View all →</a></div>
+                <div class="admin-title-row"><h2>This Week</h2><a class="btn btn--ghost btn--small" href="#dashboard">View All →</a></div>
                 <ul class="dash-facts"><li><strong>24</strong> new reservations</li><li class="is-zero"><strong>0</strong> customers signed up</li></ul>
               </div>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Cards of different heights</h3>
+            <h3>Cards of Different Heights</h3>
             <div class="sg-demo">
               <div class="dash-grid">
                 <div class="dash-stack">
-                  <div class="dash-card"><h2>A tall list</h2><ul class="dash-facts"><li><strong>12</strong> Absolute Batman</li><li><strong>9</strong> Saga</li><li><strong>7</strong> Spawn</li></ul></div>
-                  <div class="dash-card"><h2>Below it</h2><p class="admin-hint">Starts right under the card above.</p></div>
+                  <div class="dash-card"><h2>A Tall List</h2><ul class="dash-facts"><li><strong>12</strong> Absolute Batman</li><li><strong>9</strong> Saga</li><li><strong>7</strong> Spawn</li></ul></div>
+                  <div class="dash-card"><h2>Below It</h2><p class="admin-hint">Starts right under the card above.</p></div>
                 </div>
                 <div class="dash-stack">
-                  <div class="dash-card"><h2>A short card</h2><p class="admin-hint">Keeps its own height.</p></div>
-                  <div class="dash-card"><h2>Below it</h2><p class="admin-hint">Doesn’t wait for the tall list.</p></div>
+                  <div class="dash-card"><h2>A Short Card</h2><p class="admin-hint">Keeps its own height.</p></div>
+                  <div class="dash-card"><h2>Below It</h2><p class="admin-hint">Doesn’t wait for the tall list.</p></div>
                 </div>
               </div>
             </div>
@@ -1036,7 +1037,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
           </div>
           <div class="sg-item" data-code>
             <h3>Camera: Scan Pickup Code</h3>
-            <p>Customers → <strong>Pickup Code</strong> (shown only where the browser has a camera) opens this dialog. The camera fills the width (<code>.scan-video</code>, 4:3) between a hint and an <code>admin-status</code> line that says what it’s doing, what it found, or why the camera can’t start (blocked, none found: type the #number into the search box instead). A pickup code opens that customer on their Pull List and closes the dialog; closing it any other way turns the camera off. When anything is Ready, a second dialog follows (as it does when a phone's camera opens the code's <code>#customers/&lt;id&gt;/pickup</code> link): <strong>Ready for pickup: Name</strong>, the titles and copies waiting, a green <strong>Mark all 3 picked up</strong> button and a ghost <strong>Not now</strong>.</p>
+            <p>Customers → <strong>Pickup Code</strong> (shown only where the browser has a camera) opens this dialog. The camera fills the width (<code>.scan-video</code>, 4:3) between a hint and an <code>admin-status</code> line that says what it’s doing, what it found, or why the camera can’t start (blocked, none found: type the #number into the search box instead). A pickup code opens that customer on their Pull List and closes the dialog; closing it any other way turns the camera off. When anything is Ready, a second dialog follows (as it does when a phone's camera opens the code's <code>#customers/&lt;id&gt;/pickup</code> link): <strong>Ready for pickup: Name</strong>, the titles and copies waiting, a green <strong>Mark all 3 picked up</strong> button and a ghost <strong>Not Now</strong>.</p>
             <div class="sg-demo">
               <div class="sg-dialog">
                 <div class="dialog__head"><h2>Scan Pickup Code</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
@@ -1049,8 +1050,8 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Read-only details: Title Info and <code>.info-list</code></h3>
-            <p>Titles → click a name opens <strong>Title Info</strong>, laid out like the shop’s own title details: the cover (<code>.thumb--lg</code>) beside the title (above it below 700px), then pills for status, flags and badges, the big uppercase title, variant, publisher and prices, the dates and orders, the description and creators. Codes and bookkeeping go in a <strong>More</strong> section underneath. A <code>&lt;dl class="info-list"&gt;</code> shows read-only label / value pairs: labels beside values. Below 600px the cover is smaller so the title starts on the first screen. Leave out empty rows. The actions (Edit first, then Who ordered and the <code>btn--add</code> <strong>Add to a pull list</strong>) sit in <code>sticky-actions</code> at the end. Who Ordered repeats Add to a pull list (small) above its list. It opens <strong>Add to a Pull List</strong>: the title, a hint saying how it will go on (a pre-order as usual, Coming Soon with a check-the-order note, a title that's out as a re-order), a customer search (name, phone, email or <code>#</code>pickup code) and <code>cust-results</code> rows with copies and an <strong>Add</strong> button that turns into “✓ Added”. It stays open for the next customer; closing it after an add reopens the dialog under it with the new count. Not in the master catalog admin, which has no customers.</p>
+            <h3>Read-Only Details: Title Info and <code>.info-list</code></h3>
+            <p>Titles → click a name opens <strong>Title Info</strong>, laid out like the shop’s own title details: the cover (<code>.thumb--lg</code>) beside the title (above it below 700px), then pills for status, flags and badges, the big uppercase title, variant, publisher and prices, the dates and orders, the description and creators. Codes and bookkeeping go in a <strong>More</strong> section underneath. A <code>&lt;dl class="info-list"&gt;</code> shows read-only label / value pairs: labels beside values. Below 600px the cover is smaller so the title starts on the first screen. Leave out empty rows. The actions (Edit first, then Who ordered and the <code>btn--add</code> <strong>Add to a Pull List</strong>) sit in <code>sticky-actions</code> at the end. Who Ordered repeats Add to a pull list (small) above its list. It opens <strong>Add to a Pull List</strong>: the title, a hint saying how it will go on (a pre-order as usual, Coming Soon with a check-the-order note, a title that's out as a re-order), a customer search (name, phone, email or <code>#</code>pickup code) and <code>cust-results</code> rows with copies and an <strong>Add</strong> button that turns into “✓ Added”. It stays open for the next customer; closing it after an add reopens the dialog under it with the new count. Not in the master catalog admin, which has no customers.</p>
             <div class="sg-demo">
               <div class="sg-dialog">
                 <div class="dialog__head"><h2>Title Info</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
@@ -1068,15 +1069,15 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
                     </div>
                   </div>
                   <section class="title-info__more" aria-label="More about this title"><h4>More</h4><dl class="info-list"><dt>Category</dt><dd>Comics</dd><dt>SKU</dt><dd>0925DC123</dd></dl></section>
-                  <div class="admin-actions"><button class="btn btn--primary" type="button">Edit</button><button class="btn btn--ghost" type="button">Who ordered</button><button class="btn btn--add" type="button">Add to a pull list</button></div>
+                  <div class="admin-actions"><button class="btn btn--primary" type="button">Edit</button><button class="btn btn--ghost" type="button">Who Ordered</button><button class="btn btn--add" type="button">Add to a Pull List</button></div>
                 </div>
               </div>
             </div>
-            <h3>Follow a cover artist on one series</h3>
-            <p>Customers → Follows: each artist in the search results has a <code>btn--ghost btn--small</code> <strong>Covers on one series…</strong> after its Follow buttons. It opens <strong>Follow &lt;name&gt; on one series</strong>: an <code>admin-hint</code> saying what goes on the list, a series search (<code>.cust-search</code>) and <code>cust-results</code> rows with a <code>btn--add</code> <strong>Follow</strong>. Following closes the dialog. In the Follows list the row keeps the artist's name and its <code>card__meta</code> reads “Cover artist · X-Men only” (<code>followKindText</code> in <code>js/series-follow.js</code>, shared with the shop's Following list). The shop offers the same follow in a title's Follow dialog, as “Covers on &lt;series&gt; only” under a person who drew that cover.</p>
+            <h3>Follow a Cover Artist on One Series</h3>
+            <p>Customers → Follows: each artist in the search results has a <code>btn--ghost btn--small</code> <strong>Covers on One Series…</strong> after its Follow buttons. It opens <strong>Follow &lt;name&gt; on one series</strong>: an <code>admin-hint</code> saying what goes on the list, a series search (<code>.cust-search</code>) and <code>cust-results</code> rows with a <code>btn--add</code> <strong>Follow</strong>. Following closes the dialog. In the Follows list the row keeps the artist's name and its <code>card__meta</code> reads “Cover artist · X-Men only” (<code>followKindText</code> in <code>js/series-follow.js</code>, shared with the shop's Following list). The shop offers the same follow in a title's Follow dialog, as “Covers on &lt;series&gt; only” under a person who drew that cover.</p>
             <div class="sg-demo">
               <div class="sg-dialog">
-                <div class="dialog__head"><h2>Follow Peach Momoko on one series</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
+                <div class="dialog__head"><h2>Follow Peach Momoko on One Series</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
                 <div class="dialog__body">
                   <p class="admin-hint">Every cover Peach Momoko draws for the series you pick goes on Dana’s pull list, variants included (not incentives). Nothing else of theirs is added.</p>
                   <form class="cust-search" role="search"><label class="visually-hidden" for="sg-fas-q">Series name</label><input id="sg-fas-q" type="search" placeholder="Search series" value="x-men"></form>
@@ -1084,7 +1085,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
                 </div>
               </div>
             </div>
-            <h3>Confirm with a preview: Follow a series</h3>
+            <h3>Confirm with a Preview: Follow a Series</h3>
             <p>Customers → Follows → <strong>Follow</strong> on a series asks first, showing what goes on the customer’s pull list straight away: a <code>.follow-preview__lead</code> label, then <code>.follow-preview</code> with the next issue open for ordering (<code>.thumb</code> cover, or <code>thumb--none</code>), its <code>.follow-preview__title</code>, which covers, and an <code>info-list</code> with Order by, FOC and the other open issues (Also added). With no issue open, or if the preview can’t load, an <code>empty</code> box says so instead. A hint says facsimiles and later printings are never added, and <code>admin-actions</code> end it with Follow first and Cancel. The shop and the app show the same facts in their own dialog (<code>js/follow-confirm.js</code>); the facts come from <code>js/series-follow.js</code>.</p>
             <div class="sg-demo">
               <div class="sg-dialog">
@@ -1112,7 +1113,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
           <h2>Help</h2>
           <p>The Help screen (<code>sections/help.js</code>): guides written in Markdown in <code>admin/help/articles/</code>, drawn by <code>admin/help/markdown.js</code>, with screenshots and videos made by <code>tools/help-capture</code>. Articles never write their own HTML; these are the only pieces they produce.</p>
           <div class="sg-item" data-code>
-            <h3>Topic list</h3>
+            <h3>Topic List</h3>
             <div class="sg-demo">
               <ul class="help-topics">
                 <li><a class="help-topic" href="#help"><span class="help-topic__title">Placing your order at the cutoff</span><span class="help-topic__summary">Store copies, totals and the Lunar and PRH order files.</span><span class="help-topic__video">Video</span></a></li>
@@ -1121,10 +1122,10 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>An article: steps, a tip and a screenshot</h3>
+            <h3>An Article: Steps, a Tip and a Screenshot</h3>
             <div class="sg-demo">
               <article class="help-article">
-                <h2>Mark books ready</h2>
+                <h2>Mark Books Ready</h2>
                 <ol class="help-steps"><li>Open <strong>Ordering → Received</strong>.</li><li>Unselect anything that didn’t arrive.</li></ol>
                 <aside class="help-tip"><p><strong>Tip:</strong> titles from earlier weeks aren’t selected for you.</p></aside>
                 <figure class="help-shot"><a href="#help"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 800'%3E%3Crect width='1280' height='800' fill='%23ddd'/%3E%3C/svg%3E" alt="Ordering → Received" width="1280" height="800"></a><figcaption>Ordering → Received</figcaption></figure>
@@ -1132,28 +1133,28 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Walk-through video</h3>
+            <h3>Walk-through Video</h3>
             <div class="sg-demo">
               <figure class="help-video"><video controls preload="none" playsinline width="1280" height="800" poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 800'%3E%3Crect width='1280' height='800' fill='%23333'/%3E%3C/svg%3E"></video><figcaption>Walk-through video, no sound. The steps are written out below.</figcaption></figure>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>Open the screen, and the pager</h3>
+            <h3>Open the Screen, and the Pager</h3>
             <div class="sg-demo">
               <p class="help-open"><a class="btn btn--primary" href="#help">Open Ordering</a></p>
               <nav class="help-pager" aria-label="More help"><a class="help-pager__link" href="#help"><span class="help-pager__dir">Previous</span>Reservations and title statuses</a><a class="help-pager__link help-pager__link--next" href="#help"><span class="help-pager__dir">Next</span>New-release day: receiving books</a></nav>
             </div>
           </div>
           <div class="sg-item" data-code>
-            <h3>The guide link at the end of How this works</h3>
-            <div class="sg-demo"><div class="sg-dialog"><div class="dialog__head"><h2>How this works</h2><button class="dialog__close" type="button" aria-label="Close">✕</button></div><div class="dialog__body"><p class="admin-hint">Every title for one order cutoff, A to Z.</p><p class="help-link"><a class="btn btn--ghost btn--small" href="#help">Open the full guide and video →</a></p></div></div></div>
-            <p class="admin-hint mt-8">Added by <code>lib.js</code> to a screen’s How this works when <code>admin/help/topics.js</code> names that screen; the menu’s <strong>Help</strong> item sits apart at the end (<code>.admin-nav__end</code>).</p>
+            <h3>The Guide Link at the End of How This Works</h3>
+            <div class="sg-demo"><div class="sg-dialog"><div class="dialog__head"><h2>How This Works</h2><button class="dialog__close" type="button" aria-label="Close">✕</button></div><div class="dialog__body"><p class="admin-hint">Every title for one order cutoff, A to Z.</p><p class="help-link"><a class="btn btn--ghost btn--small" href="#help">Open the Full Guide and Video →</a></p></div></div></div>
+            <p class="admin-hint mt-8">Added by <code>lib.js</code> to a screen’s How This Works when <code>admin/help/topics.js</code> names that screen; the menu’s <strong>Help</strong> item sits apart at the end (<code>.admin-nav__end</code>).</p>
           </div>
         </section>
 
         <!-- ===================================================== -->
         <section class="sg-section" id="screens">
-          <h2>Screen patterns</h2>
+          <h2>Screen Patterns</h2>
           <p>Layouts that belong to one screen. They are built from the pieces above; reuse the piece, not the screen's own class, when something similar is needed elsewhere.</p>
           <ul class="sg-rules">
             <li><strong>Titles list</strong> (<code>sections/titles.js</code>, <code>.titles-table</code>): on phones each title is a grid card (cover, title, dates, status select, Edit, three flags) instead of a <code>cards</code> list, because the cover spans three lines. Dates are <code>.tt-datelink</code> buttons that filter by that week. The title's name is a <code>.tt-datelink</code> button too: it opens the read-only Title Info dialog (<code>.title-info</code>, laid out like the shop’s title details; see <a href="#dialogs">Dialogs</a>).</li>
@@ -1178,10 +1179,10 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
 
         <!-- ===================================================== -->
         <section class="sg-section" id="spacing">
-          <h2>Spacing &amp; utilities</h2>
+          <h2>Spacing &amp; Utilities</h2>
           <p>Use the <code>--sp-*</code> scale for margin, padding and gap, the <code>--radius-*</code> steps for corners, and the status colors from <code>base.css</code>. Do not write bare pixel values: <code>consistency.test.js</code> rejects a px or rem margin, padding, gap or corner. Allowed besides: <code>0</code>, <code>auto</code>, em / ch / % (sizes relative to the text), a negative offset that lines edges up, and anything inside <code>calc()</code>.</p>
           <div class="sg-item">
-            <h3>Spacing scale</h3>
+            <h3>Spacing Scale</h3>
             <div class="sg-demo">
               <div class="stack gap-4">
                 <div><span class="sg-spacer" style="width:var(--sp-2)"></span> <code>--sp-2</code> 2px · <span class="sg-spacer" style="width:var(--sp-4)"></span> <code>--sp-4</code> 4px · <span class="sg-spacer" style="width:var(--sp-6)"></span> <code>--sp-6</code> 6px · <span class="sg-spacer" style="width:var(--sp-8)"></span> <code>--sp-8</code> 8px</div>
@@ -1192,16 +1193,16 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item">
-            <h3>Stack and cluster</h3>
+            <h3>Stack and Cluster</h3>
             <div class="sg-demo">
               <div class="stack gap-8 items-start"><span class="pill">One</span><span class="pill">Two</span><span class="pill">Three</span></div>
-              <div class="cluster gap-8 mt-16"><span class="pill">Four</span><span class="pill">Five</span><span class="pill">Six</span><a class="btn btn--small ml-auto" href="#spacing">Pushed right</a></div>
+              <div class="cluster gap-8 mt-16"><span class="pill">Four</span><span class="pill">Five</span><span class="pill">Six</span><a class="btn btn--small ml-auto" href="#spacing">Pushed Right</a></div>
             </div>
             <pre class="sg-code">&lt;div class="stack gap-8"&gt;…&lt;/div&gt;
 &lt;div class="cluster gap-8 mt-16"&gt;… &lt;a class="btn ml-auto"&gt;&lt;/a&gt;&lt;/div&gt;</pre>
           </div>
           <div class="sg-item">
-            <h3>Sizes and layers</h3>
+            <h3>Sizes and Layers</h3>
             <pre class="sg-code">--radius-xs 3px · --radius-sm 4px · --radius 6px (panels, fields, buttons) · --radius-lg 8px · --radius-xl 10px (dialogs) · --radius-pill
 --tap 44px        smallest touch target (fields, small buttons, toggles)
 --tap-btn 48px    a button on a phone
@@ -1238,7 +1239,7 @@ text-muted · text-danger · text-success · text-right · font-mono · nowrap</
             <li><strong>New component?</strong> Add it to this page in the same commit. <code>npm test</code> (<code>admin/consistency.test.js</code>) fails if a shared component is missing here, if text contrast drops below 4.5:1 in either theme, if a screen adds a one-off button height, a raw color, a bare spacing value or corner, or uses <code>--border</code> as a color, or if a button or pill class has no style.</li>
           </ul>
           <div class="sg-item">
-            <h3>Deliberate exceptions</h3>
+            <h3>Deliberate Exceptions</h3>
             <ul class="sg-rules">
               <li>Filter labels on the Titles screen are a little smaller than other field labels, so seven filters fit on one row.</li>
               <li>The up and down arrows on FAQ questions are fixed-width icon buttons rather than the standard small button.</li>

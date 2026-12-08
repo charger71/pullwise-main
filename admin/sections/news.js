@@ -19,7 +19,7 @@ function showList(el) {
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>News</h1>
-      <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New post</button>
+      <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New Post</button>
     </div>
     ${hintFold('Posts show on the website’s News page, newest first. <strong>Published</strong> posts are live, <strong>Scheduled</strong> ones go live by themselves at their publish date and time, and <strong>Drafts</strong> have no publish date yet, so customers don’t see them. Open a post to edit it.')}
     <div class="admin-tabs" role="tablist">
@@ -85,7 +85,7 @@ async function edit(listEl, id) {
   const d = listEl;
   const back = () => showList(listEl);
   d.innerHTML = `
-    <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to news</button></p>
+    <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to News</button></p>
     <h1>${id ? 'Edit Post' : 'New Post'}</h1>
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Post Details</h2></div><div class="fold__body">
     <form class="admin-form" novalidate>

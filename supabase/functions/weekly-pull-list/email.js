@@ -314,10 +314,10 @@ const line = (e, kind) => {
 };
 
 const SECTION_TITLES = {
-  ready: 'Ready for pickup',
-  soon: 'Coming this week',
-  later: 'Coming up',
-  canceled: 'Canceled by the publisher',
+  ready: 'Ready for Pickup',
+  soon: 'Coming This Week',
+  later: 'Coming Up',
+  canceled: 'Canceled by the Publisher',
 };
 
 /** @returns {{ subject: string, html: string, text: string }} */
@@ -356,7 +356,7 @@ export function build({ customer, sections: sec, shop, today, manageUrl, unsubsc
         <p class="pw-text" style="margin:0;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">Here’s your pull list for the week of ${esc(dayLabel(today, { month: 'long', day: 'numeric' }))}.${shipNote ? ` ${esc(shipNote)}` : ''}</p>
         ${block('ready')}${block('soon')}${block('later')}${block('canceled')}
         ${tier.line ? `<p class="pw-text" style="margin:20px 0 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}"><strong>${esc(tier.line)}</strong></p>` : ''}
-        <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">Log in to edit your pull list</a></p>
+        <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">Log In to Edit Your Pull List</a></p>
         <p class="pw-muted" style="margin:12px 0 0;text-align:center;font:13px/1.4 Arial,Helvetica,sans-serif;color:${look.muted}">Change quantities, remove titles, or follow a series or artist. Changes close at ${esc(closesWhen(shop))} before each order cutoff.</p>
         ${app ? `<p class="pw-text" style="margin:16px 0 0;text-align:center;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}">On your phone? <a href="${esc(appUrl)}" class="pw-text" style="color:${look.text};font-weight:bold">Get ${esc(shop.shop_name)}’s app</a>: your list in one tap, and a notification when your books are in.</p>` : ''}
       </td></tr>
@@ -470,12 +470,12 @@ export function buildArrival({ customer, arrival, shop, manageUrl, unsubscribeUr
       <tr><td class="pw-pad" style="padding:24px">
         <p class="pw-text" style="margin:0 0 8px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">${esc(hello)}</p>
         <p class="pw-text" style="margin:0;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}"><strong>Your books are in!</strong> ${esc(intro)}</p>
-        ${block(customer.ship_arrivals ? 'Just arrived' : 'Ready for pickup', fresh, look.title, 'pw-title')}
+        ${block(customer.ship_arrivals ? 'Just Arrived' : 'Ready for Pickup', fresh, look.title, 'pw-title')}
         ${priced ? `<p class="pw-text" style="margin:12px 0 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}"><strong>Estimated total ${money(estimate)}</strong> <span class="pw-muted" style="color:${look.muted}">at cover price${priced < fresh.length ? ` (${fresh.length - priced} without a price not counted)` : ''}, before tax.${esc(off)}</span></p>` : ''}
         ${tier.line ? `<p class="pw-text" style="margin:8px 0 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}">${esc(tier.line)}</p>` : ''}
-        ${block('Still waiting for you', waiting, look.muted, 'pw-muted')}
+        ${block('Still Waiting for You', waiting, look.muted, 'pw-muted')}
         ${hours.length ? `<p class="pw-text" style="margin:24px 0 4px;font:bold 14px Arial,Helvetica,sans-serif;color:${look.text}">Come by</p><p class="pw-text" style="margin:0;font:14px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">${hours.map(esc).join('<br>')}${addr.length ? `<br>${esc(addr.join(', '))}` : ''}</p>` : ''}
-        <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">View my pull list</a></p>
+        <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">View My Pull List</a></p>
       </td></tr>
       <tr><td class="pw-muted pw-rule pw-pad" style="padding:16px 24px;border-top:1px solid ${look.rule};font:12px/1.5 Arial,Helvetica,sans-serif;color:${look.muted}">
         ${esc(shop.shop_name)}${addr.length ? ` · ${esc(addr.join(', '))}` : ''}${shop.phone ? ` · ${esc(shop.phone)}` : ''}<br>
@@ -485,7 +485,7 @@ export function buildArrival({ customer, arrival, shop, manageUrl, unsubscribeUr
   </td></tr></table></body></html>`;
 
   const textList = (title, list) => (list.length ? `${title.toUpperCase()} (${list.length})\n${list.map((e) => `- ${e.title}${bits(e) ? `\n  ${bits(e)}` : ''}`).join('\n')}\n\n` : '');
-  const text = `${hello}\n\nYour books are in! ${intro}\n\n${textList(customer.ship_arrivals ? 'Just arrived' : 'Ready for pickup', fresh)}${priced ? `Estimated total ${money(estimate)} at cover price, before tax.${off}\n\n` : ''}${tier.line ? `${tier.line}\n\n` : ''}${textList('Still waiting for you', waiting)}${hours.length ? `Come by:\n${hours.join('\n')}${addr.length ? `\n${addr.join(', ')}` : ''}\n\n` : ''}View my pull list: ${manageUrl}\n\n--\n${shop.shop_name}${shop.phone ? `, ${shop.phone}` : ''}\nStop these emails: ${unsubscribeUrl}\n`;
+  const text = `${hello}\n\nYour books are in! ${intro}\n\n${textList(customer.ship_arrivals ? 'Just Arrived' : 'Ready for Pickup', fresh)}${priced ? `Estimated total ${money(estimate)} at cover price, before tax.${off}\n\n` : ''}${tier.line ? `${tier.line}\n\n` : ''}${textList('Still Waiting for You', waiting)}${hours.length ? `Come by:\n${hours.join('\n')}${addr.length ? `\n${addr.join(', ')}` : ''}\n\n` : ''}View my pull list: ${manageUrl}\n\n--\n${shop.shop_name}${shop.phone ? `, ${shop.phone}` : ''}\nStop these emails: ${unsubscribeUrl}\n`;
   return { subject: subj, html, text };
 }
 
@@ -596,10 +596,10 @@ export function buildPickupNotice({ customer, lines, shop, copy, pauseOn = null,
       <tr><td class="pw-pad" style="padding:24px">
         <p class="pw-text" style="margin:0 0 8px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">${esc(hello)}</p>
         <p class="pw-text" style="margin:0;font:16px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">${esc(intro)}</p>
-        ${books.length ? `<h2 class="pw-title" style="margin:24px 0 4px;font:bold 17px Arial,Helvetica,sans-serif;color:${look.title}">Waiting for you (${books.length})</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+        ${books.length ? `<h2 class="pw-title" style="margin:24px 0 4px;font:bold 17px Arial,Helvetica,sans-serif;color:${look.title}">Waiting for You (${books.length})</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
         <p class="pw-text" style="margin:12px 0 0;font:14px/1.4 Arial,Helvetica,sans-serif;color:${look.text}"><strong>Total ${esc(vars.total)}</strong> <span class="pw-muted" style="color:${look.muted}">before tax.</span></p>` : ''}
         ${hours.length ? `<p class="pw-text" style="margin:24px 0 4px;font:bold 14px Arial,Helvetica,sans-serif;color:${look.text}">Come by</p><p class="pw-text" style="margin:0;font:14px/1.5 Arial,Helvetica,sans-serif;color:${look.text}">${hours.map(esc).join('<br>')}${addr.length ? `<br>${esc(addr.join(', '))}` : ''}</p>` : ''}
-        <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">View my pull list</a></p>
+        <p style="margin:28px 0 0;text-align:center"><a href="${esc(manageUrl)}" class="pw-btn" style="display:inline-block;background:${look.button};color:${look.buttonText};text-decoration:none;font:bold 16px Arial,Helvetica,sans-serif;padding:12px 22px;border-radius:4px">View My Pull List</a></p>
       </td></tr>
       <tr><td class="pw-muted pw-rule pw-pad" style="padding:16px 24px;border-top:1px solid ${look.rule};font:12px/1.5 Arial,Helvetica,sans-serif;color:${look.muted}">
         ${esc(shop.shop_name)}${addr.length ? ` · ${esc(addr.join(', '))}` : ''}${shop.phone ? ` · ${esc(shop.phone)}` : ''}<br>${esc(why)}

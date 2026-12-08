@@ -66,7 +66,7 @@ assert.equal(sections([], { today }), null);
   assert.match(only.html, /Canceled by the publisher: DOOMED #5/, 'preview text');
   const both = make([...lines, gone]);
   assert.match(both.subject, /1 ready for pickup, 1 coming this week$/);
-  assert.ok(both.html.indexOf('Canceled by the publisher (1)') > both.html.indexOf('Coming up ('));
+  assert.ok(both.html.indexOf('Canceled by the Publisher (1)') > both.html.indexOf('Coming Up ('));
   assert.ok(!/Canceled by/.test(make(lines).html));
 }
 
@@ -96,7 +96,7 @@ const shop = { shop_name: "Main Street Comics", colors: { primary: '#c8102e', ac
 const mail = build({ customer: { first_name: 'Jane', last_name: 'Smith', ship_arrivals: true }, sections: sec, shop, today, manageUrl: 'https://example.com/account.html', unsubscribeUrl: 'https://example.com/u?u=abc' });
 assert.match(mail.subject, /1 ready for pickup, 1 coming this week/);
 assert.match(mail.html, /Hi Jane,/);
-assert.match(mail.html, /Log in to edit your pull list/);
+assert.match(mail.html, /Log In to Edit Your Pull List/);
 assert.match(mail.html, /href="https:\/\/example\.com\/app"[^>]*>Get [^<]*’s app<\/a>/, 'the weekly email points to the app');
 assert.match(mail.text, /: https:\/\/example\.com\/app\n/);
 // The footer names the shop's close day.
@@ -182,13 +182,13 @@ import { readFileSync } from 'node:fs';
 const body = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter((l) => !l.startsWith('// Copy of'));
 assert.deepEqual(body('./discount.js'), body('../../../js/discount.js'), 'discount.js copies differ');
 assert.match(am.html, /1 without a price not counted/);
-assert.match(am.html, /Still waiting for you \(1\)/);
+assert.match(am.html, /Still Waiting for You \(1\)/);
 assert.ok(!am.html.includes('<b>'), 'titles are escaped');
 assert.match(am.text, /READY FOR PICKUP \(3\)/);
 assert.match(am.text, /Stop these emails/);
 const ship = buildArrival({ customer: { first_name: 'Maria', ship_arrivals: true }, arrival: asec, shop: shop2, manageUrl: 'x', unsubscribeUrl: 'y' });
 assert.match(ship.html, /We&#39;ll ship them to the address on your profile/);
-assert.match(ship.html, /Just arrived \(3\)/);
+assert.match(ship.html, /Just Arrived \(3\)/);
 assert.match(buildArrival({ customer: {}, arrival: asec, shop: shop2, manageUrl: 'x', unsubscribeUrl: 'y', sample: true }).subject, /^\[Sample\] /);
 console.log('arrival email tests passed');
 

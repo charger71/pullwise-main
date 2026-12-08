@@ -104,7 +104,7 @@ if (!q) {
       count.textContent = `${total} ${total === 1 ? 'title' : 'titles'} for “${q}”`;
       const left = total - items.length;
       more.hidden = left <= 0;
-      more.textContent = `Show more (${left} left)`;
+      more.textContent = `Show More (${left} Left)`;
     } catch (err) {
       console.error(err);
       if (!append && mine === seq) grid.innerHTML = '<p class="empty">Couldn’t search right now. Please try again shortly.</p>';

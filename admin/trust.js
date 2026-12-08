@@ -125,9 +125,9 @@ export const standingChange = (r) =>
  * Every action works whichever way the switches are set.
  */
 export function standingActions(r) {
-  const out = [r.paused_at ? ['resume', 'Resume pull list'] : ['pause', 'Pause pull list']];
-  if (r.account_state === 'unapproved') out.push(['approve', 'Approve account'], ['prove', 'Mark proven']);
-  if (r.account_state === 'approved') out.push(['prove', 'Mark proven']);
-  if (r.account_state !== 'unapproved' || r.unapproved_reason !== 'staff') out.push(['unverify', 'Unverify account']);
+  const out = [r.paused_at ? ['resume', 'Resume Pull List'] : ['pause', 'Pause Pull List']];
+  if (r.account_state === 'unapproved') out.push(['approve', 'Approve Account'], ['prove', 'Mark Proven']);
+  if (r.account_state === 'approved') out.push(['prove', 'Mark Proven']);
+  if (r.account_state !== 'unapproved' || r.unapproved_reason !== 'staff') out.push(['unverify', 'Unverify Account']);
   return out;
 }

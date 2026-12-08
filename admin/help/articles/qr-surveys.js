@@ -1,6 +1,6 @@
 // Help article: see admin/help/topics.js. Markdown, as admin/help/markdown.js reads it.
 export default String.raw`
-## QR codes
+## QR Codes
 
 Make a code that opens any page of your site, then download it (PNG for printing, SVG for sign makers) or print it. Good for the counter, flyers and bag stuffers.
 

@@ -86,7 +86,7 @@ async function showTopic(el, topic, isOwner) {
   const screens = topic.screens.filter((s) => isOwner || !OWNER_ONLY.includes(s));
   const v = hasVideo(topic) ? topic.video : null;
   el.innerHTML = `
-    <p><a class="btn btn--ghost btn--small" href="#help">← All help</a></p>
+    <p><a class="btn btn--ghost btn--small" href="#help">← All Help</a></p>
     <div class="admin-title-row"><h1>${esc(topic.title)}</h1></div>
     ${hintFold(`${esc(topic.summary)} Pictures and videos come from the Pullwise demo shop, so names and numbers won’t match yours.`)}
     ${v ? `

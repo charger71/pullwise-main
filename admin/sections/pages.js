@@ -85,7 +85,7 @@ async function showList(el, sb) {
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>Pages</h1>
-      <button class="btn btn--add" type="button" id="page-new">${solidIcon('add', 18)} New page</button>
+      <button class="btn btn--add" type="button" id="page-new">${solidIcon('add', 18)} New Page</button>
     </div>
     ${hintFold(`Every page on the website. Sort by any column, and open a page to change its text. Switch a page off to take it off the site: its links leave the menu, footer and search, and its address shows “page not found”. Its text is kept for when you switch it back on. Switching off Calendar or News also hides their events or posts and the home page’s block for them. Home, Pre-Orders, New Arrivals, Privacy and Terms are always on, because the shop runs on them. <strong>Menu Order</strong> sets the order of the links in the main menu and the footer.${isOwner ? '' : ' Only an owner can switch pages on or off.'}`)}
     <div class="admin-tabs" role="tablist">
@@ -113,7 +113,7 @@ async function showList(el, sb) {
   }
   const list = $('[data-list]', el);
   list.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards">
-    <thead><tr><th scope="col" data-sort="text">Page</th><th scope="col" data-sort="text">Linked from</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last saved" title="Last saved">Saved</th><th scope="col" data-sort="text" data-sort-label="On the site" title="On the site">Live</th></tr></thead>
+    <thead><tr><th scope="col" data-sort="text">Page</th><th scope="col" data-sort="text">Linked From</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last saved" title="Last saved">Saved</th><th scope="col" data-sort="text" data-sort-label="On the site" title="On the site">Live</th></tr></thead>
     <tbody>${SCREENS.map((sc) => `<tr class="is-clickable" data-open="${esc(sc.key)}">
       <td class="card-title"><a href="${adminHash('pages', sc.key)}"><strong>${esc(sc.label)}</strong></a>${sc.custom ? ' <span class="pill pill--accent">Added</span>' : ''}</td>
       <td class="card-line card-label">${esc(linkedFrom(sc))}</td>
@@ -151,12 +151,12 @@ async function showList(el, sb) {
 
 // Link orders: arrows move a link up or down and save at once.
 const MENU_ORDER = {
-  attr: 'data-menu-order', column: 'menu_order', title: 'Main menu order', id: 'mo', items: menuItems, key: (n) => n.page,
+  attr: 'data-menu-order', column: 'menu_order', title: 'Main Menu Order', id: 'mo', items: menuItems, key: (n) => n.page,
   hint: 'The order of the links across the top of the website. My Pull List always stays last.', last: 'My Pull List',
   get: () => menuOrder, set: (keys) => (menuOrder = keys),
 };
 const FOOTER_ORDER = {
-  attr: 'data-footer-order', column: 'footer_order', title: 'Footer order', id: 'fo', items: footerItems, key: (n) => n.href,
+  attr: 'data-footer-order', column: 'footer_order', title: 'Footer Order', id: 'fo', items: footerItems, key: (n) => n.href,
   hint: 'The order of the links at the bottom of every page. Pages not linked from anywhere are not listed.',
   get: () => footerOrder, set: (keys) => (footerOrder = keys),
 };
@@ -241,11 +241,11 @@ async function newPage(el, sb) {
 async function showEditor(el, sb, key) {
   const screen = screenOf(key);
   el.innerHTML = `
-    <p><a class="btn btn--ghost btn--small" href="${adminHash('pages')}" data-back>← All pages</a></p>
+    <p><a class="btn btn--ghost btn--small" href="${adminHash('pages')}" data-back>← All Pages</a></p>
     <div class="admin-title-row">
       <h1>${esc(screen.label)}</h1>
       <div class="admin-actions">
-        <a id="page-view" class="btn btn--ghost" target="_blank" rel="noopener">View page ↗</a>
+        <a id="page-view" class="btn btn--ghost" target="_blank" rel="noopener">View Page ↗</a>
         ${screen.custom && isOwner ? `<button class="btn btn--danger" type="button" id="page-delete">${solidIcon('trash', 16)} Delete</button>` : ''}
       </div>
     </div>

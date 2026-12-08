@@ -138,7 +138,7 @@ export async function initCatalog({ statuses, reservable, order, sorts, filters,
       countEl.textContent = `${total} ${total === 1 ? 'title' : 'titles'}`;
       const remaining = total - items.length;
       more.hidden = remaining <= 0;
-      more.textContent = `Show more (${remaining} left)`;
+      more.textContent = `Show More (${remaining} Left)`;
     } catch (err) {
       console.error(err);
       if (!append) grid.innerHTML = '<p class="empty">Couldn’t load titles right now. Please try again shortly.</p>';

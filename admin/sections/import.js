@@ -57,15 +57,15 @@ export async function mount(el, ctx) {
       <strong>Choose spreadsheets</strong> or drop them here
     </label>
     <div class="admin-actions">
-      <button class="btn btn--ghost" type="button" data-sample>${solidIcon('download', 16)} Download sample CSV</button>
+      <button class="btn btn--ghost" type="button" data-sample>${solidIcon('download', 16)} Download Sample CSV</button>
       <span class="card__meta">Every column the importer reads, with one made-up title per category</span>
     </div>
     <div data-files></div>
     ${IS_CATALOG ? `<section class="fold fold--compact fold--static" data-daily>
-      <div class="fold__head"><h2>Daily imports</h2> <span class="card__meta">PRH and Lunar run by themselves every morning; run one now to pick up changes sooner</span></div>
+      <div class="fold__head"><h2>Daily Imports</h2> <span class="card__meta">PRH and Lunar run by themselves every morning; run one now to pick up changes sooner</span></div>
       <div class="fold__body">
         ${Object.entries(DAILY).map(([source, name]) => `<div class="admin-actions">
-          <button class="btn btn--ghost" type="button" data-run="${source}">Run ${name} import now</button>
+          <button class="btn btn--ghost" type="button" data-run="${source}">Run ${name} Import Now</button>
           <span class="card__meta" data-run-state="${source}" role="status">Checking…</span>
         </div>`).join('')}
       </div>
@@ -233,7 +233,7 @@ async function preview(el, card, name, parsed, book) {
     const items = onSale ? parsed.items.map((i) => ({ ...i, release_date: onSale })) : parsed.items;
     const { fresh, known, duplicates, upcClashes } = await planImport(sb, { ...parsed, items });
     const go = $('[data-go]', card);
-    if (!go.disabled) go.textContent = `Import ${fresh.length + known.length} ${fresh.length + known.length === 1 ? 'title' : 'titles'}`;
+    if (!go.disabled) go.textContent = `Import ${fresh.length + known.length} ${fresh.length + known.length === 1 ? 'Title' : 'Titles'}`;
     const released = fresh.filter((i) => i.release_date && i.release_date <= today).length;
     const onSaleDates = tally(items.map((i) => i.release_date ?? 'no date')).slice(0, 6);
     $('[data-summary]', card).innerHTML = `
@@ -259,7 +259,7 @@ async function preview(el, card, name, parsed, book) {
     <div class="admin-title-row"><h2>${esc(name)}</h2><span class="pill">${SOURCE[parsed.source ?? parsed.distributor] ?? parsed.distributor}</span></div>
     <div data-summary><p class="admin-hint">Checking what's already imported…</p></div>
     ${columnNotes(parsed)}
-    ${parsed.columnsUsed ? `<details><summary>Columns used</summary><ul class="skipped">${Object.entries(parsed.columnsUsed).map(([f, h]) => `<li><strong>${esc(FIELD_LABEL[f] ?? f)}</strong> ← “${esc(h)}”</li>`).join('')}${parsed.ignored.length ? `<li class="card__meta">Not used: ${parsed.ignored.map((h) => `“${esc(h)}”`).join(', ')}</li>` : ''}</ul></details>` : ''}
+    ${parsed.columnsUsed ? `<details><summary>Columns Used</summary><ul class="skipped">${Object.entries(parsed.columnsUsed).map(([f, h]) => `<li><strong>${esc(FIELD_LABEL[f] ?? f)}</strong> ← “${esc(h)}”</li>`).join('')}${parsed.ignored.length ? `<li class="card__meta">Not used: ${parsed.ignored.map((h) => `“${esc(h)}”`).join(', ')}</li>` : ''}</ul></details>` : ''}
     ${parsed.skipped.length ? `<details><summary>${parsed.skipped.length} skipped ${parsed.skipped.length === 1 ? 'title' : 'titles'}</summary><div><ul class="skipped">${parsed.skipped.map((s) => `<li>${esc(s.title)} <span class="card__meta">— ${esc(s.reason)}</span></li>`).join('')}</ul></div></details>` : ''}
     <div class="form-grid form-grid--pairs import-options">
       <div class="field span-2"><label for="onsale-${n}">Shop on-sale day (optional)</label>
@@ -267,7 +267,7 @@ async function preview(el, card, name, parsed, book) {
         <p class="field__hint">Use for release sheets when your new-release day differs from the distributor's date.</p></div>
     </div>
     <div class="admin-actions import-actions">
-      <button class="btn btn--primary" type="button" data-go>Import ${parsed.items.length} titles</button>
+      <button class="btn btn--primary" type="button" data-go>Import ${parsed.items.length} Titles</button>
       <button class="btn btn--ghost" type="button" data-cancel>Remove</button>
       <span class="admin-status" role="status"></span>
     </div>`;

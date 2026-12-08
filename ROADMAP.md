@@ -68,7 +68,7 @@ Ideas and next steps for the site, newest first. Move an item to "Done" when it 
     backordered / out of print / unknown, the date it was last updated, an expected date when given, and the
     distributor's raw code (so the mapping can change later). It lives in the master catalog and reaches shops through
     catalog-sync, like price and dates.
-  - Customers see it only in the "Order a copy" box on trades and omnibuses: backordered keeps the button with
+  - Customers see it only in the "Order a Copy" box on trades and omnibuses: backordered keeps the button with
     "Backordered at the distributor, so expect a wait" (and the expected date); out of print hides the button (the app
     offers "Notify me if it's back"). Say "the distributor", never its name. Ignore data older than about a week.
   - Staff see a distributor-status pill in Ordering → Re-order (search results and the list), a warning when adding a
@@ -97,7 +97,7 @@ Ideas and next steps for the site, newest first. Move an item to "Done" when it 
   and graphic novel PRH has on sale in the next 13 weeks, ratio variants skipped, covers to R2. No more PRH sheets.
 - **PRH title updates in the master catalog** (`prh-sync`): hourly look-ups in the PRH API fill in descriptions and
   creators and keep dates and retail prices current, for books (ISBN) and comics (UPC, `SALESPLATFORM` domain).
-  Re-importing a PRH sheet no longer clears a description. Edit Title in the catalog has "Fill in from PRH" (blank
+  Re-importing a PRH sheet no longer clears a description. Edit Title in the catalog has "Fill In from PRH" (blank
   fields and the cover, by ISBN or UPC). Next: covers for titles still missing one (needs the "Automatic import"
   staff account from the Lunar item to upload to R2), and an upcoming-titles feed.
 

@@ -1,17 +1,17 @@
 // Help article: see admin/help/topics.js. Markdown, as admin/help/markdown.js reads it.
 export default String.raw`
-**Shop Settings** (owners only) is your shop's details and rules. One **Save settings** button covers every tab.
+**Shop Settings** (owners only) is your shop's details and rules. One **Save Settings** button covers every tab.
 
 ![Shop Settings → Shop](settings-shop)
 
-## The tabs
+## The Tabs
 
 - **Shop**: name, contact details, address and map, opening hours and holiday hours, and a **Notice for staff** shown at the top of every admin screen.
 - **Logo, Colors & Fonts**: your logo, colors and fonts. A readability check warns when text would be hard to read.
 
 ## Layout
 
-**Logo, Colors & Fonts → Layout** picks how your website is laid out. Pick one of each and press **Save settings**; your logo, colors and fonts apply to every layout.
+**Logo, Colors & Fonts → Layout** picks how your website is laid out. Pick one of each and press **Save Settings**; your logo, colors and fonts apply to every layout.
 
 - **Top navigation**: **Classic** (announcement and search strip, logo on the left), **Centered** (big logo in the middle, menu underneath) or **Bold bar** (one bar in your accent color, search behind an icon).
 - **Home page banner**: **Banner** (headline over your accent color or banner photo), **Split** (headline beside your banner photo), **This week's covers** (six of this week's new covers, filled in for you; the New This Week shelf starts after them) or **Slim** (one line, so your own top block comes first).

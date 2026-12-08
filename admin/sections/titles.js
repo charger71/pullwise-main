@@ -49,8 +49,8 @@ export async function mount(el, ctx) {
     <div class="admin-title-row">
       <h1>Titles</h1>
       <div class="admin-actions">
-        ${IS_CATALOG ? '' : `<button class="btn btn--ghost" type="button" data-sync>${solidIcon('sync', 16)} <span>Sync now</span></button>`}
-        <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New title</button>
+        ${IS_CATALOG ? '' : `<button class="btn btn--ghost" type="button" data-sync>${solidIcon('sync', 16)} <span>Sync Now</span></button>`}
+        <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New Title</button>
       </div>
     </div>
     ${hintFold(`Every comic, book and product the shop sells. <strong>All</strong> lists everything, the FOC tab shows titles whose final order cutoff is this week (or next week, once this week’s has passed), and <strong>Out This Week</strong> shows what releases this week. Search and filter to narrow the list, then open a title to change its price, status, category or badges. Most titles arrive by import; add one here for anything else.${IS_CATALOG ? '' : ' New and changed titles come in from the master catalog every hour; <strong>Sync now</strong> brings them in straight away.'}${IS_CATALOG ? ' <strong>Export CSV</strong> saves every title the tab and filters are showing, across all pages, in the order shown.' : ''}`)}
@@ -64,7 +64,7 @@ export async function mount(el, ctx) {
       <div class="field"><label for="t-status">Status</label><select id="t-status" name="status"><option value="">All</option>${Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
       <div class="field"><label for="t-category">Category</label><select id="t-category" name="category"><option value="">All</option>${categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="none">No category</option></select></div>
       ${phone ? `<details class="filters-more"${moreOpen ? ' open' : ''}>
-        <summary>More filters</summary>
+        <summary>More Filters</summary>
         <div class="filters-more__grid">` : ''}<div class="field"><label for="t-flag">Show</label>
           <select id="t-flag" name="flag">
           <option value="">Everything</option>
@@ -327,7 +327,7 @@ async function syncNow(el, btn) {
   btn.disabled = true;
   const text = $('span', btn); // beside the icon
   text.textContent = 'Syncing…';
-  const done = () => ((btn.disabled = false), (text.textContent = 'Sync now'));
+  const done = () => ((btn.disabled = false), (text.textContent = 'Sync Now'));
   let asked;
   try {
     asked = await must(sb.rpc('staff_catalog_sync_now'));
@@ -456,7 +456,7 @@ async function whoOrdered(itemId, { onLeave = () => true } = {}) {
     const email = (l) => (l.order?.email ? `<button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(l.order.email)}" aria-label="Email ${esc(l.order.name || l.order.email)}" data-email-to="${esc(l.order.email)}" data-email-name="${esc(l.first || l.order.name || '')}"${l.order.customer_id ? ` data-email-customer="${l.order.customer_id}"` : ''}>Email</button>` : '');
     body.innerHTML = `
       <p><strong>${esc(itemName(item))}</strong>${item.publisher ? ` · ${esc(item.publisher)}` : ''}${dates ? `<br><span class="card__meta">${dates}</span>` : ''}</p>
-      ${IS_CATALOG ? '' : `<div class="admin-actions"><button class="btn btn--add btn--small" type="button" data-add-to-list>${solidIcon('add', 16)} Add to a pull list</button></div>`}
+      ${IS_CATALOG ? '' : `<div class="admin-actions"><button class="btn btn--add btn--small" type="button" data-add-to-list>${solidIcon('add', 16)} Add to a Pull List</button></div>`}
       <p class="results-count">${live.length} ${live.length === 1 ? 'order' : 'orders'} · ${live.reduce((n, l) => n + l.quantity, 0)} copies${counts.size ? ` <span class="card__meta">(${[...counts].map(([st, n]) => `${n} ${esc((LINE_STATUS[st] ?? st).toLowerCase())}`).join(', ')})</span>` : ''}</p>
       ${lines.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
         <thead><tr><th scope="col" class="col-cust-name">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center">Qty</th><th scope="col">Status</th><th scope="col">Placed</th>${place.size ? '<th scope="col" data-sort-label="Location" title="Location">Loc.</th>' : ''}</tr></thead>
@@ -601,8 +601,8 @@ async function titleInfo(listEl, id) {
       </section>
       <div class="admin-actions sticky-actions">
         <button class="btn btn--primary" type="button" data-edit-title>${solidIcon('edit', 16)} Edit</button>
-        <button class="btn btn--ghost" type="button" data-who-ordered>${solidIcon('person', 16)} Who ordered</button>
-        ${IS_CATALOG ? '' : `<button class="btn btn--add" type="button" data-add-to-list>${solidIcon('add', 16)} Add to a pull list</button>`}
+        <button class="btn btn--ghost" type="button" data-who-ordered>${solidIcon('person', 16)} Who Ordered</button>
+        ${IS_CATALOG ? '' : `<button class="btn btn--add" type="button" data-add-to-list>${solidIcon('add', 16)} Add to a Pull List</button>`}
       </div>`;
     $('[data-edit-title]', d).addEventListener('click', () => (d.close(), edit(listEl, id)));
     $('[data-add-to-list]', d)?.addEventListener('click', () => addToPullList(item, { onAdded: () => (d.close(), titleInfo(listEl, id)) }));
@@ -637,7 +637,7 @@ async function edit(listEl, id) {
         <div class="field"><label for="e-sku">SKU</label><input id="e-sku" name="sku" autocapitalize="characters" spellcheck="false" value="${esc(item.sku)}"></div>
         <p class="field__hint span-2">The distributor’s code for this title. Imports and the master catalog match titles by SKU, so if you change it, the next import adds a new title instead of updating this one.</p>
         ${IS_CATALOG ? `<div class="field span-2">
-          <div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-prh>Fill in from PRH</button><span class="admin-status" role="status" data-prh-status></span></div>
+          <div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-prh>Fill In from PRH</button><span class="admin-status" role="status" data-prh-status></span></div>
           <p class="field__hint">Looks the ISBN (or UPC) up at Penguin Random House and fills in the fields that are blank, and the cover if there isn’t one. Nothing you’ve typed is replaced.</p>
         </div>` : ''}
         <div class="field span-2"><label for="e-desc">Description</label><textarea id="e-desc" name="description" rows="4">${esc(item.description)}</textarea></div>
@@ -653,8 +653,8 @@ async function edit(listEl, id) {
         <div class="field span-2" data-cover></div>
       </div>
       <div class="admin-actions sticky-actions">
-        <button class="btn btn--primary" type="submit">${id ? 'Save' : 'Create title'}</button>
-        ${id ? `<button class="btn btn--ghost" type="button" data-who-ordered>${solidIcon('person', 16)} Who ordered</button>` : ''}
+        <button class="btn btn--primary" type="submit">${id ? 'Save' : 'Create Title'}</button>
+        ${id ? `<button class="btn btn--ghost" type="button" data-who-ordered>${solidIcon('person', 16)} Who Ordered</button>` : ''}
         ${id && isOwner ? `<button class="btn btn--danger" type="button" data-delete>${solidIcon('trash', 16)} Delete</button>` : ''}
         <span class="admin-status" role="status"></span>
       </div>

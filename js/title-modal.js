@@ -25,7 +25,7 @@ const pushOff = () => !('Notification' in window) || Notification.permission !==
 const alertHtml = (item) => {
   if (!canAlert(item) || alertOn == null) return '';
   return `<div class="title-modal__alert">
-      <button class="btn ${alertOn ? 'btn--ghost' : 'btn--primary'}" type="button" data-stock-alert aria-pressed="${alertOn}">${alertOn ? '✓ We’ll tell you when it’s in' : 'Notify me when it’s in'}</button>
+      <button class="btn ${alertOn ? 'btn--ghost' : 'btn--primary'}" type="button" data-stock-alert aria-pressed="${alertOn}">${alertOn ? '✓ We’ll tell you when it’s in' : 'Notify Me When It’s In'}</button>
       <p class="card__meta" role="status" data-stock-alert-msg>${alertOn && pushOff() ? 'Turn on notifications on the Account tab to get it.' : ''}</p>
     </div>`;
 };
@@ -39,10 +39,10 @@ const AVAILABILITY = 'Anything ordered after the pre-order depends on the publis
 const canReorder = (item) => Boolean(reorderCats?.get(item.category_id)) && !['pre_order', 'canceled'].includes(item.status);
 const reorderHtml = (item) => {
   const action = !pull.isSignedIn()
-    ? `<a class="btn btn--primary" href="account.html">Sign in to order a copy</a>`
+    ? `<a class="btn btn--primary" href="account.html">Sign In to Order a Copy</a>`
     : pull.has(item.id)
-      ? `<span class="btn btn--ghost" aria-disabled="true"><span aria-hidden="true">✓</span> On your pull list</span>`
-      : `<button class="btn btn--primary" type="button" data-reorder>Order a copy<span class="visually-hidden"> of ${esc(itemTitle(item))}</span></button>`;
+      ? `<span class="btn btn--ghost" aria-disabled="true"><span aria-hidden="true">✓</span> On Your Pull List</span>`
+      : `<button class="btn btn--primary" type="button" data-reorder>Order a Copy<span class="visually-hidden"> of ${esc(itemTitle(item))}</span></button>`;
   return `<div class="title-modal__alert">
       <p class="notice">${item.status === 'coming_soon' ? 'Missed the pre-order? We can still order a copy' : 'Not on the shelf, or want one kept for you? We can order a copy'}: it goes on your pull list and we’ll let you know when it’s in. ${AVAILABILITY}</p>
       <div class="card__foot">${action}</div>
