@@ -145,7 +145,7 @@ export async function mount(el, ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Scan pickup code: the QR code a customer shows in the app (js/pages/account.js) is a link to #customers/<id>/pickup.
+// Pickup Code: the QR code a customer shows in the app (js/pages/account.js) is a link to #customers/<id>/pickup.
 // The browser's own QR reader where it has one (Chrome, Android), else jsQR (Safari, iPad).
 // ---------------------------------------------------------------------------
 
@@ -226,7 +226,7 @@ const listName = (c) => [c.last_name, c.first_name].filter(Boolean).join(', ') |
 
 function renderList(el) {
   state.customerId = null;
-  // At most two buttons at the top (Scan pickup code, New customer); export and print go under the list. On phones they,
+  // At most two buttons at the top (Pickup Code, New customer); export and print go under the list. On phones they,
   // the icon key and the help text fold away so the list is on the first screen.
   const phone = isPhone();
   const exportControls = `<label class="cust-export-opt" title="Also export picked-up, released and removed titles"><input type="checkbox" data-export-history> Include past titles</label>
@@ -236,7 +236,7 @@ function renderList(el) {
     <div class="admin-title-row">
       <h1>Customers</h1>
       <div class="admin-actions cust-head-actions">
-        ${canScan() ? '<button class="btn btn--ghost" type="button" data-scan>Scan pickup code</button>' : ''}
+        ${canScan() ? `<button class="btn btn--ghost" type="button" data-scan>${solidIcon('scan', 16)} Pickup Code</button>` : ''}
         <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New customer</button>
       </div>
     </div>
@@ -1130,7 +1130,7 @@ async function pickUpReady(el, c, ids, btn) {
   return true;
 }
 
-/** After a pickup code is scanned (in Scan pickup code, or the phone's camera opening #customers/<id>/pickup): what's Ready,
+/** After a pickup code is scanned (in Pickup Code, or the phone's camera opening #customers/<id>/pickup): what's Ready,
  *  with the same green button as the Pull List, so the counter can hand the books over in one tap. */
 function readyDialog(el, c, ready) {
   const copies = ready.reduce((sum, l) => sum + l.quantity, 0);
