@@ -68,8 +68,14 @@ function toolbarValues(node, delta) {
   return delta;
 }
 
-// What an empty editor says, unless the screen gives its own.
-const PLACEHOLDERS = { lede: 'A sentence or two…', cell: 'Write this column…', body: 'Write here…' };
+// What an empty editor says, unless the screen gives its own: one of these, picked each time an editor opens.
+const PLACEHOLDERS = {
+  body: ['How would Stan Lee start this…', 'Excelsior! Start typing…', 'Our story begins…', 'It was a dark and stormy issue…'],
+  lede: ['Previously, at the shop…', 'Meanwhile, at the shop…', 'Our tale opens with a sentence or two…'],
+  cell: ['Next panel…', 'Meanwhile, in this column…'],
+};
+/** One of `options` (a string, or a list to pick from at random). */
+const pick = (options) => (Array.isArray(options) ? options[Math.floor(Math.random() * options.length)] : options);
 
 // Indent goes as deep as the storefront styles it (.ql-indent-1 to -3 in css/site.css); text saved deeper shows at 3.
 const MAX_INDENT = 3;
@@ -468,8 +474,9 @@ function editGallery(initial) {
 }
 
 /** Editor inside `el`. `labelEl` gives the editable area its accessible name; `placeholder` is what it says while empty. */
-export function makeEditor(el, kind = 'body', labelEl = null, { placeholder = PLACEHOLDERS[kind] } = {}) {
+export function makeEditor(el, kind = 'body', labelEl = null, { placeholder: placeholders = PLACEHOLDERS[kind] } = {}) {
   registerFormats();
+  const placeholder = pick(placeholders);
   const handlers = {
     image() {
       const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true });
