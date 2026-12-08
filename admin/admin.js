@@ -165,9 +165,18 @@ function lockOut(message) {
 }
 
 async function showApp() {
+  const opening = !signedInAs; // first time the screens open (not signing back in after lockOut())
+  if (opening) preloadSection(); // the screen's script downloads while the checks below run
   const { data: { user } } = await sb.auth.getUser();
-  // Only accounts in the staff table can read it (row-level security).
-  const { data: staff } = user ? await sb.from('staff').select('user_id').eq('user_id', user.id).maybeSingle() : { data: null };
+  // Only accounts in the staff table can read it (row-level security). The owner check and the shop's settings don't
+  // wait on it: all three go at once, so opening the admin waits for one round trip here, not three.
+  const [{ data: staff }, owner, { data: shopSetting } = {}] = user
+    ? await Promise.all([
+        sb.from('staff').select('user_id,name').eq('user_id', user.id).maybeSingle(),
+        opening ? sb.rpc('is_owner') : null,
+        opening ? sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle() : undefined,
+      ])
+    : [{ data: null }];
   if (!staff) {
     $('#app').hidden = true;
     $('#login').hidden = false;
@@ -187,7 +196,7 @@ async function showApp() {
     return;
   }
   signedInAs = user.id;
-  isOwner = (await sb.rpc('is_owner')).data === true;
+  isOwner = owner?.data === true;
   OWNER_ONLY.forEach((name) => {
     const item = $(`.admin-nav a[href="#${name}"]`)?.closest('li');
     if (item) item.hidden = !isOwner;
@@ -204,7 +213,6 @@ async function showApp() {
     // The unread count on the menu and the alerts while staff are on other screens.
     on ? startChatAlerts(sb, { current: () => parseAdminHash(location.hash, SECTIONS), onCount: setTitle }) : stopChatAlerts();
   };
-  const { data: shopSetting } = await sb.from('settings').select('chat_available,timezone,reservations_close_day,reservations_close_time').eq('id', 1).maybeSingle();
   // "Today" and the order cutoffs on every screen follow the shop's timezone (js/dates.js), like the database does,
   // wherever this staff member is. Set before the first screen opens.
   setShopTimeZone(shopSetting?.timezone);
@@ -218,7 +226,7 @@ async function showApp() {
   $('#app').hidden = false;
   $('#admin-user').hidden = false;
   startHeaderSearch({ sb, isOwner }); // the header's search box (search.js)
-  showAccount(user);
+  showAccount(user, staff.name);
   syncTheme(user);
   const showNotice = (text) => {
     const n = $('#admin-notice');
@@ -246,6 +254,13 @@ const setTitle = () => {
   const badge = $('[data-nav-total]');
   if (badge) (badge.hidden = !total), (badge.innerHTML = total ? `${total}<span class="visually-hidden"> waiting</span>` : '');
 };
+
+/** Start downloading the screen the address names (and the files it imports) without running it: route() runs it, after
+ *  the shop's timezone is set. Any screen it turns out not to open (an owner-only one, say) is just a wasted download. */
+function preloadSection() {
+  const { name } = parseAdminHash(location.hash, SECTIONS);
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: new URL(`./sections/${name}.js`, import.meta.url).href }));
+}
 
 let lastHash = location.hash;
 let routeRun = 0; // the latest route() call: a slower, earlier one must not draw over the screen opened after it
@@ -323,10 +338,9 @@ const revealCurrentGroup = () => {
 
 // The header's account menu: the staff member's name, then a circle with its first letter that opens My account and
 // Sign out. Staff without a name show their email instead.
-async function showAccount(user) {
+function showAccount(user, staffName) {
   $('#admin-email').textContent = user.email;
-  const { data: me } = await sb.from('staff').select('name').eq('user_id', user.id).maybeSingle();
-  const name = me?.name?.trim() || user.email;
+  const name = staffName?.trim() || user.email;
   $('#admin-name').textContent = name;
   $('[data-account-name]').textContent = name;
   $('[data-initial]').textContent = (Array.from(name.trim())[0] ?? '?').toUpperCase();
