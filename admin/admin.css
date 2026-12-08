@@ -671,6 +671,8 @@ td.dash-top__n { text-align: center; font: var(--fs-sub) var(--font-display); }
 /* Store Order: last issue and the series' every-issue number under the title, with Use / Every issue / Stop. */
 .qty-help { display: block; margin-top: var(--sp-2); font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
 .qty-help:empty { display: none; }
+/* A title's UPC or SKU under its name (the Ordering lists). */
+.order-code { display: block; margin-top: var(--sp-2); font-size: var(--fs-sm); font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .cust-toggle { font-weight: 400; display: flex; align-items: center; gap: var(--sp-6); margin: 0; }
 .cust-warn { color: var(--danger-ink); font-weight: 700; font-size: var(--fs-sm); }
 .cust-link { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); flex-wrap: wrap; }
@@ -1205,8 +1207,8 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
   .cust-list.cards .col-cust-status { text-align: left; }
   .dash-latest__more { display: none; }
 }
-/* Ordering's lists (`cards order-cards`) share one card: title and action, then the code, publisher and distributor in
-   small print, then the figures three to a line, each under its heading, so they line up from card to card and list to
+/* Ordering's lists (`cards order-cards`) share one card: title (its code under it) and action, then the publisher and
+   distributor in small print, then the figures three to a line, each under its heading, so they line up from card to card and list to
    list. Their toolbar is the same too: the main action across the width, the sort select under it. */
 @media (max-width: 899px) {
   .order-cards.is-stack > tbody > tr:not(.toorder__people)::before { content: ''; order: 4; flex: 1 1 100%; height: 0; } /* the figures start a line */

@@ -5,7 +5,7 @@
 import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
 import { LINE_STATUS, lineStatusChoices } from '../../js/labels.js';
 import { addDays, todayIn, dayIn, stampIn, holdUntil as holdDate } from '../../js/dates.js';
-import { orderHead, aboutCells } from '../order-columns.js';
+import { orderHead, titleCell, aboutCells } from '../order-columns.js';
 import { renderStoreOrder } from './store-order.js';
 import { generalGroups, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
 
@@ -624,11 +624,11 @@ async function renderReady(body) {
         </div>
         <div class="fold__body">
         <div class="admin-actions toorder__actions ready-picks"><button type="button" class="btn btn--ghost btn--small" data-pick="all">Select all</button><button type="button" class="btn btn--ghost btn--small" data-pick="none" aria-label="Clear selection">Clear</button>${onlyBox}<button type="button" class="btn btn--green ready-picks__go" data-go${chosen.length ? '' : ' disabled'}>Mark ${chosen.length} ${chosen.length === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) ready</button></div>
-      <table class="admin-table cards order-cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th>${orderHead(['title', 'code', 'publisher', 'distributor', 'out', 'customers', 'store', 'copies'], { named: true })}</tr></thead>
+      <table class="admin-table cards order-cards"><thead><tr><th scope="col"><span class="visually-hidden">Ready</span></th>${orderHead(['title', 'publisher', 'distributor', 'out', 'customers', 'store', 'copies'], { named: true })}</tr></thead>
       <tbody>${list.map((r) => `<tr>
         <td class="card-lead"><input type="checkbox" data-item="${r.item.id}" aria-label="Ready: ${esc(itemName(r.item))}"${picked.has(r.item.id) ? ' checked' : ''}${coming(r) ? '' : ' disabled title="Nothing is coming for this title: no reservations or store copies on order"'}>
         </td>
-        <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
+        ${titleCell(r.item, r.item.id, itemName(r.item))}
         ${aboutCells(r.item, distributorName(r.item.distributor ?? null))}
         <td class="nowrap card-label">${r.item.release_date ? fmtDate(r.item.release_date, { month: 'short', day: 'numeric' }) : ''}</td>
         <td class="center card-key card-label">${r.copies ? peopleBtn(r.item.id, r.copies, 'data-waiting') : '–'}</td>
@@ -858,9 +858,9 @@ async function renderToOrder(body) {
         <div class="fold__body">
 ${rows.length ? `        <div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ordered title="${sentAny ? 'After you send the changes to the distributor: records each title’s new total as sent' : 'After you place this cutoff’s order with the distributor'}">${sentAny ? `Mark ${ordinal(rows.length, 'title', 'titles')} ordered` : `Mark ${copies} ${copies === 1 ? 'copy' : 'copies'} ordered`}</button></div>
         <table class="admin-table cards cards--slim order-cards" data-to-order>
-          <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent', 'change'] : [])])}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
+          <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent', 'change'] : [])])}<th scope="col"><span class="visually-hidden">Not ordering</span></th></tr></thead>
           <tbody>${rows.map((r) => `<tr>
-            <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
+            ${titleCell(r, r.item_id, itemName(r), { pill: movedPill(r) })}
             ${aboutCells(r, distributorName(r.distributor))}
             <td class="center card-key card-label">${customersCell(r, 'all')}
             </td>
@@ -872,9 +872,9 @@ ${rows.length ? `        <div class="admin-actions toorder__actions"><button cla
             </tr>`).join('')}</tbody>
         </table>
 ` : ''}        ${ordered.length ? `${rows.length ? '<h3 class="mt-16 mb-8">Already ordered</h3>' : ''}<table class="admin-table cards cards--slim order-cards">
-          <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent'] : [])])}</tr></thead>
+          <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sentAny ? ['sent'] : [])])}</tr></thead>
           <tbody>${ordered.map((r) => `<tr>
-            <td class="card-title">${titleLink(r.item_id, itemName(r))}${movedPill(r)}</td>
+            ${titleCell(r, r.item_id, itemName(r), { pill: movedPill(r) })}
             ${aboutCells(r, distributorName(r.distributor))}
             <td class="center card-key card-label">${customersCell(r, 'past')}</td>
             <td class="center card-key card-label">${storeCell(r)}</td>
@@ -1149,9 +1149,9 @@ async function loadPastCutoff(d) {
     ].filter(Boolean).join(', ');
     out.innerHTML = rows.length
       ? `<table class="admin-table past-table cards order-cards">
-        <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col">Status</th></tr></thead>
+        <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col">Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
-          <td class="card-title">${titleLink(r.item_id, itemName(r))}</td>
+          ${titleCell(r, r.item_id, itemName(r))}
           ${aboutCells(r, distributorName(r.distributor))}
           <td class="center card-key card-label">${customersCell(r, 'past')}</td>
           <td class="center card-key card-label">${r.shop_copies || '–'}</td>
@@ -1543,9 +1543,9 @@ async function renderReorders(body) {
   const ordinal = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   const table = (rows, { action }) => `<table class="admin-table cards cards--slim order-cards">
-      <thead><tr>${orderHead(['title', 'code', 'publisher', 'distributor', 'customers', 'store', 'copies'])}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
+      <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies'])}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
-        <td class="card-title">${titleLink(r.item.id, itemName(r.item))}</td>
+        ${titleCell(r.item, r.item.id, itemName(r.item))}
         ${aboutCells(r.item, distributorName(r.item.distributor ?? null))}
         <td class="center card-key card-label">${r.copies - r.shelf ? peopleBtn(r.item.id, r.copies - r.shelf, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '–'}</td>
         <td class="center card-key card-label">${r.shelf || '–'}</td>
