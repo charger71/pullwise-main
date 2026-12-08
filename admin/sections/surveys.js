@@ -41,7 +41,7 @@ export async function mount(el, ctx) {
     </div>
     ${hintFold('Customers answer without signing in, at the survey\'s link. Only an open survey can be answered. Link to it from a news post, the Dashboard announcement or a custom page.')}
     <div class="admin-tabs" role="tablist">
-      <button type="button" class="admin-tab" role="tab" data-status="all">All</button>
+      <button type="button" class="admin-tab" role="tab" data-status="all">All Surveys</button>
       <button type="button" class="admin-tab" role="tab" data-status="open">Open <span class="admin-tab__badge" data-open-count hidden></span></button>
       <button type="button" class="admin-tab" role="tab" data-status="closed">Closed</button>
     </div>

@@ -88,7 +88,7 @@ export async function mount(el, { sb, arg = '' }) {
       Leave <strong>Forward through our site</strong> on and you can change where the code goes later, even after it’s printed.
       Turn it off for a code that holds the address itself (simpler, but it can’t be changed once printed).`)}
     <div class="admin-tabs" role="tablist">
-      <button type="button" class="admin-tab" role="tab" data-qrtab="all">All</button>
+      <button type="button" class="admin-tab" role="tab" data-qrtab="all">All QR Codes</button>
       <button type="button" class="admin-tab" role="tab" data-qrtab="forward">Forwarding</button>
       <button type="button" class="admin-tab" role="tab" data-qrtab="direct">Direct</button>
     </div>

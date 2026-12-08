@@ -53,8 +53,7 @@
   --z-raised: 3;         /* above neighbouring content (editor image tools, a dialog's action bar) */
   --z-sticky: 5;         /* sticky bars and headers inside the page */
   --z-header: 10;        /* the admin header */
-  --menu-top: 0px;       /* how far down the page title is: admin.js sets it, to put the menu button beside the title */
-  --z-menu: 11;          /* the section menu's button and panel, over the header they scroll into */
+  --z-menu: 11;          /* the section menu's button, in the header, and its panel */
   --z-float: 100;        /* toasts and the update banner */
   --z-busy: 9998;        /* the loading dimmer; its spinner sits one above */
   --shadow-hover: 0 2px 4px rgb(0 0 0 / .08), 0 8px 20px rgb(0 0 0 / .1);   /* a button lifted under the pointer */

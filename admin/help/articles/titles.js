@@ -12,7 +12,7 @@ Your own changes (shop price, status, category, staff pick, hidden) are never ov
 
 ## The tabs
 
-- **All**: search and filter everything.
+- **All Titles**: search and filter everything.
 - **FOC This Week**: titles whose order cutoff is this week. From Wednesday it becomes **FOC Next Week**.
 - **Out This Week**: what releases this Wednesday.
 

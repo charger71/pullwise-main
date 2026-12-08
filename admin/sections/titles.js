@@ -55,7 +55,7 @@ export async function mount(el, ctx) {
     </div>
     ${hintFold(`Every comic, book and product the shop sells. <strong>All</strong> lists everything, the FOC tab shows titles whose final order cutoff is this week (or next week, once this week’s has passed), and <strong>Out This Week</strong> shows what releases this week. Search and filter to narrow the list, then open a title to change its price, status, category or badges. Most titles arrive by import; add one here for anything else.${IS_CATALOG ? '' : ' New and changed titles come in from the master catalog every hour; <strong>Sync now</strong> brings them in straight away.'}${IS_CATALOG ? ' <strong>Export CSV</strong> saves every title the tab and filters are showing, across all pages, in the order shown.' : ''}`)}
     <div class="admin-tabs" role="tablist">
-      <button type="button" class="admin-tab" role="tab" data-weektab="all">All</button>
+      <button type="button" class="admin-tab" role="tab" data-weektab="all">All Titles</button>
       <button type="button" class="admin-tab" role="tab" data-weektab="foc">${focTabLabel()}</button>
       <button type="button" class="admin-tab" role="tab" data-weektab="release">Out This Week</button>
     </div>

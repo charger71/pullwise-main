@@ -30,7 +30,7 @@ export const WALKTHROUGHS = [
     video: true,
     start: '#dashboard',
     steps: [
-      { say: 'This is the staff admin. The button beside the title opens the menu, with every screen.', click: '.admin-nav__toggle', shot: 'admin-overview' },
+      { say: 'This is the staff admin. The button at the top left opens the menu, with every screen.', click: '.admin-nav__toggle', shot: 'admin-overview' },
       { say: 'Screens are grouped: Pull List, Website, and Utilities for owners.', point: '.admin-nav__title:has-text("Website")' },
       { press: 'Escape' },
       { say: 'Every screen has a ? beside its title. It explains what the screen does.', click: HINT, shot: 'how-this-works' },

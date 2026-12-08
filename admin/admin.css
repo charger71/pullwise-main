@@ -5,7 +5,14 @@
 .admin-header .brand__name { color: var(--brand-accent); }
 .admin-header__user { display: flex; align-items: center; gap: var(--sp-12); font-size: var(--fs-ui); }
 /* Header search: one wide box between the shop name and the account menu (search.js). Results drop down under it. */
-.admin-search { position: relative; flex: 1 1 auto; min-width: 0; max-width: 40rem; margin: 0 auto; }
+.admin-search-group { display: flex; flex: 1 1 auto; min-width: 0; max-width: 43rem; margin: 0 auto; }
+.admin-search-group:has(> .admin-search[hidden]) { display: none; } /* signed out */
+.admin-search { position: relative; flex: 1 1 auto; min-width: 0; }
+/* The storefront link, joined to the left end of the search box. */
+.admin-store { display: grid; place-items: center; flex: none; width: var(--tap); border-radius: var(--radius) 0 0 var(--radius); background: var(--tab-bg); color: var(--ink); }
+.admin-store:hover { background: var(--brand-accent); color: var(--on-accent); }
+.admin-store:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.admin-store + .admin-search input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .admin-search[hidden] { display: none; }
 .admin-search input { padding-left: var(--sp-40); padding-right: var(--sp-40); border-color: transparent; font-size: var(--fs-base); }
 .admin-search input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -235,20 +242,21 @@
 .admin-nav a:hover { background: var(--hover-bg); color: var(--ink); }
 .admin-nav a[aria-current='page'], .admin-nav a[aria-current='page']:hover { background: var(--brand-accent); color: var(--on-accent); }
 .admin-nav__grid, .admin-nav__title, .admin-nav__shade { display: none; } /* desktop only: below */
-/* Desktop: the page is full width. The menu is one button left of the page title (placed by admin.js, --menu-top), which
-   opens every section in columns over the page. Being sticky, the button scrolls up into the header and stays there. */
+@media (max-width: 899px) { .admin-wide:has(#app:not([hidden])) .brand { display: none; } } /* the menu button under the header names the section */
+/* Desktop: the page is full width. The menu is one button at the left of the header, which opens every section in columns
+   over the page. It belongs to the layout below the header (phones show it there), so it is pulled up into the bar and
+   sticks there as the page scrolls; the open section's name (.brand) leaves room for it. */
 @media (min-width: 900px) {
   .admin-wide .container { max-width: none; padding-inline: var(--sp-24); }
   .admin-layout > * { grid-area: 1 / 1; }
-  .admin-nav { position: sticky; top: calc((var(--header-h) - var(--tap)) / 2); z-index: var(--z-menu); align-self: start; justify-self: start; margin-top: var(--menu-top); }
-  .admin-section h1 { min-height: var(--tap); padding-left: calc(var(--tap) + var(--sp-14)); align-content: center; }
-  .admin-title-row > h1 { margin-right: auto; }
-  .admin-section:not(:has(h1)) { padding-top: calc(var(--tap) + var(--sp-16)); } /* still loading, or an error: below the button */
-  .brand { transition: padding-left var(--dur); }
-  .admin-header.has-menu .brand { padding-left: calc(var(--tap) + var(--sp-14)); } /* the button has scrolled into the header */
+  .admin-nav { position: sticky; top: calc((var(--header-h) - var(--tap)) / 2); z-index: var(--z-menu); align-self: start; justify-self: start; margin-top: calc(-1 * (var(--sp-24) + (var(--header-h) + var(--tap)) / 2)); }
+  .admin-wide:has(#app:not([hidden])) .brand { flex: none; min-width: 14rem; padding-left: calc(var(--tap) + var(--sp-14)); }
+  .admin-wide:has(#app:not([hidden])) .brand__name { font-size: var(--fs-lg); }
 
   .admin-nav__toggle { position: relative; z-index: var(--z-raised); justify-content: center; width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow); transition: transform var(--dur-press), background-color var(--dur), color var(--dur); }
-  .admin-nav__toggle:hover, .admin-nav__toggle[aria-expanded='true'] { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--on-accent); }
+  .admin-wide .admin-nav__toggle { background: transparent; border-color: currentColor; color: var(--header-fg); box-shadow: none; }
+  .admin-wide .admin-nav__toggle:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  .admin-nav .admin-nav__toggle:hover, .admin-nav .admin-nav__toggle[aria-expanded='true'] { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--on-accent); }
   .admin-nav__toggle:active { transform: scale(.9); }
   .admin-nav__icon { display: none; }
   .admin-nav__toggle [data-nav-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -262,7 +270,7 @@
 
   /* The panel: Overview (the items outside a group) in the first column, then a column per group. */
   #admin-nav-list {
-    position: absolute; z-index: var(--z-raised); top: calc(100% + var(--sp-10)); left: 0; display: grid; grid: repeat(4, auto) 1fr / auto-flow minmax(180px, 250px); gap: 0; width: max-content;
+    position: absolute; z-index: var(--z-raised); top: calc(100% + var(--sp-16)); left: 0; display: grid; grid: repeat(4, auto) 1fr / auto-flow minmax(180px, 250px); gap: 0; width: max-content;
     max-width: calc(100vw - 2 * var(--sp-24)); max-height: calc(100vh - var(--header-h) - var(--sp-24)); overflow-y: auto; margin: 0; padding: var(--sp-16) var(--sp-4);
     background: var(--surface); border: var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
     visibility: hidden; opacity: 0; transform: scale(.6, .4); transform-origin: 0 0; transition: transform var(--dur-menu), opacity var(--dur), visibility var(--dur-menu);
@@ -992,7 +1000,6 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
   .admin-main { padding: 0; max-width: none; }
   .admin-layout { display: block; }
   .admin-title-row { margin-bottom: var(--sp-4); }
-  .admin-section h1 { padding-left: 0; }
   .survey-q { break-inside: avoid; }
   .survey-q h3 { break-after: avoid; }
   .survey-bars { max-width: none; }

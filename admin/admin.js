@@ -63,7 +63,6 @@ async function start() {
   sb = await db();
   getSettings()
     .then((s) => {
-      $('#admin-shop').textContent = `${s.shop_name} · Staff`;
       shopName = s.shop_name;
       setTitle();
       // Same tab icon as the public site: the favicon, else the logo.
@@ -161,6 +160,7 @@ function lockOut(message) {
   $('#admin-search').hidden = true;
   $('#admin-notice').hidden = true;
   $('#login').hidden = false;
+  setTitle();
   $('#login-error').textContent = message;
 }
 
@@ -183,6 +183,7 @@ async function showApp() {
     $('#admin-user').hidden = false;
     $('#admin-search').hidden = false;
     $('#admin-notice').hidden = !$('#admin-notice').textContent;
+    setTitle();
     return;
   }
   signedInAs = user.id;
@@ -237,6 +238,8 @@ async function showApp() {
 let shopName = '';
 const setTitle = () => {
   const screen = $('#app').hidden ? '' : $('[data-nav-label]')?.textContent.trim();
+  // The header names the open screen; signed out, the shop.
+  $('#admin-shop').textContent = screen || [shopName, 'Staff'].filter(Boolean).join(' · ');
   const unread = unreadChats();
   document.title = `${unread ? `(${unread}) ` : ''}${[screen, 'Staff', shopName].filter(Boolean).join(' · ')}`;
   const total = unread + newSurveyResponses() + newEventSignups();
@@ -345,7 +348,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // The section list opens from the menu button; picking a section, Escape or a click elsewhere closes it. On a desktop
-// the button sits left of the page title and the list opens over the page (admin.css).
+// the button sits in the header and the list opens over the page (admin.css).
 function setNavOpen(open) {
   $('.admin-nav').classList.toggle('is-open', open);
   $('.admin-nav__toggle').setAttribute('aria-expanded', String(open));
@@ -359,20 +362,6 @@ document.addEventListener('keydown', (e) => {
 // The screen already open: choosing it again changes no address, so route() doesn't close the menu.
 $('#admin-nav-list').addEventListener('click', (e) => e.target.closest('a') && setNavOpen(false));
 $('.admin-nav__shade').addEventListener('click', () => setNavOpen(false));
-// Desktop: line the button up with the page title, wherever the screen puts it (some have a Back link above it).
-const placeMenu = () => {
-  const h1 = $$('#section h1').find((h) => h.offsetParent);
-  const top = h1 ? h1.getBoundingClientRect().top - $('.admin-layout').getBoundingClientRect().top : 0;
-  $('.admin-layout').style.setProperty('--menu-top', `${Math.max(0, Math.round(top))}px`);
-  headerMenu();
-};
-// Once the title has scrolled away the button rests in the header: the shop name moves over for it.
-const headerMenu = () => {
-  const bar = $('.admin-header').getBoundingClientRect();
-  $('.admin-header').classList.toggle('has-menu', !$('#app').hidden && $('.admin-nav__toggle').getBoundingClientRect().top < bar.bottom - 1);
-};
-window.addEventListener('scroll', headerMenu, { passive: true });
-new ResizeObserver(placeMenu).observe($('#section'));
 // Skip link: jump past the header and menu to the open screen (a plain #hash would be read as a route).
 $('.skip-link').addEventListener('click', (e) => (e.preventDefault(), ($('#app').hidden ? $('#main') : $('#section')).focus()));
 document.addEventListener('click', (e) => !e.target.closest('.admin-nav') && setNavOpen(false));
@@ -398,7 +387,8 @@ const stackTables = (root) => {
   });
 };
 
-// Pages with tabs show the open tab after the section name in the heading ("Titles > Out this week").
+// The header names the section, so a screen with tabs is headed by its open tab ("Out This Week"). A page about one thing
+// (a customer, a survey) keeps that thing's name.
 const crumbHeading = () => {
   const section = $('#section');
   const h1 = $('h1', section);
@@ -408,10 +398,10 @@ const crumbHeading = () => {
   if (!words) return;
   if (h1.dataset.base === undefined || (words.data !== h1.dataset.shown)) h1.dataset.base = words.data;
   let text = h1.dataset.base;
-  if (tab) {
+  if (tab && text.trim() === $('[data-nav-label]').textContent.trim()) {
     const clone = tab.cloneNode(true);
     clone.querySelectorAll('.admin-tab__badge').forEach((n) => n.remove());
-    text = `${h1.dataset.base} > ${clone.textContent.trim()}`;
+    text = `${clone.textContent.trim()} `; // the space is the gap before the help icon
   }
   if (words.data !== text) words.data = text;
   h1.dataset.shown = text;
@@ -431,7 +421,6 @@ const tidySection = () => {
   decorateTabs($('#section'));
   stackTables($('#section'));
   crumbHeading();
-  placeMenu();
 };
 new MutationObserver(() => {
   if (tidyQueued) return;
