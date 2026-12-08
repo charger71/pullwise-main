@@ -1,8 +1,30 @@
-// The rich text editor (Quill, loaded globally by index.html): toolbars, the picture, table, gallery and columns tools,
-// and reading and writing its HTML. Only the screens that edit page text load this file.
+// The rich text editor (Quill): toolbars, the picture, table, gallery and columns tools, and reading and writing its
+// HTML. Only the screens that edit page text load this file.
 
 import { $, $$, uid, esc, toast, setStatus, solidIcon, openDialog, friendlyError } from './lib.js';
 import { isLibraryFile, uploadImage, libraryFiles, libraryImages } from './images.js';
+
+// Quill comes from a CDN. It loads here rather than in index.html, so only the screens that edit page text wait for it;
+// in index.html it held up every admin page until the CDN answered. A page that already has it (smoke.html) keeps its copy.
+const QUILL_URL = 'https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/';
+if (!globalThis.Quill) await loadQuill();
+
+function loadQuill() {
+  const fetched = (node) =>
+    new Promise((resolve, reject) => {
+      node.onload = resolve;
+      // friendlyError shows a message starting "Please" as it is, on the screen's "Couldn’t open this section".
+      node.onerror = () => reject(new Error('Please check your internet connection and reload the page: the text editor didn’t load.'));
+    });
+  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${QUILL_URL}quill.snow.css` });
+  // Before the admin's own stylesheets, so their editor rules still win.
+  const first = document.head.querySelector('link[rel="stylesheet"][href$="base.css"]');
+  first ? first.before(css) : document.head.prepend(css);
+  const js = Object.assign(document.createElement('script'), { src: `${QUILL_URL}quill.js` });
+  const loaded = Promise.all([fetched(css), fetched(js)]);
+  document.head.append(js);
+  return loaded;
+}
 
 // Text and highlight colors staff can pick (kept small so pages stay on-brand).
 const TEXT_COLORS = ['#161616', '#5b5b5b', '#c8102e', '#a4001d', '#16723a', '#1a5fff', '#7a3fb0', '#b35900'];

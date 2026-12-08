@@ -1,6 +1,8 @@
 /* Staff admin: base styles (light theme). The public site has its own dark theme in css/site.css;
    this file is the part of the old shared stylesheet the admin actually uses.
    admin.css builds on it. */
+/* The heading font, from the same file the storefront uses (no Google Fonts request holding up the first paint). */
+@font-face { font-family: 'Archivo Black'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/archivo-black-latin.woff2) format('woff2'); }
 :root {
   --brand-primary: #c8102e;
   --brand-accent: #ffd100;
