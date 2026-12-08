@@ -18,6 +18,7 @@
 //  * /manifest.webmanifest is the shop's installable pull list app (app.html), under its name, icon and colors;
 //    app.<shop domain> forwards to that app on the shop's main domain. Only shops marked "app": true in shops.json
 //    have it: for the rest /app forwards to the account page and the manifest is a 404.
+//  * /admin/ loads its scripts and styles from /_v/<fingerprint>/…, which browsers may keep for a year (worker/asset-version.js).
 //  * Everything else is the static file as is. A domain that isn't in shops.json gets the plain files, which
 //    run in demo mode.
 
@@ -30,6 +31,7 @@ import { CATALOG_IMPORT_PATH, catalogImport } from './catalog-import.js';
 import { MEDIA_UPLOAD_PATH, MEDIA_SERVE_PATH, STORAGE_SERVE_PATH, EMAIL_LOGO_PATH, UNSUBSCRIBE_PATH, ASSET_LINKS_PATH, assetLinks, findShop, hasApp, NO_APP_PATH, appRedirect, appManifest, appSplash, configJs, fileOf, PAGE_SLUGS, NOT_FOUND_FILE, customSlugOf, customPageSlug, postSlugOf, pageTitle, headTags, hero, bodyLayoutAttrs, sitemapXml, robotsTxt, SITEMAP_MAX_POSTS, SITEMAP_MAX_EVENTS, siteUrl, seriesPreview, seriesPreviewTags } from './shop-page.js';
 import { seriesKeyIn, seriesLink } from '../js/follow-link.js';
 import { unusedDefaultPreloads } from '../js/theme-vars.js';
+import { unversioned, versionedResponse, isAdminPage, versionAdminPage } from './asset-version.js';
 
 const CACHE_SECONDS = 60;
 const FETCH_TIMEOUT_MS = 3000;
@@ -56,91 +58,111 @@ function wholeFile(request) {
 
 export default {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const shop = findShop(SHOPS.shops, url.hostname);
-    if (!shop) {
-      const app = appRedirect(SHOPS.shops, url.hostname);
-      // Temporary for a shop without the app, so turning it on later isn't stuck behind a browser's cached redirect.
-      return app ? Response.redirect(app, app.endsWith(NO_APP_PATH) ? 302 : 301) : env.ASSETS.fetch(request);
-    }
-    if (url.pathname === MEDIA_UPLOAD_PATH) return mediaUpload(request, shop, env);
-    if (url.pathname.startsWith(MEDIA_SERVE_PATH)) return mediaServe(request, env);
-    if (url.pathname.startsWith(STORAGE_SERVE_PATH)) return mediaFromStorage(request, shop, { waitUntil: (p) => ctx.waitUntil(p) });
-    if (url.pathname === EMAIL_LOGO_PATH) return emailLogo(request, (await shopData(shop, ctx))?.settings, { waitUntil: (p) => ctx.waitUntil(p) });
-    if (url.pathname === UNSUBSCRIBE_PATH) return unsubscribeProxy(request, shop);
-    if (url.pathname === BACKUPS_PATH) return backupFiles(request, shop, env);
-    if (url.pathname === CATALOG_IMPORT_PATH && shop.catalog === true) return catalogImport(request, shop, env);
-    if (url.pathname === CATALOG_FEED_PATH && shop.catalog === true) return catalogFeed(request, shop, env, { waitUntil: (p) => ctx.waitUntil(p) });
-    if (url.pathname === '/js/config.js') return config(shop, request, await cachedShopData(shop));
-    if (!hasApp(shop) && url.pathname === '/manifest.webmanifest') return new Response('Not found', { status: 404 }); // nothing to install
-    if (!hasApp(shop) && (url.pathname === '/app' || url.pathname === '/app.html')) return Response.redirect(new URL(NO_APP_PATH, url).href, 302);
-    if (url.pathname === '/manifest.webmanifest') return text(JSON.stringify(appManifest((await shopData(shop, ctx))?.settings)), 'application/manifest+json', request);
-    if (url.pathname === ASSET_LINKS_PATH) {
-      const links = assetLinks(shop);
-      return links ? text(JSON.stringify(links), 'application/json', request) : new Response('Not found', { status: 404 });
-    }
-    if (url.pathname === '/sitemap.xml') {
-      const off = (await shopData(shop, ctx))?.settings?.disabled_pages ?? [];
-      return text(sitemapXml(shop, off, await sitemapData(shop, off)), 'application/xml', request);
-    }
-    if (url.pathname === '/robots.txt') {
-      const res = await env.ASSETS.fetch(new Request(new URL('/robots.txt', url), { method: 'GET' }));
-      return res.ok ? text(robotsTxt(shop, await res.text()), 'text/plain', request) : res;
-    }
-
-    const page = request.method === 'GET' || request.method === 'HEAD';
-    let file = page ? fileOf(url.pathname) : null;
-    let res;
-    if (file) {
-      res = await env.ASSETS.fetch(new Request(request, { headers: wholeFile(request) }));
-    } else {
-      res = await env.ASSETS.fetch(request);
-      if (!page) return res;
-    }
-    // A staff-made page lives at /<slug>: no file by that name, so serve page.html (its script reads the slug from the
-    // address). Unknown, switched-off and not-a-staff-page slugs stay 404.
-    let customSlug = null;
-    if (res.status === 404 && page && customSlugOf(url.pathname)) {
-      const slugHere = customPageSlug(url.pathname, await shopData(shop, ctx));
-      if (slugHere) {
-        const pageRes = await env.ASSETS.fetch(new Request(new URL('/page.html', url), { method: request.method, headers: wholeFile(request) }));
-        if (pageRes.ok) {
-          res = pageRes;
-          file = 'page.html';
-          customSlug = slugHere;
-        }
-      }
-    }
-    // A news post lives at /news/<slug>: serve post.html (its script finds the post), unless News is switched off.
-    if (res.status === 404 && page && postSlugOf(url.pathname) && !((await shopData(shop, ctx))?.settings?.disabled_pages ?? []).includes('news')) {
-      const postRes = await env.ASSETS.fetch(new Request(new URL('/post.html', url), { method: request.method, headers: wholeFile(request) }));
-      if (postRes.ok) {
-        res = postRes;
-        file = 'post.html';
-      }
-    }
-    if (res.status === 404) file = NOT_FOUND_FILE;
-    // Any other page outside the root (admin/ and its style guide) is served as is: the shop's theme uses the same
-    // --brand-* names as the admin's own colors and would paint over them.
-    if (!file) return res;
-    if ((!res.ok && file !== NOT_FOUND_FILE) || !(res.headers.get('Content-Type') ?? '').includes('text/html')) return res;
-
-    const data = await shopData(shop, ctx);
-    if (!data) return res; // Supabase unreachable and nothing cached: the page's own script fills in the details
-    // A series page's name, description and cover, for link previews (they run no script).
-    let series = null;
-    const seriesKey = file === 'series.html' ? seriesKeyIn(url.search) : null;
-    if (seriesKey) {
-      const preview = seriesPreview(await seriesData(shop, seriesKey), data.settings, seriesKey);
-      if (preview) series = { ...preview, tags: seriesPreviewTags(preview, seriesLink(siteUrl(shop), seriesKey)) };
-    }
-    const out = rewrite(res, file, data, shop, customSlug, series);
-    const h = new Headers(out.headers);
-    h.delete('ETag');
-    h.set('Cache-Control', 'no-cache');
-    return new Response(out.body, { status: out.status, headers: h });
+    // /_v/<fingerprint>/admin/admin.js is /admin/admin.js, answered as usual, then marked to be kept (asset-version.js).
+    const versioned = unversioned(new URL(request.url));
+    if (!versioned) return handle(request, env, ctx);
+    const res = await handle(new Request(versioned.url, request), env, ctx);
+    return versionedResponse(res, versioned.url.pathname, versioned.current);
   },
 };
+
+async function handle(request, env, ctx) {
+  const url = new URL(request.url);
+  const shop = findShop(SHOPS.shops, url.hostname);
+  if (!shop) {
+    const app = appRedirect(SHOPS.shops, url.hostname);
+    // Temporary for a shop without the app, so turning it on later isn't stuck behind a browser's cached redirect.
+    return app ? Response.redirect(app, app.endsWith(NO_APP_PATH) ? 302 : 301) : env.ASSETS.fetch(request);
+  }
+  if (url.pathname === MEDIA_UPLOAD_PATH) return mediaUpload(request, shop, env);
+  if (url.pathname.startsWith(MEDIA_SERVE_PATH)) return mediaServe(request, env);
+  if (url.pathname.startsWith(STORAGE_SERVE_PATH)) return mediaFromStorage(request, shop, { waitUntil: (p) => ctx.waitUntil(p) });
+  if (url.pathname === EMAIL_LOGO_PATH) return emailLogo(request, (await shopData(shop, ctx))?.settings, { waitUntil: (p) => ctx.waitUntil(p) });
+  if (url.pathname === UNSUBSCRIBE_PATH) return unsubscribeProxy(request, shop);
+  if (url.pathname === BACKUPS_PATH) return backupFiles(request, shop, env);
+  if (url.pathname === CATALOG_IMPORT_PATH && shop.catalog === true) return catalogImport(request, shop, env);
+  if (url.pathname === CATALOG_FEED_PATH && shop.catalog === true) return catalogFeed(request, shop, env, { waitUntil: (p) => ctx.waitUntil(p) });
+  if (url.pathname === '/js/config.js') return config(shop, request, await cachedShopData(shop));
+  if (!hasApp(shop) && url.pathname === '/manifest.webmanifest') return new Response('Not found', { status: 404 }); // nothing to install
+  if (!hasApp(shop) && (url.pathname === '/app' || url.pathname === '/app.html')) return Response.redirect(new URL(NO_APP_PATH, url).href, 302);
+  if (url.pathname === '/manifest.webmanifest') return text(JSON.stringify(appManifest((await shopData(shop, ctx))?.settings)), 'application/manifest+json', request);
+  if (url.pathname === ASSET_LINKS_PATH) {
+    const links = assetLinks(shop);
+    return links ? text(JSON.stringify(links), 'application/json', request) : new Response('Not found', { status: 404 });
+  }
+  if (url.pathname === '/sitemap.xml') {
+    const off = (await shopData(shop, ctx))?.settings?.disabled_pages ?? [];
+    return text(sitemapXml(shop, off, await sitemapData(shop, off)), 'application/xml', request);
+  }
+  if (url.pathname === '/robots.txt') {
+    const res = await env.ASSETS.fetch(new Request(new URL('/robots.txt', url), { method: 'GET' }));
+    return res.ok ? text(robotsTxt(shop, await res.text()), 'text/plain', request) : res;
+  }
+
+  const page = request.method === 'GET' || request.method === 'HEAD';
+  let file = page ? fileOf(url.pathname) : null;
+  let res;
+  if (page && isAdminPage(url.pathname)) return adminPage(request, env);
+  if (file) {
+    res = await env.ASSETS.fetch(new Request(request, { headers: wholeFile(request) }));
+  } else {
+    res = await env.ASSETS.fetch(request);
+    if (!page) return res;
+  }
+  // A staff-made page lives at /<slug>: no file by that name, so serve page.html (its script reads the slug from the
+  // address). Unknown, switched-off and not-a-staff-page slugs stay 404.
+  let customSlug = null;
+  if (res.status === 404 && page && customSlugOf(url.pathname)) {
+    const slugHere = customPageSlug(url.pathname, await shopData(shop, ctx));
+    if (slugHere) {
+      const pageRes = await env.ASSETS.fetch(new Request(new URL('/page.html', url), { method: request.method, headers: wholeFile(request) }));
+      if (pageRes.ok) {
+        res = pageRes;
+        file = 'page.html';
+        customSlug = slugHere;
+      }
+    }
+  }
+  // A news post lives at /news/<slug>: serve post.html (its script finds the post), unless News is switched off.
+  if (res.status === 404 && page && postSlugOf(url.pathname) && !((await shopData(shop, ctx))?.settings?.disabled_pages ?? []).includes('news')) {
+    const postRes = await env.ASSETS.fetch(new Request(new URL('/post.html', url), { method: request.method, headers: wholeFile(request) }));
+    if (postRes.ok) {
+      res = postRes;
+      file = 'post.html';
+    }
+  }
+  if (res.status === 404) file = NOT_FOUND_FILE;
+  // Any other page outside the root (admin/ and its style guide) is served as is: the shop's theme uses the same
+  // --brand-* names as the admin's own colors and would paint over them.
+  if (!file) return res;
+  if ((!res.ok && file !== NOT_FOUND_FILE) || !(res.headers.get('Content-Type') ?? '').includes('text/html')) return res;
+
+  const data = await shopData(shop, ctx);
+  if (!data) return res; // Supabase unreachable and nothing cached: the page's own script fills in the details
+  // A series page's name, description and cover, for link previews (they run no script).
+  let series = null;
+  const seriesKey = file === 'series.html' ? seriesKeyIn(url.search) : null;
+  if (seriesKey) {
+    const preview = seriesPreview(await seriesData(shop, seriesKey), data.settings, seriesKey);
+    if (preview) series = { ...preview, tags: seriesPreviewTags(preview, seriesLink(siteUrl(shop), seriesKey)) };
+  }
+  const out = rewrite(res, file, data, shop, customSlug, series);
+  const h = new Headers(out.headers);
+  h.delete('ETag');
+  h.set('Cache-Control', 'no-cache');
+  return new Response(out.body, { status: out.status, headers: h });
+}
+
+/** The admin page with its files loaded from the versioned prefix. Asked again on every visit (it is small): it names them. */
+async function adminPage(request, env) {
+  const res = await env.ASSETS.fetch(new Request(request, { headers: wholeFile(request) }));
+  if (!res.ok || !(res.headers.get('Content-Type') ?? '').includes('text/html')) return res;
+  const h = new Headers(res.headers);
+  h.delete('ETag');
+  h.delete('Content-Length');
+  h.set('Cache-Control', 'no-cache');
+  return new Response(request.method === 'HEAD' ? null : versionAdminPage(await res.text()), { status: res.status, headers: h });
+}
 
 function text(body, type, request) {
   const headers = { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': `max-age=${CACHE_SECONDS * 60}` };

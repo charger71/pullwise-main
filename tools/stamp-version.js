@@ -1,8 +1,10 @@
 // Writes admin/version.js: "v<date> · <fingerprint>" shown in the admin footer.
 // The fingerprint is a short hash of every file under admin/, js/ and css/ (except version.js itself), so it
-// changes exactly when the site's code does, however the commit was made. The date is kept from the last
-// stamp until the fingerprint changes. Run by the git pre-commit hook (.githooks/pre-commit), and by the Deploy
-// workflow right before each Worker deploy, so the footer is current even for a commit made without the hook:
+// changes exactly when the site's code does, however the commit was made. The Worker also puts it in the admin's file
+// addresses (/_v/<fingerprint>/…, worker/asset-version.js), so browsers keep those files until the next stamp.
+// The date is kept from the last stamp until the fingerprint changes. Run by the git pre-commit hook
+// (.githooks/pre-commit), and by the Deploy workflow right before each Worker deploy, so the footer is current even for
+// a commit made without the hook:
 //
 //   node tools/stamp-version.js                  # date: today
 //   node tools/stamp-version.js --commit-date    # date: the commit being deployed (the same in every deploy job)
