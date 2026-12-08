@@ -1,12 +1,12 @@
 // QR Codes: create, edit, download (PNG / SVG) and print QR codes (qr_codes table).
 // A code either holds its web address directly, or holds a shop link (go.html?c=<slug>) that forwards to the
 // saved address, so the address can be changed later without reprinting. Drawn in the browser with
-// qrcode-generator (loaded from a CDN on first use).
+// qrcode-generator (loaded from js/vendor on first use).
 
 import { $, $$, esc, must, hintFold, setStatus, toast, solidIcon, friendlyError, loadScript, fmtDate, uid } from '../lib.js';
 import { SITE_URL } from '../../js/config.js';
 
-export const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+export const QR_LIB = new URL('../../js/vendor/qrcode-generator/qrcode.js', import.meta.url).href; // qrcode-generator 1.4.4
 const QUIET = 4; // blank border, in modules, that scanners need
 
 let items = []; // { id|null, slug, el, dirty }

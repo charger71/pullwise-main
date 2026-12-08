@@ -46,7 +46,7 @@ export const debounce = (fn, ms) => {
   return (...a) => (clearTimeout(t), (t = setTimeout(() => fn(...a), ms)));
 };
 
-/** Load a <script> from a CDN, rejecting with `failMessage` if it can't be fetched. */
+/** Load a classic <script> (from js/vendor or a CDN), rejecting with `failMessage` if it can't be fetched. */
 export const loadScript = (src, failMessage) =>
   new Promise((resolve, reject) => {
     const el = Object.assign(document.createElement('script'), { src, async: true, onload: resolve });

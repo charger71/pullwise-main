@@ -277,7 +277,7 @@ async function edit(listEl, id, template = null) {
     </div></section>`;
   window.scrollTo(0, 0);
   $('[data-back]', d).addEventListener('click', back);
-  const quill = makeEditor($('[data-desc]', d), 'body', $('#ev-desc-label', d));
+  const quill = makeEditor($('[data-desc]', d), 'body', $('#ev-desc-label', d), { placeholder: ['Assemble! What’s happening, who it’s for, what to bring…', 'Coming soon to a shop near you: what, who it’s for, what to bring…'] });
   setHtml(quill, ev.description);
   const image = imageField($('[data-image]', d), { folder: 'events', label: 'Photo (optional)', maxSize: 1600 });
   image.set(ev.image_url);

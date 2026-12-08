@@ -149,7 +149,7 @@ export async function mount(el, ctx) {
 // The browser's own QR reader where it has one (Chrome, Android), else jsQR (Safari, iPad).
 // ---------------------------------------------------------------------------
 
-const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const JSQR = new URL('../../js/vendor/jsqr/jsQR.js', import.meta.url).href; // jsQR 1.4.0, kept in the repo
 const canScan = () => !!navigator.mediaDevices?.getUserMedia;
 
 /** The customer a scanned code names: an app pickup link (with or without /pickup), or a bare "#1042". */

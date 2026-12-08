@@ -110,6 +110,8 @@
 .ql-editor { min-height: 90px; max-height: 45vh; overflow-y: auto; }
 .editor--body .ql-editor { min-height: 260px; max-height: 65vh; }
 .editor--cell .ql-editor { min-height: 120px; max-height: 30vh; }
+/* An empty editor's hint (makeEditor's placeholder): the muted text color in both themes, not Quill's fixed grey. */
+.ql-editor.ql-blank::before { color: var(--muted); font-style: normal; }
 .cols-edit__col { margin-bottom: var(--sp-16); }
 .ql-editor .cols { display: grid; grid-template-columns: 1fr; gap: var(--sp-8); margin: var(--sp-12) 0; padding: var(--sp-8); border: 2px dashed var(--field-line); border-radius: var(--radius); cursor: pointer; }
 .ql-editor .cols .col { min-width: 0; padding: var(--sp-6); border: 1px dashed var(--line); border-radius: var(--radius-sm); }

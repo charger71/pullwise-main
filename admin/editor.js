@@ -1,8 +1,30 @@
-// The rich text editor (Quill, loaded globally by index.html): toolbars, the picture, table, gallery and columns tools,
-// and reading and writing its HTML. Only the screens that edit page text load this file.
+// The rich text editor (Quill): toolbars, the picture, table, gallery and columns tools, and reading and writing its
+// HTML. Only the screens that edit page text load this file.
 
 import { $, $$, uid, esc, toast, setStatus, solidIcon, openDialog, friendlyError } from './lib.js';
 import { isLibraryFile, uploadImage, libraryFiles, libraryImages } from './images.js';
+
+// Quill 2.0.3, kept in js/vendor/quill (copied from the npm package's dist/). It loads here rather than in index.html, so
+// only the screens that edit page text wait for it. A page that already has it keeps its copy.
+const QUILL_URL = new URL('../js/vendor/quill/', import.meta.url).href;
+if (!globalThis.Quill) await loadQuill();
+
+function loadQuill() {
+  const fetched = (node) =>
+    new Promise((resolve, reject) => {
+      node.onload = resolve;
+      // friendlyError shows a message starting "Please" as it is, on the screen's "Couldn’t open this section".
+      node.onerror = () => reject(new Error('Please check your internet connection and reload the page: the text editor didn’t load.'));
+    });
+  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${QUILL_URL}quill.snow.css` });
+  // Before the admin's own stylesheets, so their editor rules still win.
+  const first = document.head.querySelector('link[rel="stylesheet"][href$="base.css"]');
+  first ? first.before(css) : document.head.prepend(css);
+  const js = Object.assign(document.createElement('script'), { src: `${QUILL_URL}quill.js` });
+  const loaded = Promise.all([fetched(css), fetched(js)]);
+  document.head.append(js);
+  return loaded;
+}
 
 // Text and highlight colors staff can pick (kept small so pages stay on-brand).
 const TEXT_COLORS = ['#161616', '#5b5b5b', '#c8102e', '#a4001d', '#16723a', '#1a5fff', '#7a3fb0', '#b35900'];
@@ -26,11 +48,52 @@ const TOOLBARS = {
 
 const IMG_ALIGNS = ['left', 'center', 'right'];
 
+// The formats each kind of editor keeps: its toolbar's, and nothing else. Text pasted from Word or another website loses
+// fonts, sizes, code and the like that the toolbar doesn't offer and the storefront doesn't style; its words stay.
+// (The picture's size, alignment and alt text belong to the image itself, not to this list.)
+const FORMATS = {
+  lede: ['bold', 'italic', 'underline', 'link', 'color', 'background', 'blockquote'],
+  cell: ['header', 'bold', 'italic', 'underline', 'link', 'image', 'video', 'divider', 'list', 'align'],
+  body: ['header', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'link', 'image', 'video', 'table', 'table-row', 'table-body', 'table-container', 'divider', 'gallery', 'columns', 'list', 'indent', 'align', 'blockquote'],
+};
+
+// The allow-list keeps a format or drops it; these keep its value to what the toolbar offers. Headings are 2 to 4 (the
+// page title is the H1), and checklists, which the storefront doesn't draw, become bullet lists.
+function toolbarValues(node, delta) {
+  for (const op of delta.ops) {
+    const a = op.attributes;
+    if (a?.header) a.header = Math.min(Math.max(Number(a.header), 2), 4);
+    if (a?.list === 'checked' || a?.list === 'unchecked') a.list = 'bullet';
+  }
+  return delta;
+}
+
+// What an empty editor says, unless the screen gives its own: one of these, picked each time an editor opens.
+const PLACEHOLDERS = {
+  body: ['How would Stan Lee start this…', 'Excelsior! Start typing…', 'Our story begins…', 'It was a dark and stormy issue…'],
+  lede: ['Previously, at the shop…', 'Meanwhile, at the shop…', 'Our tale opens with a sentence or two…'],
+  cell: ['Next panel…', 'Meanwhile, in this column…'],
+};
+/** One of `options` (a string, or a list to pick from at random). */
+const pick = (options) => (Array.isArray(options) ? options[Math.floor(Math.random() * options.length)] : options);
+
+// Indent goes as deep as the storefront styles it (.ql-indent-1 to -3 in css/site.css); text saved deeper shows at 3.
+const MAX_INDENT = 3;
+
 /** Horizontal rule (<hr>) as an editor block, with its own toolbar button. */
 let registered = false;
 function registerFormats() {
   if (registered) return;
   registered = true;
+  const Indent = Quill.import('formats/indent');
+  class ShallowIndent extends Indent.constructor {
+    value(node) {
+      const level = Number([...node.classList].find((c) => /^ql-indent-\d+$/.test(c))?.slice('ql-indent-'.length));
+      return level ? Math.min(level, MAX_INDENT) : undefined;
+    }
+  }
+  const levels = Array.from({ length: MAX_INDENT }, (_, i) => i + 1);
+  Quill.register(new ShallowIndent('indent', 'ql-indent', { scope: Quill.import('parchment').Scope.BLOCK, whitelist: levels }), true);
   const BlockEmbed = Quill.import('blots/block/embed');
   class Divider extends BlockEmbed {
     static blotName = 'divider';
@@ -410,9 +473,10 @@ function editGallery(initial) {
   });
 }
 
-/** Editor inside `el`. `labelEl` gives the editable area its accessible name. */
-export function makeEditor(el, kind = 'body', labelEl = null) {
+/** Editor inside `el`. `labelEl` gives the editable area its accessible name; `placeholder` is what it says while empty. */
+export function makeEditor(el, kind = 'body', labelEl = null, { placeholder: placeholders = PLACEHOLDERS[kind] } = {}) {
   registerFormats();
+  const placeholder = pick(placeholders);
   const handlers = {
     image() {
       const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true });
@@ -479,8 +543,12 @@ export function makeEditor(el, kind = 'body', labelEl = null) {
   };
   const quill = new Quill(el, {
     theme: 'snow',
+    formats: FORMATS[kind],
+    placeholder,
+    bounds: el, // the link box stays inside the editor instead of running off the side of a dialog
     modules: {
       toolbar: { container: TOOLBARS[kind], handlers },
+      clipboard: { matchers: [[Node.ELEMENT_NODE, toolbarValues]] }, // pasted text, and saved text being loaded
       table: kind === 'body',
       // Pasted or dropped pictures are uploaded instead of stored inside the text.
       // (`this` is the uploader module here.)
@@ -495,6 +563,7 @@ export function makeEditor(el, kind = 'body', labelEl = null) {
     quill.root.setAttribute('aria-multiline', 'true');
     quill.root.setAttribute('aria-labelledby', (labelEl.id ||= uid('lbl')));
   }
+  if (placeholder) quill.root.setAttribute('aria-placeholder', placeholder); // Quill's placeholder is drawn by CSS only
   // Name the icon-only toolbar buttons for screen readers and tooltips.
   const names = { bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough', link: 'Link', file: 'Link to a file from Media', image: 'Insert image', video: 'Insert video', table: 'Insert table', divider: 'Divider line', gallery: 'Insert picture gallery', columns: 'Insert columns', blockquote: 'Quote', clean: 'Clear formatting' };
   quill.getModule('toolbar').container.querySelectorAll('button').forEach((b) => {
