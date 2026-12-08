@@ -24,7 +24,7 @@
 // Deploy with:  supabase functions deploy weekly-pull-list --no-verify-jwt
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { build, sections, buildArrival, arrivalSections, buildMessage, asTest, splitClaims, withLocation, buildPickupNotice, addDays } from './email.js';
+import { build, sections, delayedIds, buildArrival, arrivalSections, buildMessage, asTest, splitClaims, withLocation, buildPickupNotice, addDays } from './email.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 // Pictures in mail load from the shop's own domain (SITE_URL), not the shared images domain or Supabase: see worker/media.js.
@@ -93,6 +93,11 @@ const ACTIVE = ['open', 'ordered', 'reordered', 'arrived'];
 const tellCanceled = (l: { canceled_at: string | null; cancel_emailed_at: string | null }) => {
   const age = l.canceled_at ? Date.now() - Date.parse(l.canceled_at) : -1;
   return !l.cancel_emailed_at && age >= 36e5 && age <= 30 * 864e5;
+};
+// A delay is told the same way: once, an hour or more after the date moved, within 30 days (20270427000000_delay_notes.sql).
+const tellDelayed = (l: { delayed_from: string | null; delayed_at: string | null; delay_emailed_at: string | null }) => {
+  const age = l.delayed_at ? Date.now() - Date.parse(l.delayed_at) : -1;
+  return !!l.delayed_from && !l.delay_emailed_at && age >= 36e5 && age <= 30 * 864e5;
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -388,13 +393,14 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
   const from = shop.pull_list_email_from || Deno.env.get('RESEND_FROM');
   const replyTo = shop.email || undefined;
 
-  // Everyone with an email, and all their live pull-list lines.
+  // Everyone with an email, and all their live pull-list lines. A delay noted after this (loadedAt) waits for next week.
+  const loadedAt = new Date().toISOString();
   const customers = await allCustomers(admin, 'id,first_name,name,email,ship_arrivals,email_opt_in,unsubscribe_token,last_emailed_on,home_location_id');
   const lines = new Map<number, unknown[]>();
   for (let offset = 0; ; offset += 1000) {
     const { data, error: lErr } = await admin
       .from('reservations')
-      .select('id,quantity,status,arrived_on,source,created_at,canceled_at,cancel_emailed_at,item:items(title,issue_number,variant,release_date,foc_date,price,series_key,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
+      .select('id,quantity,status,arrived_on,source,created_at,canceled_at,cancel_emailed_at,delayed_from,delayed_at,delay_emailed_at,item:items(title,issue_number,variant,release_date,foc_date,price,series_key,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
       .in('status', [...ACTIVE, 'title_canceled'])
       .not('order.customer_id', 'is', null)
       .order('id')
@@ -403,7 +409,7 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
     for (const l of data) {
       if (l.status === 'title_canceled' && !tellCanceled(l)) continue;
       const id = (l.order as { customer_id: number }).customer_id;
-      lines.set(id, [...(lines.get(id) ?? []), l]);
+      lines.set(id, [...(lines.get(id) ?? []), tellDelayed(l) ? l : { ...l, delayed_from: null }]);
     }
     if (data.length < 1000) break;
   }
@@ -419,7 +425,7 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
     const unsubscribeUrl = forStaff ? `${siteUrl}/account.html` : emailLink(`u=${c.unsubscribe_token}`);
     // Skip links carry the customer's private token, so a staff test or preview gets none.
     const skipUrl = forStaff ? null : (lineId: number) => emailLink(`u=${c.unsubscribe_token}&skip=${lineId}`);
-    return { unsubscribeUrl, canceledIds: sec.canceled.map((e: { id: number }) => e.id), ...build({ customer: c, sections: sec, shop, today, manageUrl: `${siteUrl}/account.html`, unsubscribeUrl, app, skipUrl, siteUrl: SITE, mediaBase: MEDIA_BASE, storageBase: SUPABASE_URL }) };
+    return { unsubscribeUrl, canceledIds: sec.canceled.map((e: { id: number }) => e.id), delayedIds: delayedIds(sec), ...build({ customer: c, sections: sec, shop, today, manageUrl: `${siteUrl}/account.html`, unsubscribeUrl, app, skipUrl, siteUrl: SITE, mediaBase: MEDIA_BASE, storageBase: SUPABASE_URL }) };
   };
 
   if (mode === 'preview' || mode === 'test') {
@@ -480,6 +486,11 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
     if (told.length) {
       const { error: tErr } = await admin.from('reservations').update({ cancel_emailed_at: new Date().toISOString() }).in('id', told).eq('status', 'title_canceled');
       if (tErr) errors.push(`Couldn’t mark ${told.length} canceled titles as told: ${tErr.message}`);
+    }
+    const toldDelays = batch.flatMap(({ mail }, k) => (ok[k] ? mail.delayedIds : []));
+    if (toldDelays.length) {
+      const { error: dErr } = await admin.from('reservations').update({ delay_emailed_at: new Date().toISOString() }).in('id', toldDelays).lte('delayed_at', loadedAt);
+      if (dErr) errors.push(`Couldn’t mark ${toldDelays.length} delayed titles as told: ${dErr.message}`);
     }
     const undelivered = batch.filter((_, k) => !ok[k]);
     failed += undelivered.length;

@@ -64,7 +64,9 @@ const SOURCE_NOTE = { variant: 'all covers', series: 'from a series you follow',
 
 /**
  * Sort a customer's active lines into the email's sections.
- * `lines`: [{ id, quantity, status, arrived_on, source, created_at, item: { title, issue_number, variant, release_date, foc_date, price, cover_url } }]
+ * `lines`: [{ id, quantity, status, arrived_on, source, created_at, delayed_from, item: { title, issue_number, variant, release_date, foc_date, price, cover_url } }]
+ * delayed_from: the release date the customer was last told, on a line whose title has since moved later; the caller
+ * passes it only for delays to tell about now (index.ts tellDelayed). Each such entry gets `delayedFrom` and its `id`.
  * closeDay: the day reservations close (settings reservations_close_day, 0 = Sunday … 6 = Saturday).
  * Returns null when there is nothing worth emailing about.
  */
@@ -96,6 +98,7 @@ export function sections(lines, { today, holdDays = 30, follows = [], closeDay =
       entry.changeBy = changeBy && changeBy >= today ? changeBy : null;
       // A title a follow added this week, still open for changes: the email can offer a one-tap Skip.
       if (l.id && entry.isNew && entry.changeBy && l.status === 'open' && ['series', 'artist'].includes(l.source)) entry.skipId = l.id;
+      if (l.delayed_from && l.item.release_date > l.delayed_from && l.status !== 'reordered') Object.assign(entry, { id: l.id, delayedFrom: l.delayed_from });
       if (l.status !== 'reordered' && l.item.release_date && l.item.release_date <= weekAhead) soon.push(entry);
       else later.push(entry);
     } else if (l.status === 'title_canceled') {
@@ -111,6 +114,9 @@ export function sections(lines, { today, holdDays = 30, follows = [], closeDay =
   canceled.sort(byTitle);
   return { ready, soon, later, canceled, series };
 }
+
+/** The lines whose delay this email tells about, to mark as told once it is sent. */
+export const delayedIds = (sec) => [...sec.soon, ...sec.later].filter((e) => e.delayedFrom && e.id).map((e) => e.id);
 
 /** Discount tier for a series count: { pct, line } where line says what they have and what the next tier needs ('' when no series). */
 export function tierNote(series, tiers) {
@@ -300,11 +306,11 @@ const line = (e, kind) => {
     e.variant,
     e.quantity > 1 && `${e.quantity} copies`,
     kind === 'ready' && e.holdUntil && `held until ${dayLabel(e.holdUntil, { month: 'short', day: 'numeric' })}`,
-    kind !== 'ready' && e.out && `out ${dayLabel(e.out)}`,
+    kind !== 'ready' && e.out && `out ${dayLabel(e.out)}${e.delayedFrom ? ` (delayed from ${dayLabel(e.delayedFrom)})` : ''}`,
     e.changeBy && `change by ${dayLabel(e.changeBy)}`,
     e.note,
   ].filter(Boolean);
-  return { head: e.title + (e.isNew ? '  [NEW]' : ''), bits: bits.join(' · '), isNew: e.isNew };
+  return { head: e.title + (e.isNew ? '  [NEW]' : '') + (e.delayedFrom ? '  [DELAYED]' : ''), bits: bits.join(' · '), isNew: e.isNew };
 };
 
 const SECTION_TITLES = {
@@ -332,7 +338,7 @@ export function build({ customer, sections: sec, shop, today, manageUrl, unsubsc
       .map((e) => {
         const l = line(e, key);
         const skip = skipUrl && e.skipId ? skipUrl(e.skipId) : null;
-        return titleRow(coverCell(e, look, siteUrl, mediaBase, storageBase, showCovers), `<strong>${esc(e.title)}</strong>${e.isNew ? ` <span style="background:${accent};color:#161616;font-size:11px;font-weight:bold;padding:1px 6px;border-radius:3px">NEW</span>` : ''}
+        return titleRow(coverCell(e, look, siteUrl, mediaBase, storageBase, showCovers), `<strong>${esc(e.title)}</strong>${e.isNew ? ` <span style="background:${accent};color:#161616;font-size:11px;font-weight:bold;padding:1px 6px;border-radius:3px">NEW</span>` : ''}${e.delayedFrom ? ` <span class="pw-text" style="border:1px solid ${look.text};border-color:currentColor;color:${look.text};font-size:11px;font-weight:bold;padding:0 5px;border-radius:3px">DELAYED</span>` : ''}
           ${l.bits ? `<br><span class="pw-muted" style="color:${look.muted};font-size:13px">${esc(l.bits)}</span>` : ''}
           ${skip ? `<br><a href="${esc(skip)}" class="pw-text" style="color:${look.text};font-size:13px;font-weight:bold">Skip this one</a> <span class="pw-muted" style="color:${look.muted};font-size:13px">(takes it off your list)</span>` : ''}`, look);
       })
