@@ -29,7 +29,7 @@ export const hasUnsavedChanges = () => busy || pullImportBusy();
 /** SheetJS (ES module) and JSZip (classic script) on first use. */
 async function loadLibs() {
   if (libs) return libs;
-  const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+  const XLSX = await import('../../js/vendor/xlsx/xlsx.mjs'); // SheetJS 0.20.3, kept in the repo
   if (!window.JSZip) {
     await loadScript(new URL('../../js/vendor/jszip/jszip.min.js', import.meta.url).href, 'Couldn’t load the spreadsheet reader'); // JSZip 3.10.1
   }

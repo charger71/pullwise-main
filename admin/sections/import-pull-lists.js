@@ -109,7 +109,7 @@ async function openFile(file) {
   box.innerHTML = `<section class="panel"><h2>${esc(file.name)}</h2><p class="admin-hint" role="status">Reading the file…</p></section>`;
   let sheets;
   try {
-    const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+    const XLSX = await import('../../js/vendor/xlsx/xlsx.mjs'); // SheetJS 0.20.3, kept in the repo
     sheets = readSheets(new Uint8Array(await file.arrayBuffer()), XLSX);
     if (!sheets.length) throw new Error('The file has no rows.');
   } catch (err) {
