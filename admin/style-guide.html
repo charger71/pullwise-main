@@ -423,7 +423,7 @@
 &lt;/div&gt;
 const quill = makeEditor($('[data-body]', el), 'body', $('#p-body-label', el)); // 'lede' for a short intro
 setHtml(quill, saved); … getHtml(quill)</pre>
-            <p class="admin-hint mt-8"><code>makeEditor</code> (editor.js) builds the Quill toolbar, names its icon buttons for screen readers, ties the editor to the label, and adds image, video, table and divider tools. <code>'body'</code> gives a tall editor (<code>editor--body</code>), <code>'lede'</code> a short one (<code>editor--lede</code>). Quill loads from a CDN when editor.js is first imported, so only the screens that edit page text wait for it (never add it to index.html); it isn't live on this page.</p>
+            <p class="admin-hint mt-8"><code>makeEditor</code> (editor.js) builds the Quill toolbar, names its icon buttons for screen readers, ties the editor to the label, and adds image, video, table and divider tools. <code>'body'</code> gives a tall editor (<code>editor--body</code>), <code>'lede'</code> a short one (<code>editor--lede</code>). Quill (kept in <code>js/vendor/quill</code>) loads when editor.js is first imported, so only the screens that edit page text wait for it (never add it to index.html); it isn't live on this page.</p>
           </div>
           <div class="sg-item" data-code>
             <h3>Picture list (Media)</h3>

@@ -4,9 +4,9 @@
 import { $, $$, uid, esc, toast, setStatus, solidIcon, openDialog, friendlyError } from './lib.js';
 import { isLibraryFile, uploadImage, libraryFiles, libraryImages } from './images.js';
 
-// Quill comes from a CDN. It loads here rather than in index.html, so only the screens that edit page text wait for it;
-// in index.html it held up every admin page until the CDN answered. A page that already has it (smoke.html) keeps its copy.
-const QUILL_URL = 'https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/';
+// Quill 2.0.3, kept in js/vendor/quill (copied from the npm package's dist/). It loads here rather than in index.html, so
+// only the screens that edit page text wait for it. A page that already has it keeps its copy.
+const QUILL_URL = new URL('../js/vendor/quill/', import.meta.url).href;
 if (!globalThis.Quill) await loadQuill();
 
 function loadQuill() {
