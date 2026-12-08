@@ -22,7 +22,7 @@ The full steps are in [Placing your order at the cutoff](#help/place-order).
 ## Wednesday: new-release day
 
 1. **Ordering → Received**: tick what came in and mark it **Ready**. Customers see it as ready for pickup, and the "your books are in" email goes out at the times set on [Emails](#help/emails).
-2. Hand books over at the counter, and mark them **picked up** on the customer's pull list or with **Scan pickup code** on Customers.
+2. Hand books over at the counter, and mark them **picked up** on the customer's pull list or with **Pickup Code** on Customers.
 
 See [New-release day: receiving books](#help/receiving).
 
