@@ -10,7 +10,7 @@ New titles arrive every hour from the Pullwise catalog, which brings in the Luna
 
 Your own changes (shop price, status, category, staff pick, hidden) are never overwritten by the catalog, with one exception: when the catalog marks a title **Canceled**, it becomes Canceled in your shop too.
 
-**New This Wednesday** only ever means this week. If a title's release date moves later (the distributor delays it, or you change the date), it goes back to **Pre-Order**, or **Coming Soon** if its order cutoff has passed.
+**New This Wednesday** only ever means this week. If a title's release date moves later (the distributor delays it, or you change the date), it goes back to **Pre-Order**, or **Coming Soon** if its order cutoff has passed. Customers who reserved a title whose date moves later see it marked **Delayed** in their next weekly email.
 
 ## The tabs
 

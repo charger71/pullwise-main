@@ -1,6 +1,6 @@
 // node supabase/functions/weekly-pull-list/email.test.js
 import assert from 'node:assert/strict';
-import { buildMessage, emailLook, sections, build, lastChangeDay, addDays, asTest, splitClaims, withLocation } from './email.js';
+import { buildMessage, emailLook, sections, delayedIds, build, lastChangeDay, addDays, asTest, splitClaims, withLocation } from './email.js';
 
 const today = '2026-10-08'; // a Thursday
 const it = (title, issue, rel, foc, extra = {}) => ({ title, issue_number: issue, release_date: rel, foc_date: foc, variant: null, price: 4.99, ...extra });
@@ -68,6 +68,28 @@ assert.equal(sections([], { today }), null);
   assert.match(both.subject, /1 ready for pickup, 1 coming this week$/);
   assert.ok(both.html.indexOf('Canceled by the publisher (1)') > both.html.indexOf('Coming up ('));
   assert.ok(!/Canceled by/.test(make(lines).html));
+}
+
+// Delayed: the new date with the one they were told, once; only for a later date on a line still to come
+{
+  const d = (id, status, rel, from, extra = {}) => ({ id, quantity: 1, status, source: 'manual', delayed_from: from, item: it(`D${id}`, '1', rel, '2026-09-21'), ...extra });
+  const ls = [
+    d(1, 'ordered', '2026-10-21', '2026-10-14'), // slipped out of this week
+    d(2, 'open', '2026-10-14', '2026-10-09'), // still this week, a few days later
+    d(3, 'ordered', '2026-10-14', '2026-10-21'), // "delayed_from" after the date: not a delay
+    d(4, 'ordered', '2026-10-21', null), // never delayed, or not to tell now
+    d(5, 'reordered', '2026-10-21', '2026-10-14'), // re-orders wait for copies, not a date
+    d(6, 'arrived', '2026-10-21', '2026-10-14', { arrived_on: '2026-10-07' }), // already in
+  ];
+  const ds = sections(ls, { today });
+  assert.deepEqual(delayedIds(ds).sort(), [1, 2]);
+  assert.deepEqual(ds.soon.map((e) => [e.title, e.delayedFrom ?? null]), [['D2 #1', '2026-10-09'], ['D3 #1', null]]);
+  assert.equal(ds.later.find((e) => e.title === 'D1 #1').delayedFrom, '2026-10-14');
+  const m = build({ customer: { first_name: 'Jo' }, sections: ds, shop: { shop_name: 'S', colors: {} }, today, manageUrl: 'https://example.com/account.html', unsubscribeUrl: 'https://example.com/u' });
+  assert.match(m.text, /- D1 #1  \[DELAYED\]\n  out Wed, Oct 21 \(delayed from Wed, Oct 14\)\n/);
+  assert.equal((m.html.match(/>DELAYED<\/span>/g) ?? []).length, 2, 'a tag on each delayed title');
+  assert.ok(m.html.includes('out Wed, Oct 21 (delayed from Wed, Oct 14)'));
+  assert.equal((m.text.match(/delayed from/g) ?? []).length, 2);
 }
 
 const shop = { shop_name: "Main Street Comics", colors: { primary: '#c8102e', accent: '#ffd100' }, street: '1 Main St', city: 'Springfield', region: 'ST', postal_code: '40202', phone: '(502) 555-0100' };
