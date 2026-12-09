@@ -14,7 +14,7 @@ export async function mount(el, { sb }) {
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>Locations</h1>
-      <button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} Add a location</button>
+      <button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} Add a Location</button>
     </div>
     ${hintSlot()}
     <div data-list></div>`;
@@ -48,7 +48,7 @@ function addCard(sb, list, l, { locked, remount }) {
   const dis = locked ? ' disabled' : '';
   const where = [l.street, l.city].filter(Boolean).join(', ');
   el.innerHTML = `
-    <summary class="fold__head"><h2>${l.id ? esc(l.name) : 'New location'}${l.is_default ? '<span class="fold__note">First location</span>' : where ? `<span class="fold__note">${esc(where)}</span>` : ''}</h2></summary>
+    <summary class="fold__head"><h2>${l.id ? esc(l.name) : 'New Location'}${l.is_default ? '<span class="fold__note">First location</span>' : where ? `<span class="fold__note">${esc(where)}</span>` : ''}</h2></summary>
     <div class="fold__body">
     <form novalidate>
       <div class="form-grid form-grid--pairs">
@@ -62,7 +62,7 @@ function addCard(sb, list, l, { locked, remount }) {
       <fieldset class="account-fieldset"${dis}>
         <legend>Hours</legend>
         <div data-hours></div>
-        ${locked ? '' : `<button class="btn btn--add btn--small" type="button" data-add-hours>${solidIcon('add', 16)} Add hours</button>`}
+        ${locked ? '' : `<button class="btn btn--add btn--small" type="button" data-add-hours>${solidIcon('add', 16)} Add Hours</button>`}
       </fieldset>
       <fieldset class="account-fieldset"${dis}>
         <legend>Holiday Hours</legend>

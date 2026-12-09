@@ -102,7 +102,7 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
       if (r.shop_saved && start != null && start !== r.shop_copies)
         parts.push(`<button type="button" class="admin-link-button" data-use-start="${r.item_id}" title="Go back to ${r.series_qty != null ? 'the series’ every-issue number' : 'last issue’s number'}" aria-label="Use ${start} for ${esc(name)}">Use ${start}</button>`);
       if (r.shop_saved && r.shop_copies > 0 && r.series_qty !== r.shop_copies)
-        parts.push(`<button type="button" class="admin-link-button" data-series-set="${r.item_id}" title="Order ${r.shop_copies} store ${r.shop_copies === 1 ? 'copy' : 'copies'} of every new issue in this series" aria-label="Order ${r.shop_copies} of every issue of ${esc(name)}">Every issue</button>`);
+        parts.push(`<button type="button" class="admin-link-button" data-series-set="${r.item_id}" title="Order ${r.shop_copies} store ${r.shop_copies === 1 ? 'copy' : 'copies'} of every new issue in this series" aria-label="Order ${r.shop_copies} of every issue of ${esc(name)}">Every Issue</button>`);
     }
     return parts.join(' · ');
   }

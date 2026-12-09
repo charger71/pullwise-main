@@ -46,7 +46,7 @@ export function showPickupFull(card, opener) {
   const name = card.querySelector('.app-pickup__name')?.textContent ?? '';
   const code = card.querySelector('.app-pickup__code')?.textContent ?? '';
   dialog.innerHTML = `
-    <h2 id="pickup-full-h" class="visually-hidden">Pickup code</h2>
+    <h2 id="pickup-full-h" class="visually-hidden">Pickup Code</h2>
     <div class="pickup-full__qr"></div>
     <p class="pickup-full__name"></p>
     <p class="pickup-full__code"></p>

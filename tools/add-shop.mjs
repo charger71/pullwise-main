@@ -95,7 +95,7 @@ export function authConfig(domains, resend = {}) {
     external_email_enabled: true,
     mailer_subjects_magic_link: 'Your sign-in link',
     mailer_templates_magic_link_content:
-      '<h2>Sign in</h2><p><a href="{{ .ConfirmationURL }}">Tap here to sign in</a></p>' +
+      '<h2>Sign In</h2><p><a href="{{ .ConfirmationURL }}">Tap here to sign in</a></p>' +
       '<p>Or type this code on the sign-in page: <strong>{{ .Token }}</strong></p>' +
       '<p>If you didn’t ask to sign in, you can ignore this email.</p>',
   };

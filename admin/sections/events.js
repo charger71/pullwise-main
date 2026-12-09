@@ -75,7 +75,7 @@ function showList(el) {
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>Events</h1>
-      <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New event</button>
+      <button class="btn btn--add" type="button" data-new>${solidIcon('add', 18)} New Event</button>
     </div>
     ${hintFold('Events show on the website’s Events page. <strong>Upcoming</strong> lists what’s ahead and <strong>Past</strong> the ones that are over; open one to edit it. <strong>Calendar</strong> shows a month at a time: drag an event to another day to move it. <strong>Event Signups</strong> lists everyone who signed up for an event, and new signups carry a badge until you’ve seen them.')}
     <div class="admin-tabs" role="tablist">
@@ -167,7 +167,7 @@ async function loadCalendar(el) {
       <h2 class="admin-cal__title">${esc(title)}</h2>
       <button class="btn btn--ghost btn--small" type="button" data-cal-month="1" aria-label="Next month">Next →</button>
     </div>
-    <p class="admin-cal__today"><button class="btn btn--ghost btn--small" type="button" data-cal-month="0">This month</button></p>
+    <p class="admin-cal__today"><button class="btn btn--ghost btn--small" type="button" data-cal-month="0">This Month</button></p>
     <ul class="admin-cal__weekdays" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<li>${w}</li>`).join('')}</ul>
     <ol class="admin-cal__grid">${cells.join('')}</ol>
     <p class="admin-hint">${rows.length ? '' : 'No events this month. '}Drag an event to another day to move it; its time stays the same. Press + on a day to add one.</p>
@@ -238,10 +238,10 @@ async function edit(listEl, id, template = null) {
   const d = listEl;
   const back = () => showList(listEl);
   d.innerHTML = `
-    <p class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-back>← Back to events</button>
-      ${id && ev.signup_enabled ? '<button class="btn btn--blue btn--small" type="button" data-signups>View signups</button>' : ''}
-      ${id ? `<button class="btn btn--ghost btn--small" type="button" data-copy-event>Copy event</button>` : ''}
-      ${id ? (ev.cancelled_at ? '<button class="btn btn--green btn--small" type="button" data-restore>Restore event</button>' : '<button class="btn btn--ghost btn--small" type="button" data-cancel-event>Cancel event</button>') : ''}</p>
+    <p class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-back>← Back to Events</button>
+      ${id && ev.signup_enabled ? '<button class="btn btn--blue btn--small" type="button" data-signups>View Signups</button>' : ''}
+      ${id ? `<button class="btn btn--ghost btn--small" type="button" data-copy-event>Copy Event</button>` : ''}
+      ${id ? (ev.cancelled_at ? '<button class="btn btn--green btn--small" type="button" data-restore>Restore Event</button>' : '<button class="btn btn--ghost btn--small" type="button" data-cancel-event>Cancel Event</button>') : ''}</p>
     ${ev.cancelled_at ? '<p class="notice" role="status">This event is cancelled. It still shows on the calendar marked Cancelled, and signups are closed.</p>' : ''}
     <h1>${id ? 'Edit Event' : 'New Event'}</h1>
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Event Details</h2></div><div class="fold__body">
@@ -266,13 +266,13 @@ async function edit(listEl, id, template = null) {
         <div class="field"><label for="ev-cap">Spots available (optional)</label><input id="ev-cap" name="signup_capacity" type="number" min="1" max="1000" value="${esc(ev.signup_capacity)}"><p class="field__hint">Counts people, not signups. Leave blank for no limit. Reminders go out about 24 hours before the event starts (between 8am and 8pm), once, and only when the box above is checked.</p></div>
       </div>
       <div class="admin-actions sticky-actions">
-        <button class="btn btn--primary" type="submit">${id ? 'Save' : 'Add event'}</button>
-        ${id && ev.series_id ? '<button class="btn btn--ghost" type="submit" data-apply-later>Save + future dates</button>' : ''}
+        <button class="btn btn--primary" type="submit">${id ? 'Save' : 'Add Event'}</button>
+        ${id && ev.series_id ? '<button class="btn btn--ghost" type="submit" data-apply-later>Save + Future Dates</button>' : ''}
         ${id ? `<button class="btn btn--danger" type="button" data-delete>${solidIcon('trash', 16)} Delete</button>` : ''}
-        ${id && ev.series_id ? `<button class="btn btn--danger" type="button" data-delete-later>${solidIcon('trash', 16)} Delete + future dates</button>` : ''}
+        ${id && ev.series_id ? `<button class="btn btn--danger" type="button" data-delete-later>${solidIcon('trash', 16)} Delete + Future Dates</button>` : ''}
         <span class="admin-status" role="status"></span>
       </div>
-      ${id && ev.series_id ? '<p class="field__hint">This event is part of a repeating series. Save changes this date only; “Save + future dates” carries the details, photo, signup settings and time of day to every future date; each date keeps its own signups.</p>' : ''}
+      ${id && ev.series_id ? '<p class="field__hint">This event is part of a repeating series. Save changes this date only; “Save + Future Dates” carries the details, photo, signup settings and time of day to every future date; each date keeps its own signups.</p>' : ''}
     </form>
     </div></section>`;
   window.scrollTo(0, 0);
@@ -485,7 +485,7 @@ async function showSignups(el, ev) {
   const rows = await fetchAll(() => sb.from('event_signups').select('*').eq('event_id', ev.id).order('created_at').order('id'));
   const people = rows.reduce((n, r) => n + r.party_size, 0);
   el.innerHTML = `
-    <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to event</button></p>
+    <p><button class="btn btn--ghost btn--small" type="button" data-back>← Back to Event</button></p>
     <h1>Signups: ${esc(ev.title)}</h1>
     <p>${rows.length} signup${rows.length === 1 ? '' : 's'}, ${people} ${people === 1 ? 'person' : 'people'}${ev.signup_capacity ? ` of ${ev.signup_capacity} spots` : ''}.</p>
     <div data-signups-view>${rows.length ? signupsTable(rows) : '<p class="empty">No one has signed up yet.</p>'}</div>`;

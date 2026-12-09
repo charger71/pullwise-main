@@ -239,7 +239,7 @@ function helpLink(btn) {
   const topic = screen && screen !== 'help' ? topicForScreen(screen) : null;
   if (!topic) return '';
   const video = topic.video && CAPTURED.videos.includes(topic.video);
-  return `<p class="help-link"><a class="btn btn--ghost btn--small" href="#help/${esc(topic.id)}" data-help-link>Open the full guide${video ? ' and video' : ''} →</a></p>`;
+  return `<p class="help-link"><a class="btn btn--ghost btn--small" href="#help/${esc(topic.id)}" data-help-link>Open the Full Guide${video ? ' and Video' : ''} →</a></p>`;
 }
 const hintTitle = (from) => from.closest?.('dialog')?.querySelector('.dialog__head h2') ?? (from.closest?.('#section') ?? document).querySelector('h1');
 function hintButton(title, html) {
@@ -248,11 +248,11 @@ function hintButton(title, html) {
     btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'icon-btn icon-btn--hint';
-    btn.setAttribute('aria-label', 'How this works');
-    btn.title = 'How this works';
+    btn.setAttribute('aria-label', 'How This Works');
+    btn.title = 'How This Works';
     btn.innerHTML = HINT_ICON;
     btn.addEventListener('click', () => {
-      const d = openDialog('How this works', `<p class="admin-hint">${HINT_TEXT.get(btn).join('</p><p class="admin-hint">')}</p>${helpLink(btn)}`);
+      const d = openDialog('How This Works', `<p class="admin-hint">${HINT_TEXT.get(btn).join('</p><p class="admin-hint">')}</p>${helpLink(btn)}`);
       d.querySelector('[data-help-link]')?.addEventListener('click', () => d.close());
     });
     title.append(' ', btn);
@@ -337,7 +337,7 @@ export function mountEmailForm(box, { to, name = '', customerId = null }) {
         <p class="field__hint">Sent from the shop address with the shop logo on top. Replies come to the shop email, which also gets a copy.</p></div>
       <p class="admin-status" role="status"></p>
       <div class="admin-actions">
-        <button class="btn btn--primary" type="submit">Send email</button>
+        <button class="btn btn--primary" type="submit">Send Email</button>
         <a class="field__hint" href="mailto:${esc(to)}">Use my own mail app instead</a>
       </div>
     </form>`;
@@ -382,7 +382,7 @@ export function openEmailDialog({ to, name = '', customerId = null }) {
         <p class="field__hint">Sent from the shop address with the shop logo on top. Replies come to the shop email, which also gets a copy.</p></div>
       <p class="admin-status" role="status" data-em-status></p>
       <div class="admin-actions">
-        <button class="btn btn--primary" type="submit">Send email</button>
+        <button class="btn btn--primary" type="submit">Send Email</button>
         <button class="btn btn--ghost" type="button" data-em-cancel>Cancel</button>
         <a class="field__hint" href="mailto:${esc(to)}">Use my own mail app instead</a>
       </div>

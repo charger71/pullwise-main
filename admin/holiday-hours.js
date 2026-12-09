@@ -14,7 +14,7 @@ export const HOLIDAY_HINT = `Dates when you keep different hours or are closed, 
  */
 export function holidayEditor(box, list, { locked = false, onChange = () => {} } = {}) {
   box.innerHTML = `<div data-holiday-rows></div>
-    ${locked ? '' : `<button class="btn btn--add btn--small mt-14" type="button" data-add-holiday>${solidIcon('add', 16)} Add a date</button>`}
+    ${locked ? '' : `<button class="btn btn--add btn--small mt-14" type="button" data-add-holiday>${solidIcon('add', 16)} Add a Date</button>`}
     <p class="field__hint">${HOLIDAY_HINT}</p>`;
   const rows = $('[data-holiday-rows]', box);
   futureHolidays(list, shopToday()).forEach((h) => addRow(rows, h, locked, onChange));

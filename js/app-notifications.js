@@ -105,7 +105,7 @@ export async function setupNotifications(host, sb, customer) {
     if (state === 'off') {
       return shell(`
         <p class="field__hint">Get a notification on this ${iPhone() ? 'iPhone' : 'device'} when your books are ready for pickup.</p>
-        <button class="btn btn--primary" type="button" data-push-on>Turn on notifications</button>`);
+        <button class="btn btn--primary" type="button" data-push-on>Turn On Notifications</button>`);
     }
     shell(`
       <p class="push-on"><span aria-hidden="true">✓</span> Notifications are on for this device.</p>
@@ -115,8 +115,8 @@ export async function setupNotifications(host, sb, customer) {
           <label for="push-${k.key}">${esc(k.label)}</label>
         </div>`).join('')}
       <div class="push-actions">
-        <button class="btn btn--ghost" type="button" data-push-test>Send a test</button>
-        <button class="link-button" type="button" data-push-off>Turn off on this device</button>
+        <button class="btn btn--ghost" type="button" data-push-test>Send a Test</button>
+        <button class="link-button" type="button" data-push-off>Turn Off on This Device</button>
       </div>`);
   }
 

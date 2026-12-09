@@ -90,7 +90,7 @@ async function showList() {
 const chatLabel = (on) => (on ? 'Chat is on' : 'Chat is off');
 const switchHint = (on) =>
   on
-    ? 'Visitors see a “Chat with us” button on every public page. You only get their messages while you are signed in to the admin, so switch chat off when nobody is around to answer.'
+    ? 'Visitors see a “Chat with Us” button on every public page. You only get their messages while you are signed in to the admin, so switch chat off when nobody is around to answer.'
     : 'Visitors don’t see the chat button or the footer link. Switch chat on when you can answer.';
 
 /** The on/off switch: saves as soon as it is flipped, and goes back if the save fails. */
@@ -179,12 +179,12 @@ async function showChat(id) {
   const chat = await must(sb.from('chat_conversations').select('id,name,email,status,created_at,customer_id').eq('id', id).maybeSingle());
   if (!onScreen(mine)) return; // left while the chat loaded
   if (!chat) {
-    draw(`<p><a class="btn btn--ghost btn--small" href="${adminHash('chat')}">← Back to chats</a></p><p class="empty">That chat is gone. A teammate may have deleted it.</p>`);
+    draw(`<p><a class="btn btn--ghost btn--small" href="${adminHash('chat')}">← Back to Chats</a></p><p class="empty">That chat is gone. A teammate may have deleted it.</p>`);
     return;
   }
   const replyId = uid('chat-reply');
   draw(`
-    <p><a class="btn btn--ghost btn--small" href="${adminHash('chat')}">← Back to chats</a></p>
+    <p><a class="btn btn--ghost btn--small" href="${adminHash('chat')}">← Back to Chats</a></p>
     <div class="admin-title-row">
       <h1>${esc(chat.name)}</h1>
       <div class="admin-actions">
@@ -202,7 +202,7 @@ async function showChat(id) {
   const state = $('[data-state]', root);
   const toggle = $('[data-toggle]', root);
   const paintStatus = () => {
-    toggle.textContent = chat.status === 'open' ? 'Close chat' : 'Reopen chat';
+    toggle.textContent = chat.status === 'open' ? 'Close Chat' : 'Reopen Chat';
   };
   paintStatus();
 

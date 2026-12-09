@@ -34,7 +34,7 @@ export function mountPullLists(el, ctx) {
       <strong>Choose a spreadsheet</strong> or drop it here
     </label>
     <div class="admin-actions">
-      <button class="btn btn--ghost" type="button" data-pull-sample>${solidIcon('download', 16)} Download sample CSV</button>
+      <button class="btn btn--ghost" type="button" data-pull-sample>${solidIcon('download', 16)} Download Sample CSV</button>
       <span class="card__meta">One row per customer and title, with every column the import reads</span>
     </div>
     <div data-pull-drafts></div>
@@ -132,7 +132,7 @@ async function openFile(file) {
       </div>
       <div data-pull-preview></div>
       <div class="admin-actions">
-        <button class="btn btn--primary" type="button" data-pull-start>Match titles</button>
+        <button class="btn btn--primary" type="button" data-pull-start>Match Titles</button>
         <button class="btn btn--ghost" type="button" data-pull-cancel>Cancel</button>
         <span class="admin-status" role="status"></span>
       </div>
@@ -227,8 +227,8 @@ function renderReview() {
       <div class="admin-title-row"><h2>${esc(batch.source_name)}</h2></div>
       <div data-pull-summary></div>
       <div class="admin-actions">
-        <button class="btn btn--ghost btn--small" type="button" data-pull-leftover>${solidIcon('download', 16)} Download skipped and not found</button>
-        <button class="btn btn--danger btn--small" type="button" data-pull-discard>Discard this import</button>
+        <button class="btn btn--ghost btn--small" type="button" data-pull-leftover>${solidIcon('download', 16)} Download Skipped and Not Found</button>
+        <button class="btn btn--danger btn--small" type="button" data-pull-discard>Discard This Import</button>
       </div>
       <div data-pull-customers>${[...state.customers.values()].map((c) => customerFold(c)).join('')}</div>
       <div class="sticky-actions">
@@ -308,11 +308,11 @@ function customerBody(c, lines) {
   const matched = group('matched');
   const skipped = group('skipped');
   return `${warn}
-    ${review.length ? `<h3 class="mt-8 mb-8">Needs a look (${review.length})</h3><div class="stack gap-12">${review.map((l) => reviewLine(l, saved)).join('')}</div>` : ''}
-    ${missing.length ? `<h3 class="mt-16 mb-8">Not found (${missing.length})</h3><div class="stack gap-12">${missing.map((l) => missingLine(l, saved)).join('')}</div>` : ''}
+    ${review.length ? `<h3 class="mt-8 mb-8">Needs a Look (${review.length})</h3><div class="stack gap-12">${review.map((l) => reviewLine(l, saved)).join('')}</div>` : ''}
+    ${missing.length ? `<h3 class="mt-16 mb-8">Not Found (${missing.length})</h3><div class="stack gap-12">${missing.map((l) => missingLine(l, saved)).join('')}</div>` : ''}
     ${matched.length ? `<details class="pull-matched mt-16"${review.length || missing.length ? '' : ' open'}><summary>Matched (${matched.length})</summary>
       <div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col">In the sheet</th><th scope="col">Series</th><th scope="col">Copies</th><th scope="col">How</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">In the Sheet</th><th scope="col">Series</th><th scope="col">Copies</th><th scope="col">How</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>${matched.map((l) => `
           <tr>
             <td class="card-title">${esc(l.raw_title)}${l.raw_notes ? `<br><span class="card__meta">${esc(l.raw_notes)}</span>` : ''}</td>
@@ -324,7 +324,7 @@ function customerBody(c, lines) {
         </tbody>
       </table></div>
     </details>` : ''}
-    ${skipped.length ? `<h3 class="mt-16 mb-8">Skipped (${skipped.length})</h3><ul class="skipped">${skipped.map((l) => `<li>${esc(l.raw_title)} ${saved ? '' : `<button class="link-button" type="button" data-change="${l.id}">Choose a series</button>`}</li>`).join('')}</ul>` : ''}`;
+    ${skipped.length ? `<h3 class="mt-16 mb-8">Skipped (${skipped.length})</h3><ul class="skipped">${skipped.map((l) => `<li>${esc(l.raw_title)} ${saved ? '' : `<button class="link-button" type="button" data-change="${l.id}">Choose a Series</button>`}</li>`).join('')}</ul>` : ''}`;
 }
 
 const lineLegend = (l) => `“${esc(l.raw_title)}”${l.raw_quantity > 1 ? ` × ${l.raw_quantity}` : ''}${l.raw_notes ? ` <span class="card__meta">${esc(l.raw_notes)}</span>` : ''}`;
@@ -351,8 +351,8 @@ function searchBox(l, disabled, withSkip = false) {
       <form class="pull-find__form" data-find="${l.id}">
         <label class="visually-hidden" for="${id}">Find a series for “${esc(l.raw_title)}”</label>
         <input id="${id}" type="search" maxlength="200" value="${esc(l.raw_title)}">
-        <button class="btn btn--ghost btn--small" type="submit">Find series</button>
-        <button class="btn btn--ghost btn--small" type="button" data-add="${l.id}">${solidIcon('add', 16)} Add to series catalog</button>
+        <button class="btn btn--ghost btn--small" type="submit">Find Series</button>
+        <button class="btn btn--ghost btn--small" type="button" data-add="${l.id}">${solidIcon('add', 16)} Add to Series Catalog</button>
         ${withSkip ? `<button class="btn btn--ghost btn--small" type="button" data-skip="${l.id}">Skip</button>` : ''}
       </form>
       <div data-found="${l.id}"></div>
@@ -503,7 +503,7 @@ function showResults() {
   if (!customers.length) return;
   $('[data-pull-results]', work()).innerHTML = `
     <h3 class="mt-16 mb-8">Results</h3>
-    ${failed.length ? `<div class="admin-actions"><button class="btn btn--primary" type="button" data-pull-retry>Retry ${plural(failed.length, 'customer')} not saved</button></div>` : ''}
+    ${failed.length ? `<div class="admin-actions"><button class="btn btn--primary" type="button" data-pull-retry>Retry ${plural(failed.length, 'Customer')} Not Saved</button></div>` : ''}
     <div class="admin-table-wrap"><table class="admin-table cards">
       <thead><tr><th scope="col">Customer</th><th scope="col">Result</th><th scope="col" data-sort-label="Follows added" title="Follows added">Follows</th><th scope="col" data-sort-label="Titles added" title="Titles added">Titles</th><th scope="col">Notes</th></tr></thead>
       <tbody>${customers.map((c) => `

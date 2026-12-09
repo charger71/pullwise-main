@@ -46,8 +46,8 @@ export async function mount(el, ctx) {
     <p data-last class="card__meta">Checking the last backup…</p>
     <p class="admin-status" role="status" data-status></p>
     <div class="admin-actions">
-    <button class="btn btn--primary" type="button" data-backup>${solidIcon('download', 16)} Download database backup</button>
-    <button class="btn btn--ghost" type="button" data-media>${solidIcon('download', 16)} Download media backup (.zip)</button>
+    <button class="btn btn--primary" type="button" data-backup>${solidIcon('download', 16)} Download Database Backup</button>
+    <button class="btn btn--ghost" type="button" data-media>${solidIcon('download', 16)} Download Media Backup (.zip)</button>
     </div>
     </div>
     </section>
@@ -56,7 +56,7 @@ export async function mount(el, ctx) {
     <div class="fold__body">
     <p class="field__hint">Hides in-store titles released over 180 days ago and pre-orders released over 90 days ago. Titles on someone’s active pull list, staff picks, homepage titles and titles with no release date are left alone. Nothing is deleted: tick Hidden off on a title in Titles to bring it back.</p>
     <div class="admin-actions">
-    <button class="btn btn--ghost" type="button" data-cleanup>${solidIcon('clean', 16)} Clean up old titles…</button>
+    <button class="btn btn--ghost" type="button" data-cleanup>${solidIcon('clean', 16)} Clean Up Old Titles…</button>
     </div>
     </div>
     </section>
@@ -96,7 +96,7 @@ export async function mount(el, ctx) {
     <p class="admin-status" role="status" data-cust-status></p>
     <div class="admin-actions">
     <button class="btn btn--ghost" type="button" data-customers>${solidIcon('download', 16)} Customers (CSV)</button>
-    <button class="btn btn--ghost" type="button" data-pulllists>${solidIcon('download', 16)} Customers and pull lists (CSV)</button>
+    <button class="btn btn--ghost" type="button" data-pulllists>${solidIcon('download', 16)} Customers and Pull Lists (CSV)</button>
     </div>
     </div>
     </section>
@@ -111,7 +111,7 @@ export async function mount(el, ctx) {
     by: true, limit: 50, empty: 'No backups, restores or exports yet.',
   }).catch(() => {});
   const showTab = setupTabs(el, 'admin-backup-tab', 'backups', undefined, {
-    backups: 'The shop is backed up automatically every night. Each day’s file is kept for 35 days, and the first of each month for about a year. Every Sunday the uploaded pictures are saved too, as .zip files (listed as Pictures, kept 35 days: download all the parts of a week, then restore them from the Restore tab). <strong>Download a backup now</strong> before a big change, or to keep a copy of your own somewhere safe, such as Dropbox: the <strong>database backup</strong> is one file with everything in the shop’s database (titles, customers, pull lists, orders, events, news, page text, settings and the change log); the <strong>media backup</strong> is every uploaded picture, as one or more .zip files. Distributor cover images are in neither (a re-import brings them back). In the nightly list, <strong>Download</strong> saves a file and <strong>Restore</strong> loads tables back from it (nothing is downloaded, and nothing changes until you confirm). The files contain customer names, phone numbers, emails and password hashes: don’t share them or email them. Pictures are put back on the Restore tab. <strong>Clean up old titles</strong> hides titles long past their release that nobody has on order (download a backup first if you like); nothing is deleted. A big library is split into several .zip files of about 250 MB; your browser may ask to allow multiple downloads.',
+    backups: 'The shop is backed up automatically every night. Each day’s file is kept for 35 days, and the first of each month for about a year. Every Sunday the uploaded pictures are saved too, as .zip files (listed as Pictures, kept 35 days: download all the parts of a week, then restore them from the Restore tab). <strong>Download a backup now</strong> before a big change, or to keep a copy of your own somewhere safe, such as Dropbox: the <strong>database backup</strong> is one file with everything in the shop’s database (titles, customers, pull lists, orders, events, news, page text, settings and the change log); the <strong>media backup</strong> is every uploaded picture, as one or more .zip files. Distributor cover images are in neither (a re-import brings them back). In the nightly list, <strong>Download</strong> saves a file and <strong>Restore</strong> loads tables back from it (nothing is downloaded, and nothing changes until you confirm). The files contain customer names, phone numbers, emails and password hashes: don’t share them or email them. Pictures are put back on the Restore tab. <strong>Clean Up Old Titles</strong> hides titles long past their release that nobody has on order (download a backup first if you like); nothing is deleted. A big library is split into several .zip files of about 250 MB; your browser may ask to allow multiple downloads.',
     restore: 'Pick a database backup file on this computer, or press Restore on a nightly backup, then tick only the tables you need. To put uploaded pictures back, pick the .zip files of a media backup at the bottom. <strong>Add missing rows</strong> puts back what was deleted and leaves everything else alone; <strong>Replace</strong> deletes every row in the table first and loads the backup’s, so changes made since the backup are lost.',
     customers: 'A spreadsheet of just the customers’ contact details, for a mailing or your records. It is not a backup.',
     log: 'Every backup (the nightly automatic ones and those downloaded here), every nightly file downloaded, every restore (who ran it, how, and what each table got; a failed restore changed nothing) and every customer list exported, newest first, with who did it.',
@@ -254,7 +254,7 @@ export async function mount(el, ctx) {
           <div class="field field--check"><input id="bm-add" type="radio" name="mmode" value="add" checked><label for="bm-add"><strong>Add missing pictures only</strong> (safe): pictures that are still there are left as they are.</label></div>
           <div class="field field--check"><input id="bm-rep" type="radio" name="mmode" value="replace"><label for="bm-rep"><strong>Replace pictures with the backup’s</strong>: a picture that is still there is overwritten with the backup’s copy.</label></div>
         </fieldset>
-        <button class="btn btn--danger" type="button" data-media-restore>Restore the pictures…</button>`;
+        <button class="btn btn--danger" type="button" data-media-restore>Restore the Pictures…</button>`;
       $('[data-media-restore]', mediaPlan).addEventListener('click', () => confirmMedia(entries));
     } catch (err) {
       setStatus(mediaStatus, friendlyError(err), 'error');
@@ -263,12 +263,12 @@ export async function mount(el, ctx) {
 
   function confirmMedia(entries) {
     const overwrite = $('input[name=mmode]:checked', mediaPlan).value === 'replace';
-    const d = openDialog(overwrite ? 'Replace pictures from the backup?' : 'Add missing pictures from the backup?', `
+    const d = openDialog(overwrite ? 'Replace Pictures from the Backup?' : 'Add Missing Pictures from the Backup?', `
       <p>${overwrite
         ? `<strong>Every picture in the backup is uploaded, and any picture with the same name that is there now is overwritten.</strong> ${entries.length.toLocaleString()} pictures.`
         : `Pictures that are already there are left alone; only missing ones are added. Up to ${entries.length.toLocaleString()} pictures.`}</p>
       ${overwrite ? '<div class="field"><label for="bm-type">Type RESTORE to confirm</label><input id="bm-type" autocomplete="off"></div>' : ''}
-      <div class="admin-actions"><button class="btn btn--danger" type="button" data-go ${overwrite ? 'disabled' : ''}>${overwrite ? 'Replace' : 'Add missing pictures'}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
+      <div class="admin-actions"><button class="btn btn--danger" type="button" data-go ${overwrite ? 'disabled' : ''}>${overwrite ? 'Replace' : 'Add Missing Pictures'}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
     $('[data-cancel]', d).addEventListener('click', () => d.close());
     $('#bm-type', d)?.addEventListener('input', () => ($('[data-go]', d).disabled = $('#bm-type', d).value.trim() !== 'RESTORE'));
     $('[data-go]', d).addEventListener('click', async () => {
@@ -359,7 +359,7 @@ export async function mount(el, ctx) {
         <div class="field field--check"><input id="bk-rep" type="radio" name="mode" value="replace"><label for="bk-rep"><strong>Replace the table with the backup</strong>: deletes every row now in the table first. Changes made since the backup are lost. A safety backup of today’s data is downloaded automatically before anything is changed.</label></div>
       </fieldset>
       <div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col"><input type="checkbox" data-all aria-label="Tick all tables"></th><th scope="col">Table</th><th scope="col" class="num">In backup</th><th scope="col" class="num">Now</th></tr></thead>
+        <thead><tr><th scope="col"><input type="checkbox" data-all aria-label="Tick all tables"></th><th scope="col">Table</th><th scope="col" class="num">In Backup</th><th scope="col" class="num">Now</th></tr></thead>
         <tbody>${names.map((n) => `<tr>
           <td class="card-lead"><input type="checkbox" data-table="${esc(n)}" aria-label="Restore ${esc(n)}">
           </td>
@@ -372,7 +372,7 @@ export async function mount(el, ctx) {
       <p class="field__hint">Not restored here: the staff list (add people under Staff) and the change log and job log. The ticked tables are loaded together, parents first: if any of them fails, none of them is changed. Foreign keys stay enforced, so a table whose parent rows are missing is refused unless you tick the parent table too.</p>
       <p class="admin-status" role="status" data-restore-status></p>
       <ul class="restore-results" data-results></ul>
-      <button class="btn btn--danger" type="button" data-restore disabled>Restore the ticked tables…</button>`;
+      <button class="btn btn--danger" type="button" data-restore disabled>Restore the Ticked Tables…</button>`;
 
     const boxes = $$('[data-table]', plan);
     const restoreBtn = $('[data-restore]', plan);
@@ -405,7 +405,7 @@ export async function mount(el, ctx) {
     const addable = impact.filter((x) => names.includes(x.table)).map((x) => x.table);
     const via = (x) => x.via.map(label).join(', ');
     const what = (x) => (x.action === 'deleted' ? `${Number(x.rows).toLocaleString()} rows deleted (they belong to ${esc(via(x))})` : `${Number(x.rows).toLocaleString()} rows unlinked from ${esc(via(x))}`);
-    const d = openDialog(replace ? 'Replace tables from the backup?' : 'Add missing rows from the backup?', `
+    const d = openDialog(replace ? 'Replace Tables from the Backup?' : 'Add Missing Rows from the Backup?', `
       <p>${replace
         ? `<strong>This deletes every row now in ${picked.length === 1 ? 'this table' : 'these tables'} and loads the backup instead.</strong> Anything added or changed since ${esc(fmtDateTime(backup.taken_at))} is lost. Your current data is downloaded first as a safety backup.`
         : `Rows that already exist are left alone; only missing rows are added.`}</p>
@@ -413,10 +413,10 @@ export async function mount(el, ctx) {
       ${lost.length ? `<p class="form-error"><strong>Tables you didn’t tick lose rows too</strong>, because their rows point at the ones being replaced:</p>
       <ul>${lost.map((x) => `<li><strong>${esc(label(x.table))}</strong>: ${what(x)}${names.includes(x.table) ? '' : ' (not in this backup)'}</li>`).join('')}</ul>` : ''}
       ${blocks.length ? `<p class="form-error">${blocks.map((x) => `<strong>${esc(label(x.table))}</strong> has ${Number(x.rows).toLocaleString()} rows that point at ${esc(via(x))}`).join('; ')}, so the restore will be refused unless ${blocks.length === 1 ? 'that table is' : 'those tables are'} restored too.</p>` : ''}
-      ${addable.length ? `<p><button class="btn btn--ghost" type="button" data-include>Also restore ${esc(addable.map(label).join(', '))} from the backup</button></p>` : ''}
+      ${addable.length ? `<p><button class="btn btn--ghost" type="button" data-include>Also Restore ${esc(addable.map(label).join(', '))} from the Backup</button></p>` : ''}
       ${lost.length ? `<div class="field field--check"><input id="bk-ack" type="checkbox"><label for="bk-ack">Yes, also delete or unlink the rows in ${esc(lost.map((x) => label(x.table)).join(', '))}.</label></div>` : ''}
       ${replace ? '<div class="field"><label for="bk-type">Type RESTORE to confirm</label><input id="bk-type" autocomplete="off"></div>' : ''}
-      <div class="admin-actions"><button class="btn btn--danger" type="button" data-go ${replace ? 'disabled' : ''}>${replace ? 'Replace' : 'Add missing rows'}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
+      <div class="admin-actions"><button class="btn btn--danger" type="button" data-go ${replace ? 'disabled' : ''}>${replace ? 'Replace' : 'Add Missing Rows'}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
     $('[data-cancel]', d).addEventListener('click', () => d.close());
     $('[data-include]', d)?.addEventListener('click', () => {
       d.close();

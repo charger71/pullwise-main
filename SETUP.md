@@ -41,7 +41,7 @@ GitHub → this repo → **Actions → Add a shop → Run workflow**. Fill in th
 the kind (shop, canary for a demo/test shop, or catalog for the master catalog) and run it. It does steps 2–6 below
 with the `SUPABASE_ACCESS_TOKEN` secret (about 5 minutes) and opens a pull request adding the shop to `shops.json`;
 merging it deploys the site. Nothing secret is printed: once the site is live, the owner opens `https://<domain>/admin/`,
-types their email and clicks **Forgot your password?**.
+types their email and clicks **Forgot Your Password?**.
 
 - For a shop that gets the pull list app, change its entry's `"app": false` to `true` in that pull request before
   merging (the form has no room for another option: GitHub allows 10).

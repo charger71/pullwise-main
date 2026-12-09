@@ -46,7 +46,7 @@ async function loadLog(el, more = false) {
     $('tbody', box).insertAdjacentHTML('beforeend', rowsHtml);
   }
   const wrap = $('[data-more-wrap]', box);
-  if (wrap) wrap.innerHTML = data.length === LOG_PAGE ? '<button class="btn btn--ghost btn--small" type="button" data-more>Show older changes</button>' : '';
+  if (wrap) wrap.innerHTML = data.length === LOG_PAGE ? '<button class="btn btn--ghost btn--small" type="button" data-more>Show Older Changes</button>' : '';
   $('[data-more]', box)?.addEventListener('click', () => loadLog(el, true));
 }
 
@@ -65,8 +65,8 @@ function showPassword(title, email, password) {
   const d = openDialog(title, `
     <p>Share this with <strong>${esc(email)}</strong> privately (in person, or a message only they can see). It is shown only once.</p>
     <dl class="staff-cred"><dt>Sign in at</dt><dd>${esc(new URL('./', location.href).href)}</dd><dt>Email</dt><dd>${esc(email)}</dd><dt>Password</dt><dd><code>${esc(password)}</code></dd></dl>
-    <p class="field__hint">They can change it any time: in the admin, the circle with their initial at the top right → My account.</p>
-    <div class="admin-actions sticky-actions"><button class="btn btn--primary" type="button" data-copy>Copy email and password</button><button class="btn btn--ghost" type="button" data-done>Done</button></div>`);
+    <p class="field__hint">They can change it any time: in the admin, the circle with their initial at the top right → My Account.</p>
+    <div class="admin-actions sticky-actions"><button class="btn btn--primary" type="button" data-copy>Copy Email and Password</button><button class="btn btn--ghost" type="button" data-done>Done</button></div>`);
   $('[data-copy]', d).addEventListener('click', async (e) => {
     try {
       await navigator.clipboard.writeText(`Admin: ${new URL('./', location.href).href}\nEmail: ${email}\nPassword: ${password}`);
@@ -106,20 +106,20 @@ export async function mount(el, ctx) {
       <div class="fold__body">
       <p>${esc(me?.name ?? '')} · ${esc(user.email)} · <strong>${me ? roleOf(me) : 'Staff'}</strong></p>
       <form class="admin-form" data-name-form>
-        <h3>My name</h3>
+        <h3>My Name</h3>
         <div class="field"><label for="st-myname">Name</label><input id="st-myname" maxlength="80" autocomplete="name" required value="${esc(me?.name ?? '')}"><p class="field__hint">Shown in change logs, such as “changed by Chris”.</p></div>
         <p class="admin-status" role="status" data-name-status></p>
-        <button class="btn btn--primary" type="submit">Save my name</button>
+        <button class="btn btn--primary" type="submit">Save My Name</button>
       </form>
       <form class="admin-form" data-password novalidate>
-        <h3>Change my password</h3>
+        <h3>Change My Password</h3>
         <div class="form-grid form-grid--pairs">
           <div class="field span-2"><label for="st-new">New password</label><input id="st-new" type="password" autocomplete="new-password" minlength="10"></div>
           <div class="field span-2"><label for="st-new2">Type it again</label><input id="st-new2" type="password" autocomplete="new-password" minlength="10"></div>
         </div>
         <p class="field__hint">At least 10 characters. A few random words make a good password.</p>
         <p class="admin-status" role="status" data-pw-status></p>
-        <button class="btn btn--primary" type="submit">Change my password</button>
+        <button class="btn btn--primary" type="submit">Change My Password</button>
       </form>
       <form class="admin-form" data-theme-form>
         <div class="field"><label for="st-theme">Appearance</label>
@@ -135,7 +135,7 @@ export async function mount(el, ctx) {
       <form class="admin-form" data-colors>
         ${hintFold('Pick your own colors for the admin. They apply to the theme you are using now, light or dark (switch Appearance above to set the other one), for you only, on every device you sign in from.')}
         <div class="form-grid form-grid--pairs color-grid">${COLOR_VARS.map(([v, label, hint], i) => `<div class="field"><label for="st-c${i}">${label}</label><input id="st-c${i}" data-var="${v}" type="color"><p class="field__hint">${hint}</p></div>`).join('')}</div>
-        <div class="admin-form__actions"><button class="btn btn--primary" type="submit">Save colors</button> <button class="btn btn--ghost" type="button" data-colors-reset>Back to standard colors (both themes)</button></div>
+        <div class="admin-form__actions"><button class="btn btn--primary" type="submit">Save Colors</button> <button class="btn btn--ghost" type="button" data-colors-reset>Back to Standard Colors (Both Themes)</button></div>
         <p class="admin-status" role="status" data-colors-status></p>
       </form>
       </div>
@@ -147,7 +147,7 @@ export async function mount(el, ctx) {
       <div class="fold__head"><h2>Staff List</h2></div>
       <div class="fold__body">
       <div class="admin-table-wrap"><table class="admin-table staff-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Role</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last Signed In" title="Last Signed In">Last in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Role</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last Signed In" title="Last Signed In">Last In</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>${rows.map((r) => {
           const roleKey = r.is_super ? 'super' : r.is_owner ? 'owner' : 'staff';
           return `<tr>
@@ -155,9 +155,9 @@ export async function mount(el, ctx) {
           <td class="st-role card-key" data-sort="${r.is_super ? 0 : r.is_owner ? 1 : 2}"><span class="pill pill--${roleKey}">${solidIcon(roleKey === 'super' ? 'shield' : roleKey === 'owner' ? 'crown' : 'person', 14)} ${roleOf(r)}</span></td>
           <td class="st-last card__meta nowrap card-key card-label" data-sort="${r.last_sign_in_at ?? ''}">${solidIcon('clock', 14)} ${r.last_sign_in_at ? esc(fmtDateTime(r.last_sign_in_at)) : 'Never'}</td>
           <td class="st-actions staff-actions card-foot">
-            ${r.is_super && !viewerSuper && r.user_id !== user.id ? '' : `<button class="icon-btn" type="button" data-rename="${r.user_id}" aria-label="Change the name of ${esc(r.name)}" title="Change name">${solidIcon('edit')}<span class="st-act">Change name</span></button>`}
-            ${r.is_super && !viewerSuper ? '' : `<button class="icon-btn" type="button" data-reset="${r.user_id}" aria-label="Reset password for ${esc(r.name)}" title="Reset password">${solidIcon('key')}<span class="st-act">Reset password</span></button>`}
-            ${r.is_super ? '' : `<button class="icon-btn" type="button" data-owner="${r.user_id}" data-make="${r.is_owner ? '0' : '1'}" aria-label="${r.is_owner ? `Make ${esc(r.name)} regular staff` : `Make ${esc(r.name)} an owner`}" title="${r.is_owner ? 'Make staff' : 'Make owner'}">${solidIcon(r.is_owner ? 'person' : 'crown')}<span class="st-act">${r.is_owner ? 'Make staff' : 'Make owner'}</span></button>`}
+            ${r.is_super && !viewerSuper && r.user_id !== user.id ? '' : `<button class="icon-btn" type="button" data-rename="${r.user_id}" aria-label="Change the name of ${esc(r.name)}" title="Change name">${solidIcon('edit')}<span class="st-act">Change Name</span></button>`}
+            ${r.is_super && !viewerSuper ? '' : `<button class="icon-btn" type="button" data-reset="${r.user_id}" aria-label="Reset password for ${esc(r.name)}" title="Reset password">${solidIcon('key')}<span class="st-act">Reset Password</span></button>`}
+            ${r.is_super ? '' : `<button class="icon-btn" type="button" data-owner="${r.user_id}" data-make="${r.is_owner ? '0' : '1'}" aria-label="${r.is_owner ? `Make ${esc(r.name)} regular staff` : `Make ${esc(r.name)} an owner`}" title="${r.is_owner ? 'Make staff' : 'Make owner'}">${solidIcon(r.is_owner ? 'person' : 'crown')}<span class="st-act">${r.is_owner ? 'Make Staff' : 'Make Owner'}</span></button>`}
             ${r.user_id === user.id || r.is_super ? '' : `<button class="icon-btn icon-btn--remove" type="button" data-remove="${r.user_id}" aria-label="Remove ${esc(r.name)} from staff" title="Remove from staff">${solidIcon('remove')}<span class="st-act">Remove</span></button>`}
           </td></tr>`;
         }).join('')}</tbody>
@@ -175,7 +175,7 @@ export async function mount(el, ctx) {
           <div class="field span-2"><label for="st-email">Email <span class="req" aria-hidden="true">*</span></label><input id="st-email" type="email" maxlength="254" autocomplete="off" required><p class="field__hint">Their sign-in. Use an address that isn’t already a customer account.</p></div>
           <div class="field span-2"><label for="st-pass">Starting password (optional)</label><input id="st-pass" type="text" autocomplete="off" minlength="10"><p class="field__hint">Leave blank and one is made for you.</p></div>
         </div>
-        <div class="admin-actions sticky-actions"><p class="admin-status" role="status" data-add-status></p><button class="btn btn--add" type="submit">${solidIcon('add', 18)} Add staff member</button></div>
+        <div class="admin-actions sticky-actions"><p class="admin-status" role="status" data-add-status></p><button class="btn btn--add" type="submit">${solidIcon('add', 18)} Add Staff Member</button></div>
       </form>
       </div>
     </section>

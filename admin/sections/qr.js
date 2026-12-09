@@ -82,7 +82,7 @@ export async function mount(el, { sb, arg = '' }) {
   el.innerHTML = `
     <div class="admin-title-row">
       <h1>QR Codes</h1>
-      <button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} New QR code</button>
+      <button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} New QR Code</button>
     </div>
     ${hintFold(`Make a code for a web page, then download it (PNG for printing, SVG for sign makers) or print it.
       Leave <strong>Forward through our site</strong> on and you can change where the code goes later, even after it’s printed.
@@ -124,7 +124,7 @@ export async function mount(el, { sb, arg = '' }) {
   try {
     await loadScript(QR_LIB, 'Couldn’t load the QR code library. Check your connection and reload.');
     const rows = await must(sb.from('qr_codes').select('*').order('created_at', { ascending: false }));
-    if (!rows.length) list.innerHTML = '<p class="empty" data-empty>No QR codes yet. Click “New QR code” to make one.</p>';
+    if (!rows.length) list.innerHTML = '<p class="empty" data-empty>No QR codes yet. Click “New QR Code” to make one.</p>';
     // "#qr/<slug>" (e.g. from a survey's View QR code button) opens just that code and scrolls to it.
     const target = arg && rows.some((r) => r.slug === arg) ? arg : '';
     if (target) qrTab = 'all';

@@ -44,8 +44,8 @@ async function onNudge(e) {
   document.body.insertAdjacentHTML('beforeend', nudgeCard(`
     <p class="push-nudge__text">${momentText(e.detail)}</p>
     <div class="push-nudge__actions">
-      <button class="btn btn--primary btn--small" type="button" data-push-prompt-on>Turn on</button>
-      <button class="btn btn--ghost btn--small" type="button" data-push-nudge-later>Not now</button>
+      <button class="btn btn--primary btn--small" type="button" data-push-prompt-on>Turn On</button>
+      <button class="btn btn--ghost btn--small" type="button" data-push-nudge-later>Not Now</button>
     </div>
     <div data-push-prompt-status></div>`));
 }
@@ -103,13 +103,13 @@ export async function setupPushPrompts({ root, sb, welcomeShown }) {
   if ((await pushState()) !== 'off') return;
 
   const span = $('[data-push-welcome]', root);
-  if (span) span.innerHTML = '<button class="btn btn--primary btn--small" type="button" data-push-prompt-on>Turn on notifications</button>';
+  if (span) span.innerHTML = '<button class="btn btn--primary btn--small" type="button" data-push-prompt-on>Turn On Notifications</button>';
 
   if (welcomeShown || isPaused(store, BANNER_KEY, Date.now()) || $('[data-push-nudge]')) return;
   $('[data-view="list"]', root)?.insertAdjacentHTML('afterbegin', `
     <div class="push-banner" data-push-banner>
       <p class="push-banner__text">Get a notification when your books are ready for pickup.</p>
-      <button class="btn btn--primary btn--small" type="button" data-push-prompt-on>Turn on</button>
+      <button class="btn btn--primary btn--small" type="button" data-push-prompt-on>Turn On</button>
       <button class="push-banner__close" type="button" data-push-banner-close aria-label="Not now">✕</button>
       <div data-push-prompt-status></div>
     </div>`);

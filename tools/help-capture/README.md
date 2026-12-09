@@ -60,5 +60,5 @@ never click Save, Send, Delete, Approve or Mark…, and `admin/help/help.test.js
 - **New picture in a guide:** add `![What it shows](name)` to the article and a step with `shot: 'name'` to a
   walk-through, then capture it. `npm test` fails if an article uses a picture no walk-through makes.
 - **New screen in the admin:** add it to a topic's `screens` in `admin/help/topics.js` (or a new topic and article).
-  `npm test` fails until every screen has a guide, so its How this works can link there.
+  `npm test` fails until every screen has a guide, so its How This Works can link there.
 - **Captions** are the `say:` lines. Keep them to one short sentence: they stay up about a third of a second per word.

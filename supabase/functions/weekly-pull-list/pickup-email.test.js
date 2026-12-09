@@ -28,7 +28,7 @@ assert.match(mail.html, /X &lt;script&gt; #1/, 'titles are escaped');
 assert.doesNotMatch(mail.html, /<script>/);
 assert.doesNotMatch(mail.html, /unsubscribe/i, 'transactional: no unsubscribe link');
 assert.match(mail.text, /even if other emails are turned off/);
-assert.match(mail.html, /View my pull list/);
+assert.match(mail.html, /View My Pull List/);
 
 const pause = buildPickupNotice({ customer: {}, lines, shop, copy: { subject: 'On hold at {shop_name}', intro: 'Your list is on hold ({count}, {total}).' }, today, manageUrl: 'x', sample: true });
 assert.equal(pause.subject, '[Sample] On hold at Pop’s Comics');

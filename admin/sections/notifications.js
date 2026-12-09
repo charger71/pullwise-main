@@ -177,7 +177,7 @@ function preview(form) {
   $('[data-preview="body"]', form).textContent = body || 'Your message';
   $('[data-site]', form).hidden = form.elements.opens.value !== SITE;
   $('[data-send]', form).disabled = !form.elements.test.checked && reach === 0;
-  $('[data-send]', form).textContent = form.elements.test.checked ? 'Send test' : 'Send';
+  $('[data-send]', form).textContent = form.elements.test.checked ? 'Send Test' : 'Send';
 }
 
 /** The reach, the last send and the history. Keeps re-reading while a send is still going out. */
@@ -212,7 +212,7 @@ function showHistory(more) {
         <td class="card-key" data-sort="${esc(r.created_at)}">${esc(fmtDateTime(r.created_at))}${r.sent_by_name ? `<br><span class="card__meta">${esc(r.sent_by_name)}</span>` : ''}</td>
         <td class="card-key">${esc(rowSummary(r))}</td>
       </tr>`)
-    .join('')}</tbody></table></div>${more ? '<div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-more>Show more</button></div>' : ''}`;
+    .join('')}</tbody></table></div>${more ? '<div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-more>Show More</button></div>' : ''}`;
   sortableTable($('table', box), { remember: 'notifications' });
   $('[data-more]', box)?.addEventListener('click', () => {
     limit += PAGE;
@@ -272,7 +272,7 @@ async function send(form, mine) {
 function confirmSend() {
   const warning = recentWarning(rows);
   const d = openDialog(
-    'Send this notification?',
+    'Send This Notification?',
     `<p>Send to ${esc(String(reach))} device${reach === 1 ? '' : 's'}? This can’t be undone.</p>
      ${warning ? `<p class="cust-warn">${esc(warning)}</p>` : ''}
      <div class="admin-actions"><button class="btn btn--primary" type="button" data-yes>Send</button><button class="btn btn--ghost" type="button" data-no>Cancel</button></div>`,

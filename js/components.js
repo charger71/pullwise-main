@@ -25,7 +25,7 @@ export function focLabel(item) {
 export function reserveButton(item) {
   const signedIn = pull.isSignedIn();
   const on = signedIn ? pull.has(item.id) : list.has(item.id);
-  const [add, added] = ['Add to pull list', 'On your pull list'];
+  const [add, added] = ['Add to Pull List', 'On Your Pull List'];
   return `<button class="btn ${on ? 'btn--ghost' : 'btn--primary'}" data-reserve="${item.id}" aria-pressed="${on}">${
     on ? `<span aria-hidden="true">✓</span> ${added}` : add
   }<span class="visually-hidden"> ${esc(itemFullTitle(item))}</span></button>`;
@@ -34,7 +34,7 @@ export function reserveButton(item) {
 /** Signed-in customers can pull every open cover of an issue in one tap. */
 export function variantsButton(item) {
   if (!pull.isSignedIn() || !item.variant) return '';
-  return `<button class="btn btn--ghost" type="button" data-variants="${item.id}">Add all covers<span class="visually-hidden"> of ${esc(itemTitle(item))}</span></button>`;
+  return `<button class="btn btn--ghost" type="button" data-variants="${item.id}">Add All Covers<span class="visually-hidden"> of ${esc(itemTitle(item))}</span></button>`;
 }
 
 const SKIP_NAMES = new Set(['various', 'various artists', 'tbd', 'tba', 'unknown', 'n a', 'none']);
@@ -57,13 +57,13 @@ const canFollow = (item) => !!(item.series_key && item.issue_number) || creatorN
 /** A quiet link under the card's buttons; the choices open in a dialog where there is room to read them. */
 export function followButton(item) {
   if (!pull.isSignedIn() || !canFollow(item)) return '';
-  return `<button class="follow-open" type="button" data-follow-open="${item.id}">+ Follow<span class="follow-open__more"> series / artist</span><span class="visually-hidden"> for ${esc(itemTitle(item))}</span></button>`;
+  return `<button class="follow-open" type="button" data-follow-open="${item.id}">+ Follow<span class="follow-open__more"> Series / Artist</span><span class="visually-hidden"> for ${esc(itemTitle(item))}</span></button>`;
 }
 
 /** "+ Follow Series" under a title that belongs to a series (New Arrivals cards). Opens the same follow dialog; signed-out visitors are sent to sign in. */
 function seriesFollowLink(item) {
   if (!item.series_key || !item.issue_number) return '';
-  if (!pull.isSignedIn()) return `<a class="follow-open" href="${esc(followHref(item.series_key))}">+ Sign in to follow<span class="visually-hidden"> series</span></a>`;
+  if (!pull.isSignedIn()) return `<a class="follow-open" href="${esc(followHref(item.series_key))}">+ Sign In to Follow<span class="visually-hidden"> series</span></a>`;
   const on = !!pull.findSubscription('series', item.series_key);
   return `<button class="follow-open${on ? ' follow-open--on' : ''}" type="button" data-follow-open="${item.id}" data-series-follow="${esc(item.series_key)}">${on ? '✓ Following' : '+ Follow'}<span class="follow-open__more"> Series</span><span class="visually-hidden"> ${esc(item.title)}</span></button>`;
 }
@@ -79,8 +79,8 @@ function followBody(item) {
     parts.push(`<section class="follow-group"><h3>Series</h3>
       <div class="follow-person"><strong>${esc(item.title)}</strong>
         <div class="follow-choices">
-          ${toggleBtn(!!sub && !sub.all_covers, attrs('main'), 'Main cover', 'One cover of every new issue')}
-          ${toggleBtn(!!sub?.all_covers, attrs('all'), 'All covers', 'Every variant of every new issue (not incentives)')}
+          ${toggleBtn(!!sub && !sub.all_covers, attrs('main'), 'Main Cover', 'One cover of every new issue')}
+          ${toggleBtn(!!sub?.all_covers, attrs('all'), 'All Covers', 'Every variant of every new issue (not incentives)')}
         </div></div></section>`);
   }
   // Credited people, then a cover artist named only in the cover text ("CVR C PEACH MOMOKO VAR"), looked up when the
@@ -94,17 +94,17 @@ function followBody(item) {
   const inSeries = (p) => {
     if (!p.onCover || !item.series_key || !item.issue_number) return '';
     const on = !!pull.findSubscription('artist', p.key, 'cover', item.series_key);
-    return toggleBtn(on, `data-follow-artist="${esc(p.name)}" data-role="cover" data-in-series="${esc(item.series_key)}" data-label="${esc(`${p.name} on ${item.title}`)}"`, `Covers on ${item.title} only`, 'Every cover they draw for this series');
+    return toggleBtn(on, `data-follow-artist="${esc(p.name)}" data-role="cover" data-in-series="${esc(item.series_key)}" data-label="${esc(`${p.name} on ${item.title}`)}"`, `Covers on ${item.title} Only`, 'Every cover they draw for this series');
   };
   if (people.length) {
-    parts.push(`<section class="follow-group"><h3>People on this book</h3>${people
+    parts.push(`<section class="follow-group"><h3>People on This Book</h3>${people
       .map((p) => {
         const cover = !!pull.findSubscription('artist', p.key, 'cover');
         const creator = !!pull.findSubscription('artist', p.key, 'creator');
         return `<div class="follow-person"><strong>${esc(p.name)}</strong>${p.onCover ? ' <span class="follow-person__tag">drew this cover</span>' : ''}
           <div class="follow-choices">
-            ${toggleBtn(cover, `data-follow-artist="${esc(p.name)}" data-role="cover" data-label="${esc(p.name)}"`, 'Cover artist', 'Every cover they draw')}
-            ${p.coverOnly ? '' : toggleBtn(creator, `data-follow-artist="${esc(p.name)}" data-role="creator" data-label="${esc(p.name)}"`, 'Writer / artist', 'One cover of each issue they work on')}
+            ${toggleBtn(cover, `data-follow-artist="${esc(p.name)}" data-role="cover" data-label="${esc(p.name)}"`, 'Cover Artist', 'Every cover they draw')}
+            ${p.coverOnly ? '' : toggleBtn(creator, `data-follow-artist="${esc(p.name)}" data-role="creator" data-label="${esc(p.name)}"`, 'Writer / Artist', 'One cover of each issue they work on')}
             ${inSeries(p)}
           </div></div>`;
       })
@@ -230,11 +230,11 @@ export function itemCard(item, { reservable = false, level = 3, followSeries = f
  * that comes back to follow it (js/follow-link.js). Wired by enableSeriesFollow; `label` is for screen readers.
  */
 export function seriesFollowActions(key, label) {
-  if (!pull.isSignedIn()) return `<a class="follow-open" href="${esc(followHref(key))}">+ Sign in to follow<span class="visually-hidden"> ${esc(label)}</span></a>`;
+  if (!pull.isSignedIn()) return `<a class="follow-open" href="${esc(followHref(key))}">+ Sign In to Follow<span class="visually-hidden"> ${esc(label)}</span></a>`;
   const sub = pull.findSubscription('series', key);
-  if (sub) return `<span class="follow-open follow-open--on">✓ Following this series${sub.all_covers ? ' · all covers' : ''}</span>`;
-  return `<button class="follow-open" type="button" data-follow="${esc(key)}">+ Follow<span class="follow-open__more"> this series</span><span class="visually-hidden"> ${esc(label)}</span></button>
-    <button class="follow-open" type="button" data-follow="${esc(key)}" data-covers="all">+ Follow all covers<span class="visually-hidden"> of ${esc(label)}</span></button>`;
+  if (sub) return `<span class="follow-open follow-open--on">✓ Following This Series${sub.all_covers ? ' · All Covers' : ''}</span>`;
+  return `<button class="follow-open" type="button" data-follow="${esc(key)}">+ Follow<span class="follow-open__more"> This Series</span><span class="visually-hidden"> ${esc(label)}</span></button>
+    <button class="follow-open" type="button" data-follow="${esc(key)}" data-covers="all">+ Follow All Covers<span class="visually-hidden"> of ${esc(label)}</span></button>`;
 }
 
 export function seriesCards(rows) {
@@ -260,7 +260,7 @@ export function artistRows(rows) {
   const btn = (r, role, label) => {
     const on = pull.findSubscription('artist', pull.personKey(r.name), role);
     return on
-      ? `<span class="btn btn--ghost btn--small is-on" aria-disabled="true">${btnIcon('on')}Following their ${role === 'cover' ? 'covers' : 'books'}</span>`
+      ? `<span class="btn btn--ghost btn--small is-on" aria-disabled="true">${btnIcon('on')}Following Their ${role === 'cover' ? 'Covers' : 'Books'}</span>`
       : `<button class="btn ${role === 'cover' ? 'btn--primary' : 'btn--ghost'} btn--small" type="button" data-follow-artist="${esc(r.name)}" data-role="${role}">${btnIcon(role === 'cover' ? 'covers' : 'books')}${label}<span class="visually-hidden"> by ${esc(r.name)}</span></button>`;
   };
   return `${pull.isSignedIn() ? `<p class="field__hint follow-explain">Follow an artist or writer and their new titles are added to your pull list automatically.<br><strong>Their covers</strong> = every cover they draw, on any series (variants included, not incentives).<br><strong>Their books</strong> = the main cover of each issue they write or draw.</p>` : ''}
@@ -268,8 +268,8 @@ export function artistRows(rows) {
     .map(
       (r) => `<li><span><strong>${esc(r.name)}</strong><br><span class="card__meta">${artistMeta(r)}</span></span>
         <span class="follow-results__act">${pull.isSignedIn()
-          ? `${btn(r, 'cover', 'Follow their covers')}${r.issues ? btn(r, 'creator', 'Follow their books') : ''}`
-          : `<a class="btn btn--ghost btn--small" href="account.html">Sign in to follow<span class="visually-hidden"> ${esc(r.name)}</span></a>`}</span></li>`,
+          ? `${btn(r, 'cover', 'Follow Their Covers')}${r.issues ? btn(r, 'creator', 'Follow Their Books') : ''}`
+          : `<a class="btn btn--ghost btn--small" href="account.html">Sign In to Follow<span class="visually-hidden"> ${esc(r.name)}</span></a>`}</span></li>`,
     )
     .join('')}</ul>
     <p class="card__meta" role="status" data-msg></p>`;
@@ -307,7 +307,7 @@ export function enableSeriesFollow(root) {
       if (!(await confirmSeriesFollow(btn.dataset.follow, { allCovers }))) return void (btn.disabled = false);
       const { added } = await pull.followSeries(btn.dataset.follow, 1, allCovers);
       nudge({ kind: 'follow', label: nameFromKey(btn.dataset.follow) });
-      box.querySelectorAll('[data-follow]').forEach((b, n) => (n ? b.remove() : (b.outerHTML = `<span class="follow-open follow-open--on">✓ Following this series${allCovers ? ' · all covers' : ''}</span>`)));
+      box.querySelectorAll('[data-follow]').forEach((b, n) => (n ? b.remove() : (b.outerHTML = `<span class="follow-open follow-open--on">✓ Following This Series${allCovers ? ' · All Covers' : ''}</span>`)));
       msg.textContent = added ? `${added} open ${added === 1 ? 'title was' : 'titles were'} added to your pull list.` : 'New issues will be added to your pull list automatically.';
     } catch (err) {
       btn.disabled = false;
@@ -532,7 +532,7 @@ export function initReservationBar() {
     bar.hidden = n === 0 || signedIn;
     renderNavBadge(signedIn ? n : 0, signedIn ? pull.newCount() : 0);
     document.body.classList.toggle('has-list-bar', !bar.hidden);
-    button.textContent = 'Review my pull list';
+    button.textContent = 'Review My Pull List';
     $('.list-bar__text', bar).innerHTML = `<strong>Your Pull List</strong> · ${n} ${n === 1 ? 'title' : 'titles'}${copies > n ? `, ${copies} copies` : ''}`;
   };
   list.onChange(render);
@@ -566,9 +566,9 @@ function renderLines(s) {
   const el = $('.list-lines', dialog);
   const submit = $('button[type=submit]', dialog);
   submit.disabled = lines.length === 0;
-  submit.textContent = lines.length > 1 ? `Submit ${lines.length} titles` : 'Submit pull list';
+  submit.textContent = lines.length > 1 ? `Submit ${lines.length} Titles` : 'Submit Pull List';
   if (!lines.length) {
-    el.innerHTML = '<p class="empty">Your list is empty. Tap <strong>Add to pull list</strong> on any pre-order title.</p>';
+    el.innerHTML = '<p class="empty">Your list is empty. Tap <strong>Add to Pull List</strong> on any pre-order title.</p>';
     return;
   }
   el.innerHTML = lines
@@ -631,7 +631,7 @@ function createDialog() {
         <p class="notice">No payment now — pay in-store at pickup.</p>
         <p class="field__hint"><a href="account.html">Sign in or create an account</a> to keep your pull list, change it online and follow series and artists.</p>
         <p class="form-error" role="alert"></p>
-        <button class="btn btn--primary btn--block" type="submit">Submit pull list</button>
+        <button class="btn btn--primary btn--block" type="submit">Submit Pull List</button>
       </form>
       <div class="confirm" hidden role="status">
         <p class="confirm__big">You're on the list!</p>

@@ -243,7 +243,7 @@ async function renderHot() {
     <section class="app-shelf" aria-labelledby="hot-${key}-h">
       <div class="app-shelf__head">
         <h3 id="hot-${key}-h">${esc(title)}</h3>
-        ${more ? `<button class="link-button" type="button" data-see-all="${key}">See all<span class="visually-hidden"> — ${esc(more)}</span></button>` : ''}
+        ${more ? `<button class="link-button" type="button" data-see-all="${key}">See All<span class="visually-hidden"> — ${esc(more)}</span></button>` : ''}
       </div>
       <p class="app-shelf__lede">${esc(lede)}</p>
       ${data[key].length
@@ -311,7 +311,7 @@ async function showFound(q, query, describe, { more = false } = {}) {
   if (!more) {
     // Search results stand in for the tab (and its heading): they get their own, for the page's outline. See all's
     // list has one above its filters (showList).
-    box.innerHTML = `${box === results ? '<h2 class="visually-hidden">Search results</h2>' : ''}
+    box.innerHTML = `${box === results ? '<h2 class="visually-hidden">Search Results</h2>' : ''}
       <p class="results-count" role="status" tabindex="-1">${found.describe(found.total)}</p>
       <div class="grid" data-found>${cards}</div>
       <button class="btn btn--ghost show-more" type="button" data-found-more hidden></button>`;
@@ -321,7 +321,7 @@ async function showFound(q, query, describe, { more = false } = {}) {
   }
   const moreBtn = $('[data-found-more]', box);
   moreBtn.hidden = left <= 0;
-  moreBtn.textContent = `Show more (${left} left)`;
+  moreBtn.textContent = `Show More (${left} Left)`;
 }
 
 const searchBox = $('[data-search]');
@@ -488,7 +488,7 @@ async function renderShop() {
       ${s.tagline ? `<p class="app-shop__tagline">${esc(s.tagline)}</p>` : ''}
       ${many ? s.locations.map((l) => placeHtml(locationAs(s, l), l.name)).join('') : placeHtml(s)}
       ${s.email ? `<p class="app-shop__email"><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>` : ''}
-      ${chatOn(s) ? '<p class="mt-1em"><a class="btn btn--primary" href="#chat">Chat with us</a></p>' : ''}
+      ${chatOn(s) ? '<p class="mt-1em"><a class="btn btn--primary" href="#chat">Chat with Us</a></p>' : ''}
       ${social}
     </div>
     <ul class="app-shop__links">${SITE_LINKS.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}<span class="visually-hidden"> (opens in your browser)</span></a></li>`).join('')}</ul>`;
@@ -692,7 +692,7 @@ function offerInstall(settings, prompt = null) {
   const name = esc(settings.shop_name || 'this app');
   box.innerHTML = `
     <p class="app-install__text"><strong>Add ${name} to your Home Screen</strong> for one-tap access to your pull list.</p>
-    <button class="btn btn--primary" type="button" data-install-go>${prompt ? 'Install' : 'Show me how'}</button>
+    <button class="btn btn--primary" type="button" data-install-go>${prompt ? 'Install' : 'Show Me How'}</button>
     <button class="app-install__close" type="button" data-install-close aria-label="Not now">✕</button>`;
   box.hidden = false;
   $('[data-install-go]', box).addEventListener('click', async () => {

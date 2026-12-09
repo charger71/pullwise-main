@@ -62,7 +62,7 @@ export function initChat(settings, { findAgain = 'Find it again in the page foot
         <button class="btn btn--ghost btn--small" type="button" data-chat-close>Close</button>
       </div>
       <div class="chat__body"></div>
-      <p class="chat__foot"><button class="chat__hide" type="button">Hide this button</button><span>${esc(findAgain)}</span></p>
+      <p class="chat__foot"><button class="chat__hide" type="button">Hide This Button</button><span>${esc(findAgain)}</span></p>
     </section>`);
   const launch = $('#chat-launch');
   launch.hidden = hidden;
@@ -120,7 +120,7 @@ export function initChat(settings, { findAgain = 'Find it again in the page foot
         <div class="field"><label for="chat-first">Message</label><textarea id="chat-first" name="body" rows="2" required maxlength="1000"></textarea></div>
         <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <p class="form-error" role="alert"></p>
-        <button class="btn btn--primary" type="submit">Start chat</button>
+        <button class="btn btn--primary" type="submit">Start Chat</button>
       </form>`;
     $('form', body).addEventListener('submit', start);
   }

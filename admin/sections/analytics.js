@@ -70,9 +70,9 @@ const card = (id, title, data, { hint = '', wide = false, link = '' } = {}) => {
         <div ${data} aria-busy="true"></div>
       </section>`;
 };
-export const TREND_CARD = card('dash-trend', `Orders per Day · Last ${DAYS} days`, 'data-trend', { wide: true });
+export const TREND_CARD = card('dash-trend', `Orders per Day · Last ${DAYS} Days`, 'data-trend', { wide: true });
 export const TOP_CARD = card('dash-top', 'Top 50', 'data-top', { hint: 'Copies on open, ordered or arrived reservations.' });
-export const TOP_SEARCHES_CARD = card('dash-top-searches', `Top Searches · Last ${SEARCH_DAYS} days`, 'data-top-searches', { hint: 'What people look for most in the shop’s search boxes and app. Red rows found no titles. Who searched isn’t recorded.' });
+export const TOP_SEARCHES_CARD = card('dash-top-searches', `Top Searches · Last ${SEARCH_DAYS} Days`, 'data-top-searches', { hint: 'What people look for most in the shop’s search boxes and app. Red rows found no titles. Who searched isn’t recorded.' });
 
 export async function mount(el, ctx) {
   const { timezone: zone } = await must(ctx.sb.from('settings').select('timezone').eq('id', 1).single());
@@ -96,7 +96,7 @@ export async function mount(el, ctx) {
       ${card('dash-series', 'Most-Followed Series', 'data-series', { hint: `How many customers follow each series, the copies of each issue they ask for, and the follows added in the last ${DEMAND_DAYS} days.` })}
       </div>
       <div class="dash-stack">
-      ${card('dash-money', 'Money · This week', 'data-money', { hint: 'Estimated at each title’s cover price, before pull list discounts. Customers pay in the store, so this isn’t sales.' })}
+      ${card('dash-money', 'Money · This Week', 'data-money', { hint: 'Estimated at each title’s cover price, before pull list discounts. Customers pay in the store, so this isn’t sales.' })}
       ${card('dash-status', 'Titles by Status', 'data-status', { link: '<a class="btn btn--small btn--green" href="#titles">Titles →</a>' })}
       ${card('dash-publishers', 'Demand by Publisher', 'data-publishers', { hint: 'Each publisher’s share of the copies on open, ordered or arrived reservations. Imprints and similar spellings count under one name.' })}
       </div>
@@ -106,15 +106,15 @@ export async function mount(el, ctx) {
     <div class="dash-grid">
       ${card('dash-drift', 'Customers Drifting Away', 'data-drift', { wide: true, hint: `Pull list customers with books in who haven’t picked up in ${DRIFT_DAYS} days, or who have books past the pickup window (red rows). Biggest value first.` })}
       ${APP_ENABLED ? card('dash-app', 'Pull List App', 'data-app', { hint: 'Customers signed in to the shop’s app (your website address + /app) on their phones.' }) : ''}
-      ${card('dash-growth', `Customer Growth · Last ${GROWTH_MONTHS} months`, 'data-growth', { hint: 'Customers added each month, by signing up or by staff, and how many orders came from customers rather than guests. This month is so far.' })}
+      ${card('dash-growth', `Customer Growth · Last ${GROWTH_MONTHS} Months`, 'data-growth', { hint: 'Customers added each month, by signing up or by staff, and how many orders came from customers rather than guests. This month is so far.' })}
     </div>
     </div>
     <div data-tabpane="searches">
     <div class="dash-grid">
       ${TOP_SEARCHES_CARD}
       ${card('dash-latest-searches', 'Search Log', 'data-latest-searches', { hint: 'Every search, newest first. Red rows found no titles.' })}
-      ${card('dash-no-results', `Searches That Found Nothing · Last ${SEARCH_DAYS} days`, 'data-no-results', { hint: 'Words that found no titles the last time. A search on one page, like Pre-Orders, only looks there, so the shop may carry some of these.' })}
-      ${card('dash-led', `Searches That Led to a Reservation · Last ${SEARCH_DAYS} days`, 'data-led', { hint: 'A title counts when it’s added within 30 minutes of a search, in the same browser tab, and a guest’s order goes through. It isn’t taken off if the title is removed later.' })}
+      ${card('dash-no-results', `Searches That Found Nothing · Last ${SEARCH_DAYS} Days`, 'data-no-results', { hint: 'Words that found no titles the last time. A search on one page, like Pre-Orders, only looks there, so the shop may carry some of these.' })}
+      ${card('dash-led', `Searches That Led to a Reservation · Last ${SEARCH_DAYS} Days`, 'data-led', { hint: 'A title counts when it’s added within 30 minutes of a search, in the same browser tab, and a guest’s order goes through. It isn’t taken off if the title is removed later.' })}
       ${card('dash-waiting', 'Waiting for Stock', 'data-waiting', { hint: 'Titles customers asked to hear about when they’re in. A title leaves this list once those customers have been told.' })}
     </div>
     </div>`;
@@ -323,7 +323,7 @@ async function renderSeries(box) {
     ['Series', 'card-title', (r) => r.label],
     ['Followers', 'center card-key card-label', (r) => r.followers.toLocaleString()],
     ['CPI', 'center card-label', (r) => r.copies.toLocaleString(), 'Copies per issue'],
-    [`${DEMAND_DAYS} Days`, 'center card-label', (r) => r.new_followers.toLocaleString(), `New in ${DEMAND_DAYS} days`],
+    [`${DEMAND_DAYS} Days`, 'center card-label', (r) => r.new_followers.toLocaleString(), `New in ${DEMAND_DAYS} Days`],
   ], 'Nobody follows a series yet.');
 }
 
@@ -371,8 +371,8 @@ async function renderGrowth(box) {
         <span class="dash-bars__value">${m.new_customers.toLocaleString()}</span>
       </li>`)
       .join('')}</ul>
-    <details class="dash-details"><summary>Show orders by month</summary>
-      <table class="admin-table"><thead><tr><th scope="col">Month</th><th scope="col" data-sort-label="New customers" title="New customers">New cust.</th><th scope="col" data-sort-label="Customer orders" title="Customer orders">Cust. orders</th><th scope="col">Guest orders</th></tr></thead>
+    <details class="dash-details"><summary>Show Orders by Month</summary>
+      <table class="admin-table"><thead><tr><th scope="col">Month</th><th scope="col" data-sort-label="New customers" title="New customers">New Cust.</th><th scope="col" data-sort-label="Customer orders" title="Customer orders">Cust. Orders</th><th scope="col">Guest Orders</th></tr></thead>
       <tbody>${months.map((m) => `<tr><td>${month(m)}</td><td>${m.new_customers.toLocaleString()}</td><td>${m.customer_orders.toLocaleString()}</td><td>${m.guest_orders.toLocaleString()}</td></tr>`).join('')}</tbody></table>
     </details>`;
 }
@@ -433,7 +433,7 @@ export function renderTrend(box, recent, since) {
       <div class="dash-chart__tip" hidden></div>
     </div>
     <div class="dash-chart__x" aria-hidden="true"><span>${fmtDate(days[0][0], { month: 'short', day: 'numeric' })}</span><span>Today</span></div>
-    <details class="dash-details"><summary>Show as table</summary>
+    <details class="dash-details"><summary>Show as Table</summary>
       <table class="admin-table"><thead><tr><th scope="col">Day</th><th scope="col">Orders</th></tr></thead>
       <tbody>${days.slice().reverse().map(([d, n]) => `<tr><td>${fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' })}</td><td>${n}</td></tr>`).join('')}</tbody></table>
     </details>`;

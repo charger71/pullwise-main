@@ -9,7 +9,7 @@ const TAB = Object.fromEntries([...tabSrc.matchAll(/^  (\w+): '([^']+)',$/gm)].m
 
 /** The inner markup of the .sg-demo after the <h3> whose text contains `title`. */
 function demo(title) {
-  const h = guide.indexOf(`${title}</h3>`);
+  const h = guide.toLowerCase().indexOf(`${title}</h3>`.toLowerCase());
   if (h < 0) throw new Error(`style guide item not found: ${title}`);
   const start = guide.indexOf('<div class="sg-demo', h);
   const open = guide.indexOf('>', start) + 1;
@@ -289,7 +289,7 @@ Every admin list: a striped table under the slate header band, with sortable col
 - \`.admin-table\` inside \`.admin-table-wrap\` (which scrolls sideways when it must). The header row is \`admin-fold-head-bg\` with white text; every other row is \`admin-stripe\`; hover \`admin-hover-row\`.
 - Customer columns always run **Name, Phone, Email**, then the rest. Phones go through \`formatPhone()\`; emails are the small Email button, never raw addresses.
 - Sortable columns put \`data-sort\` on the \`<th>\`; \`sortableTable()\` adds the buttons and arrows. \`.center\` for numbers, \`.nowrap\` for dates, phones and ids.
-- **Row states** paint the \`<tr>\`, never its cells: \`tr.is-overdue\` (\`admin-danger-soft\`: overdue, failed, blocked), \`tr.is-hidden\` (muted text, faded pictures), \`tr.is-merge\` / \`tr.is-keep\` (Series merge), \`tr.is-open\` (\`admin-select-bg\`: the open order; \`aria-expanded\` goes on its View button). New states join the one row-colour block in admin.css, in priority order, without \`!important\`.
+- **Row States** paint the \`<tr>\`, never its cells: \`tr.is-overdue\` (\`admin-danger-soft\`: overdue, failed, blocked), \`tr.is-hidden\` (muted text, faded pictures), \`tr.is-merge\` / \`tr.is-keep\` (Series merge), \`tr.is-open\` (\`admin-select-bg\`: the open order; \`aria-expanded\` goes on its View button). New states join the one row-colour block in admin.css, in priority order, without \`!important\`.
 - A status changed right in a row uses \`.select--small\`, which grows to 44px on phones.
 - Above a \`cards\` table on a screen sits \`.list-toolbar\`: a sort select (every sortable column, up or down) and the Grid / List \`view-switch\`. A list's main action (\`.toorder__actions\`: Mark ordered, Mark ready) sits left of the sort select; Received adds Select all and Clear at the start of the row (\`.ready-picks\`). Grid (900px and wider) shows each row as a bordered card (\`.is-grid\`); Titles lays its cards out like its phone cards. A loading list shows a spinner over its wrap (\`data-loading\`), and Titles' headings stay sticky under the header.\n- On phones a \`cards\` table becomes AdminCardList.`,
     html: page('AdminTable', `
@@ -421,7 +421,7 @@ ${demo('Fold with a count and an action at the top (Place Order cutoff)')}`),
 
 The Help screen's pieces: the topic list, a guide's steps, tips and screenshots, the walk-through video, and the pager. Guides are Markdown in admin/help/articles/, drawn by admin/help/markdown.js, so a guide never writes its own HTML; these are the only pieces it produces.
 
-- **Topic list** (\`.help-topics\` of \`.help-topic\` links in a \`.panel\` per group): a grid of \`admin-raised\` cards, the title bold at \`admin-fs-md\`, the summary \`admin-muted\`. \`.help-topic__video\` is a small \`admin-brand-accent\` pill in the corner when the topic has a video.
+- **Topic List** (\`.help-topics\` of \`.help-topic\` links in a \`.panel\` per group): a grid of \`admin-raised\` cards, the title bold at \`admin-fs-md\`, the summary \`admin-muted\`. \`.help-topic__video\` is a small \`admin-brand-accent\` pill in the corner when the topic has a video.
 - **Article** (\`.help-article\`, at most 72ch): \`.help-steps\` for numbered or bulleted steps; \`.help-tip\`, a callout with an \`admin-brand-accent\` edge; \`.help-shot\`, a 1280×800 screenshot with a border, \`admin-shadow\` and a caption, linked to the full-size file.
 - **Video** (\`.help-video\`): a captioned MP4 with a poster and a .vtt track, no sound; the steps are always written out below it too.
 - **Pager** (\`.help-pager\`): previous and next guides, stacked on phones; \`.help-open\` holds the primary button that opens the screen the guide covers.

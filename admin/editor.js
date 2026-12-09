@@ -330,7 +330,7 @@ const galleryItems = (node) =>
 async function pickLibraryFile() {
   const shown = (await libraryFiles(isLibraryFile)).map((f) => ({ name: f.name.replace(/^[a-z0-9]+-/, ''), url: f.url }));
   return new Promise((resolve) => {
-    const d = openDialog('Link to a file', shown.length
+    const d = openDialog('Link to a File', shown.length
       ? `<p class="field__hint">Pick a file from the Media Library. Your text links to it.</p>
         <ul class="file-pick">${shown.map((f, i) => `<li><button class="btn btn--ghost file-pick__btn" type="button" data-pick="${i}">${esc(f.name)}</button></li>`).join('')}</ul>`
       : '<p class="empty">No files yet. Upload documents under Media first.</p>', { wide: true });
@@ -353,7 +353,7 @@ async function pickLibraryImages() {
     const d = openDialog('Choose from Media', files.length
       ? `<p class="field__hint">Tap the pictures to add, then press Add. They are linked, not copied.</p>
         <ul class="media-grid media-pick">${urls.map((u, i) => `<li class="media-item"><button type="button" class="media-pick__btn" data-url="${esc(u)}" aria-pressed="false" aria-label="${esc(files[i].name)}"><img src="${esc(u)}" alt="" loading="lazy"></button></li>`).join('')}</ul>
-        <div class="admin-actions"><button class="btn btn--primary" type="button" data-add>Add selected</button></div>`
+        <div class="admin-actions"><button class="btn btn--primary" type="button" data-add>Add Selected</button></div>`
       : '<p class="empty">The Media Library is empty. Upload images under Media first.</p>', { wide: true });
     let picked = [];
     d.addEventListener('click', (e) => {
@@ -381,7 +381,7 @@ function editGallery(initial) {
       <ul class="gallery-edit" data-items></ul>
       <div class="admin-actions">
         <input id="${u}" type="file" accept="image/*" multiple class="visually-hidden">
-        <label class="btn btn--ghost" for="${u}">Upload pictures…</label>
+        <label class="btn btn--ghost" for="${u}">Upload Pictures…</label>
         <button class="btn btn--ghost" type="button" data-library>Choose from Media…</button>
       </div>
       <p class="admin-status" role="status" data-status></p>
@@ -642,7 +642,7 @@ function imageTools(quill) {
       ${[25, 50, 75, 100].map((w) => `<button type="button" data-width="${w}">${w}%</button>`).join('')}
       <button type="button" data-width="" title="Original size">Auto</button>
       <span class="img-tools__sep"></span>
-      <button type="button" data-alt>Alt text</button>
+      <button type="button" data-alt>Alt Text</button>
       <button type="button" data-link title="Make the picture a link">Link</button>
     </div>
     <span class="img-tools__size"></span>

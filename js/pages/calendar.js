@@ -235,7 +235,7 @@ async function loadMonth() {
     cells.push(`<li class="cal__day${dayEvents.length ? ' cal__day--has' : ''}${k === todayKey ? ' cal__day--today' : ''}">
       <span class="cal__num"><span class="cal__label">${esc(label)}</span><span class="cal__digit" aria-hidden="true">${d}</span></span>
       ${dayEvents.length ? `<ul class="cal__events">${dayEvents.map((e, i) => chip(e, i >= CAL_FIT)).join('')}</ul>` : ''}
-      ${dayEvents.length > CAL_FIT ? `<button class="cal__more" type="button" data-day="${k}">+${dayEvents.length - CAL_FIT} more<span class="visually-hidden"> events on ${esc(new Date(y, m, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }))}</span></button>` : ''}
+      ${dayEvents.length > CAL_FIT ? `<button class="cal__more" type="button" data-day="${k}">+${dayEvents.length - CAL_FIT} More<span class="visually-hidden"> events on ${esc(new Date(y, m, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }))}</span></button>` : ''}
     </li>`);
   }
   const title = new Date(y, m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -245,7 +245,7 @@ async function loadMonth() {
       <h2 class="cal__title">${esc(title)}</h2>
       <button class="btn btn--ghost btn--small" type="button" data-month="1" aria-label="Next month">Next →</button>
     </div>
-    <p class="cal__today"><button class="btn btn--small btn--ghost" type="button" data-month="0">This month</button></p>
+    <p class="cal__today"><button class="btn btn--small btn--ghost" type="button" data-month="0">This Month</button></p>
     <ul class="cal__weekdays" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<li>${w}</li>`).join('')}</ul>
     <ol class="cal__grid">${cells.join('')}</ol>
     <ul class="cal__legend" aria-label="Event colors">${Object.entries(EVENT_TYPES).map(([k, l]) => `<li><span class="cal__swatch cal__swatch--${esc(k)}" aria-hidden="true"></span>${esc(l)}</li>`).join('')}</ul>

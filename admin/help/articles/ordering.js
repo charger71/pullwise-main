@@ -4,16 +4,16 @@ export default String.raw`
 
 ![Ordering → Reservations](ordering-reservations)
 
-## Find an order
+## Find an Order
 
-- Search by customer name, phone, email or title, and pick which titles to show: **Active**, **Ready**, **Past pickup**, **Ordered** or **All**.
-- **Past pickup** shows books that have waited longer than your hold time (set in **Shop Settings → Pre-Orders & Stock**).
+- Search by customer name, phone, email or title, and pick which titles to show: **Active**, **Ready**, **Past Pickup**, **Ordered** or **All**.
+- **Past Pickup** shows books that have waited longer than your hold time (set in **Shop Settings → Pre-Orders & Stock**).
 - **Export CSV** downloads the list.
 - Click an order to open it and see each title on it.
 
 ![An order opened, with its titles](ordering-order-open)
 
-## Title statuses
+## Title Statuses
 
 Each title on an order moves through these steps:
 
@@ -24,7 +24,7 @@ Each title on an order moves through these steps:
 
 A title can also be **released** (back to the shelf, for example after the hold time runs out) or **removed** (taken off the customer's list). **Canceled** means the publisher canceled the title; it's set by the title's own status. You can change any title's status by hand from the order or the customer's pull list.
 
-## The other Ordering tabs
+## The Other Ordering Tabs
 
 - **Store Order** and **Place Order**: at each order cutoff. See [Placing your order at the cutoff](#help/place-order).
 - **Received** and **Re-order**: on new-release day and after. See [New-release day: receiving books](#help/receiving).

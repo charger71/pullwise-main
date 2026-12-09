@@ -701,7 +701,7 @@ async function unsubscribe(req: Request, token: string, kind: 'weekly' | 'arriva
     if (error) return page('Something went wrong', '<p>We couldn’t update your settings. Please try again, or log in to your account to turn the email off.</p>');
     return page('You’re unsubscribed', `<p>You won’t get the ${what} any more. Your pull list itself hasn’t changed. You can turn it back on any time in your profile.</p>`);
   }
-  return page(`Unsubscribe from the ${what}?`, `<form method="post"><button style="font:bold 16px Arial;padding:12px 20px;cursor:pointer">Yes, unsubscribe me</button></form>`);
+  return page(`Unsubscribe from the ${what}?`, `<form method="post"><button style="font:bold 16px Arial;padding:12px 20px;cursor:pointer">Yes, Unsubscribe Me</button></form>`);
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -747,5 +747,5 @@ async function skipTitle(req: Request, token: string, lineParam: string) {
   if (!row || !item) return bad();
   const name = esc(item.title + (item.issue_number ? ` #${item.issue_number}` : ''));
   if (row.status === 'cancelled') return page('Already skipped', `<p>${name} isn’t on your pull list any more.</p>`);
-  return page(`Skip ${name}?`, `<p>It will come off your pull list and won’t be added again. You’ll still follow the series or artist.</p><form method="post"><button style="font:bold 16px Arial;padding:12px 20px;cursor:pointer">Yes, skip it</button></form>`);
+  return page(`Skip ${name}?`, `<p>It will come off your pull list and won’t be added again. You’ll still follow the series or artist.</p><form method="post"><button style="font:bold 16px Arial;padding:12px 20px;cursor:pointer">Yes, Skip It</button></form>`);
 }
