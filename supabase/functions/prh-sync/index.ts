@@ -6,7 +6,8 @@
 //
 // Secrets: CRON_SECRET; PRH_API_KEY (set on the catalog only; without it this does nothing, so every other shop
 // skips it). What changes on a title is in rules.js; which titles are looked up, and how often, in
-// public.prh_sync_batch() (20270220000000_prh_sync.sql).
+// public.prh_sync_batch() (20270430000000_prh_sync_listings.sql). A title another distributor owns that PRH also
+// lists gets PRH's dates and price on its PRH listing instead of on the title.
 // Deploy with:  supabase functions deploy prh-sync --no-verify-jwt   (supabase/config.toml has it)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
