@@ -4,11 +4,14 @@
 -- price goes to that listing (item_listings, 20270428000000_item_listings.sql), not to the title. For a PRH title
 -- nothing changes: the update writes items and the items_mirror_listing trigger copies price and dates to the listing.
 --
+-- This is a new function, prh_sync_titles, and prh_sync_batch stays as it is (PRH's own titles only). The old prh-sync
+-- writes every row it gets to the title, so if it ever ran against the new list (between the database and function
+-- deploys, or after a code revert) it would put PRH's dates and price on Lunar's titles.
+--
 -- Same windows and order as before. One row per title (its lowest PRH listing id), so the limit counts titles. For a
 -- title that isn't PRH's, price, dates and code come from the PRH listing (a 978/979 13-digit code is an ISBN, any
 -- other code a UPC), because Lunar's takeover may have replaced the title's own. Called only by prh-sync (service role).
-drop function public.prh_sync_batch(int);
-create function public.prh_sync_batch(p_limit int)
+create function public.prh_sync_titles(p_limit int)
 returns table (id bigint, upc text, isbn text, description text, creators text, retail_price numeric,
                foc_date date, release_date date, title_is_prh boolean)
 language sql stable security definer set search_path = public
@@ -42,5 +45,5 @@ as $$
   order by p.checked_at nulls first, c.release_date desc nulls first, c.id
   limit p_limit;
 $$;
-revoke execute on function public.prh_sync_batch(int) from public, anon, authenticated;
-grant execute on function public.prh_sync_batch(int) to service_role;
+revoke execute on function public.prh_sync_titles(int) from public, anon, authenticated;
+grant execute on function public.prh_sync_titles(int) to service_role;
