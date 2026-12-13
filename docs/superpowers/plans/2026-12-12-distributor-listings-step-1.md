@@ -202,11 +202,11 @@ once this ships, because they build on what this step stores.
   - Nullable columns on `items`, no defaults, no checks: `publisher_name text, imprint_name text, page_count int, media_rating text, adult boolean, primary_format_type text, series_type text, series_frequency text, max_issue int`, each with its COMET name in `comment on column`.
   - `comet.js` (pure functions, no imports):
     - `FACTS: string[]`, the nine columns above in that order.
-    - `mediaRating(text) → string | undefined`. Reads the code before any dash, ignoring case and spaces: `T` → `'Rated T'`, `T+` → `'Rated T+'`, `M` → `'Mature'`, `E` → `'All Ages'`. Anything else is returned trimmed, as written. Blank → undefined.
-    - `seriesFacts({ title, issue_number, frequency }) → { series_type?, series_frequency?, max_issue? }`. `frequency` is PRH's code. `max_issue` is N from `(of N)` in `issue_number`. `series_type`, first match wins: `(one-shot)` in `issue_number` or "one shot" in the title → `'One-Shot'`; `(of N)` → `'Limited Series'`; the word "annual" in the title → `'Annual'`; `ON` → `'One-Shot'`; `LM` → `'Limited Series'`; `MO`, `TM` → `'Ongoing'`. `series_frequency`: `MO` → `'Monthly'`, `TM` → `'Twice-Monthly'`, `ON` → `'Once'`. Keys with no answer are left out.
+    - `mediaRating(text) → string | undefined`. Reads the code before any dash, ignoring case and spaces: `T` → `'Rated T'`, `T+` → `'Rated T+'`, `M` → `'Mature'`, `E` → `'All Ages'`. COMET's own words in any case (`RATED T+`, `MATURE`) become `Rated T+`, `Mature`. Anything else is returned trimmed, as written. Blank → undefined.
+    - `seriesFacts({ title, issue_number, frequency }) → { series_type?, series_frequency?, max_issue? }`. `frequency` is PRH's code. `max_issue` is N from `(of N)` in `issue_number`, when it is 1 to 9999 (a bigger number would fail the whole batch). `series_type`, first match wins: `(one-shot)` in `issue_number` or "one shot" in the title → `'One-Shot'`; `(of N)` → `'Limited Series'`; the word "annual" in the title → `'Annual'`; `ON` → `'One-Shot'`; `LM` → `'Limited Series'`; `MO`, `TM` → `'Ongoing'`. `series_frequency`: `MO` → `'Monthly'`, `TM` → `'Twice-Monthly'`, `ON` → `'Once'`. Keys with no answer are left out.
     - `formatType({ code, coverType, category }) → string | undefined`. `code` (PRH's) wins; else `HARDCOVER` → `'HC'`; `SOFTCOVER` → `'CB'` for category `comics`, `'TR'` for `trades` and `omnibuses`; else undefined.
     - `pageCount(v) → number | undefined`: a whole number from 1 to 9999.
-  - Parsed items gain, besides `FACTS`, `full_title` (the sheet's title untouched), `initial_order_date`, `sales_status_code`:
+  - Parsed items gain, besides `FACTS`, `full_title` (the sheet's wording, with any "previously FOC'd on …" note removed and runs of spaces collapsed: the note comes and goes between sheets, and each change would be copied to every shop), `initial_order_date`, `sales_status_code`:
 
     | Field | Lunar sheet | PRH API record | PRH sheet |
     |---|---|---|---|
@@ -218,11 +218,11 @@ once this ships, because they build on what this step stores.
     | `adult` | Adult | – | – |
     | `primary_format_type` | CoverType | `format.code` | Format |
     | series facts (category `comics` only) | title | title, `seriesFrequency.code` | title |
-    | `initial_order_date` | InitialOrderDue; before 2000-01-01 is no date | – | – |
+    | `initial_order_date` | InitialOrderDue; before 2010-01-01 is no date (Excel may show the 1/1/1900 placeholder as `1/1/00`, which reads as 2000), nor is an impossible date | – | – |
     | `sales_status_code` | – | `saleStatus` | – |
 
   - `columns(header, specs, required, optional = [])`: keys in `optional` are never listed in `missing`. Lunar's four new columns (InitialOrderDue, NumberOfPages, CoverType, Rating) are optional, so older sheets don't warn on the Import page.
-  - `SYNCED` in `apply.js` ends with `...FACTS`, so inserts, refreshes and `withoutUnchanged` all cover them.
+  - `SYNCED` in `apply.js` ends with `...FACTS`, so inserts, refreshes and `withoutUnchanged` all cover them. For `publisher_name`, `imprint_name` and `media_rating`, `withoutUnchanged` treats values that differ only in case, spacing or spacing around dashes as the same: Lunar's order and release sheets are both read daily and may word them differently.
 
 - [ ] **Step 1: Write failing tests**
   - `comet.test.js`: `mediaRating` over `['T', 'T - TEEN', 'T+ ', 'T+-Teen Plus', 'T+-Teen+', 'M - MATURE', 'E- Everyone', 'Rated T+', 'MG-Middle Grade', 'Parental Advisory', '']` deep-equals `['Rated T', 'Rated T', 'Rated T+', 'Rated T+', 'Rated T+', 'Mature', 'All Ages', 'Rated T+', 'MG-Middle Grade', 'Parental Advisory', undefined]`; `seriesFacts({ title: 'X', issue_number: '3 (of 5)', frequency: 'MO' })` deep-equals `{ series_type: 'Limited Series', series_frequency: 'Monthly', max_issue: 5 }`; `seriesFacts({ title: 'BATMAN ANNUAL', issue_number: '1' })` → `{ series_type: 'Annual' }`; `seriesFacts({ title: 'BATMAN', issue_number: '9' })` → `{}`; `formatType({ coverType: 'SOFTCOVER', category: 'comics' })` → `'CB'`, with `'trades'` → `'TR'`, with `'other'` → undefined; `pageCount('0')` → undefined, `pageCount('32')` → 32.
