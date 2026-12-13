@@ -286,7 +286,7 @@ const orderDate = (v) => {
 };
 
 /** A title as the sheet words it, without the "previously FOC'd on …" note that comes and goes, and with single spaces. */
-const fullTitle = (raw) => String(raw).replace(/\s*previously FOC'?d on [\d/-]+/i, '').replace(/\s+/g, ' ').trim();
+const fullTitle = (raw) => String(raw).replace(/\s*previously FOC'?d on [\d/-]+/i, '').replace(/\s+/g, ' ').trim() || undefined; // nothing left (a title that was only the note) is no value, not ''
 
 /** The series facts of a comic (nothing for trades, books and the rest), from its split title. */
 const comicSeries = (category, t, frequency) => (category === 'comics' ? seriesFacts({ title: t.title, issue_number: t.issue_number, frequency }) : {});

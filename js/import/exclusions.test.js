@@ -164,6 +164,10 @@ console.log('renamed and missing columns ok');
   assert.equal(adultOf('maybe').adult, undefined);
   assert.equal(adultOf('maybe').mature, false, 'mature is unchanged');
   assert.equal(adultOf('').adult, undefined);
+  assert.equal(fullOf("previously FOC'd on 9/1/26"), undefined, 'only the note: no value, so the stored wording stays');
+  const prhFull = (title) => parseSheet([prhHead, ['9781779500001', title, '', '', 'DC Comics', '$19.99', 'TR', '2026-10-20', '2026-11-18']]).items[0].full_title;
+  assert.equal(prhFull("SANDMAN  VOL 1 previously FOC'd on 9/1/26"), 'SANDMAN VOL 1');
+  assert.equal(prhFull('SANDMAN VOL 1'), 'SANDMAN VOL 1');
   // PRH sheet
   const p = parseSheet([prhHead, ['9781779500001', 'SANDMAN VOL 1', '', 'Neil Gaiman', 'DC Comics', '$19.99', 'TR', '2026-10-20', '2026-11-18']]).items[0];
   assert.equal(p.full_title, 'SANDMAN VOL 1');

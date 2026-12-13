@@ -414,6 +414,8 @@ assert.equal(duplicateTitle({ sku: 'B', title: 'Book', isbn: '978', existingTitl
   assert.equal((await run({ publisher_name: 'DC COMICS', imprint_name: ' vertigo ', media_rating: 'MG - MIDDLE GRADE' })).unchanged, 1);
   assert.equal((await run({ publisher_name: 'DC Entertainment' })).unchanged, 0, 'a really different name is a change');
   assert.equal((await run({ title: 'w1' })).unchanged, 0, 'other fields still compare exactly');
+  const lacking = [{ ...have[0], publisher_name: null }];
+  assert.equal((await withoutUnchanged(fakeClient(lacking), { distributor: 'lunar', items: [{ sku: 'W1', title: 'W1', publisher_name: 'DC Comics' }] })).unchanged, 0, 'a stored null against a value is a change');
   const sbW = fakeClient(have);
   await applyImport(sbW, { distributor: 'lunar', skipped: [], items: [{ sku: 'W1', title: 'W1', publisher_name: 'DC Entertainment' }] }, { today: '2026-11-06' });
   assert.equal(sbW.upserts[0].publisher_name, 'DC Entertainment', 'stored as written');
