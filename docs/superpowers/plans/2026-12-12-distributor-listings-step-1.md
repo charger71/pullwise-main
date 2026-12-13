@@ -305,6 +305,9 @@ The deploy migrates `demo` first, then every shop and the catalog.
   because each shop's backfill already made the same ones.
 - **First daily imports:** every title on the sheets being read gains its facts once, so shops copy those titles and
   listings once more. After that the imports are as quiet as today. A full hour's copy carries on the next hour.
+- **Hand edits:** because those titles are copied again, each shop retakes the catalog's retail price, cutoff and release
+  date, over anything its staff typed there (a shop's own selling price stays). Compare shops with the catalog while the
+  imports are still paused, between steps 2 and 3.
 - **If a shop's database step fails** and is fixed after the imports have run, it copied those titles without the facts.
   Clear its `catalog_sync_state.cursor_at` to have it read the catalog again.
 
