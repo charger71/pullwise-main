@@ -321,7 +321,8 @@ assert.equal(prhSb.inserts[0].cover_url, null);
     const r3 = await applyImport(sb3, sheetRows, { today, fetchRemote: async () => null });
     assert.equal(r3.listed, 1);
     const row = sb3.listings[0].batch[0];
-    for (const k of ['price_usd', 'foc_date', 'full_title', 'initial_order_date', 'sales_status_code']) assert.equal(k in row, false, `${k} not sent`);
+    for (const k of ['price_usd', 'foc_date', 'initial_order_date', 'sales_status_code']) assert.equal(k in row, false, `${k} not sent`);
+    assert.equal(row.full_title, 'MS MARVEL TP', "the sheet's own wording comes along now that parsers send it");
     assert.equal(row.on_sale_date, '2027-01-20');
   }
 
@@ -379,5 +380,31 @@ plan = await planImport(fakeClient(stored()), { distributor: 'lunar', items: [sh
 assert.equal(plan.duplicates.length, 1);
 assert.deepEqual(duplicateTitle(plan.duplicates[0]), { sku: 'NEW', title: 'NEW #1', on: 'Christmas Special #1 CVR A', code: 'UPC 100' });
 assert.equal(duplicateTitle({ sku: 'B', title: 'Book', isbn: '978', existingTitle: { title: 'Book (Hardcover)', isbn: '978' } }).code, 'ISBN 978');
+
+// COMET facts: a stored title that already has one and a sheet that has none is unchanged; one that lacks it and a
+// sheet that has it is refreshed, with the fact in the write. Listing-only fields never reach an items write.
+{
+  const have = () => [{ id: 5, distributor: 'lunar', sku: 'P1', title: 'P1', cover_url: 'c', page_count: 32, adult: false, max_issue: 4, series_type: 'Limited Series', initial_order_date: null }];
+  const same = await withoutUnchanged(fakeClient(have()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1' }] });
+  assert.equal(same.unchanged, 1);
+  assert.equal(same.items.length, 0, 'no page_count in the sheet: nothing to change');
+  const equal = await withoutUnchanged(fakeClient(have()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1', page_count: 32, adult: false, max_issue: 4, series_type: 'Limited Series', full_title: 'P1 #1 (OF 4)', initial_order_date: '2026-10-22' }] });
+  assert.equal(equal.unchanged, 1, 'listing-only fields and equal facts are not changes');
+  const differs = await withoutUnchanged(fakeClient(have()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1', page_count: 40 }] });
+  assert.equal(differs.unchanged, 0);
+  const lacking = () => [{ id: 5, distributor: 'lunar', sku: 'P1', title: 'P1', cover_url: 'c', page_count: null }];
+  const need = await withoutUnchanged(fakeClient(lacking()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1', page_count: 32 }] });
+  assert.equal(need.unchanged, 0);
+  const sbF = fakeClient(lacking());
+  await applyImport(sbF, { distributor: 'lunar', skipped: [], items: [{ sku: 'P1', title: 'P1', page_count: 32, full_title: 'P1 #1', initial_order_date: '2026-10-22', sales_status_code: 'IP' }] }, { today: '2026-11-06' });
+  assert.equal(sbF.upserts.length, 1);
+  assert.equal(sbF.upserts[0].page_count, 32);
+  const sbN = fakeClient([]);
+  await applyImport(sbN, { distributor: 'lunar', skipped: [], items: [{ sku: 'N1', title: 'N1', page_count: 32, adult: false, full_title: 'N1 #1', initial_order_date: '2026-10-22', sales_status_code: 'IP' }] }, { today: '2026-11-06' });
+  assert.equal(sbN.inserts[0].page_count, 32);
+  assert.equal(sbN.inserts[0].media_rating, null, 'a new title with no value gets NULL');
+  const writes = [...sbF.upserts, ...sbF.updates, ...sbN.inserts];
+  for (const w of writes) for (const k of ['full_title', 'initial_order_date', 'sales_status_code']) assert.equal(k in w, false, `items write has no ${k}`);
+}
 
 console.log('import apply tests passed');

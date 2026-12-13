@@ -6,6 +6,8 @@
 // done by readWorkbook(), which takes SheetJS and JSZip as parameters so the
 // same code works in Node and the browser.
 
+import { mediaRating, seriesFacts, formatType, pageCount } from './comet.js';
+
 // ---------------------------------------------------------------------------
 // Workbook reading
 // ---------------------------------------------------------------------------
@@ -237,9 +239,10 @@ const splitCode = (code) => {
  * other names are tried when that header isn't there, so "RetailCost" renamed "SRP" is still the price.
  * A plain string is a header with no other names. Only `required` keys (by default all of them) stop the import.
  * Any other column the sheet doesn't have is listed in `missing`, and the parser leaves that field undefined so a
- * re-import keeps what titles already have.
+ * re-import keeps what titles already have. Keys in `optional` are columns older sheets never had: they are
+ * never listed in `missing`, so the Import page doesn't warn about them.
  */
-function columns(header, specs, required = Object.keys(specs)) {
+function columns(header, specs, required = Object.keys(specs), optional = []) {
   const wanted = Object.fromEntries(Object.entries(specs).map(([k, v]) => [k, [].concat(v)]));
   const names = header.map(normHeader);
   const idx = {};
@@ -264,13 +267,25 @@ function columns(header, specs, required = Object.keys(specs)) {
       renamed.push({ label, header: clean(header[i]) });
     } else if (required.includes(key)) {
       throw new Error(`Missing column "${label}" — has the sheet format changed?`);
-    } else missing.push(label);
+    } else if (!optional.includes(key)) missing.push(label);
   }
   return { c: idx, renamed, missing };
 }
 
 /** A cell by column key, or undefined when the sheet has no such column. */
 const cellOf = (c) => (r, key, fn = clean) => (c[key] == null ? undefined : fn(r[c[key]]));
+
+/** Trimmed text for a COMET fact: a blank cell is no value (undefined), never null, so a re-import keeps what's stored. */
+const text = (v) => clean(v) ?? undefined;
+
+/** The first order date a Lunar sheet gives; a placeholder year (1/1/1900 for "none") is no date. */
+const orderDate = (v) => {
+  const d = isoDate(v);
+  return d && d >= '2000-01-01' ? d : undefined;
+};
+
+/** The series facts of a comic (nothing for trades, books and the rest), from its split title. */
+const comicSeries = (category, t, frequency) => (category === 'comics' ? seriesFacts({ title: t.title, issue_number: t.issue_number, frequency }) : {});
 
 // ---------------------------------------------------------------------------
 // Distributors
@@ -413,7 +428,8 @@ function parseLunar(header, body) {
     description: ['Description', 'description'], foc: ['FinalOrderCutoff', 'foc'], instore: ['InstoreDate', 'release'],
     upc: ['UPC', 'upc'], isbn: ['ISBN', 'isbn'], writer: ['Writer', 'creators'], artist: ['Artist', 'artist'],
     coverArtist: ['CoverArtist'], mature: ['Mature', 'mature'], adult: ['Adult'],
-  }, ['code', 'title']);
+    initialOrder: ['InitialOrderDue'], pages: ['NumberOfPages'], coverType: ['CoverType'], rating: ['Rating'],
+  }, ['code', 'title'], ['initialOrder', 'pages', 'coverType', 'rating']);
   const cell = cellOf(c);
   const creatorKeys = ['writer', 'artist', 'coverArtist'].filter((k) => c[k] != null);
   const ratingKeys = ['mature', 'adult'].filter((k) => c[k] != null);
@@ -431,17 +447,27 @@ function parseLunar(header, body) {
     const t = splitTitle(rawTitle);
     const creators = [...new Set(creatorKeys.flatMap((k) => String(r[c[k]] ?? '').split(/\s*,\s*/)).filter(Boolean))];
     const flag = (k) => r[c[k]] === true || /^true$/i.test(String(r[c[k]] ?? ''));
+    const category = categorize({ rawTitle });
     items.push({
       distributor: 'lunar',
       sku,
+      full_title: rawTitle,
       title: t.title,
       issue_number: t.issue_number,
       variant: t.variant,
       publisher: cell(r, 'publisher', normalizePublisher),
-      category: categorize({ rawTitle }),
+      publisher_name: cell(r, 'publisher', text),
+      category,
       price: cell(r, 'price', money),
       foc_date: cell(r, 'foc', isoDate),
       release_date: cell(r, 'instore', isoDate),
+      initial_order_date: cell(r, 'initialOrder', orderDate),
+      page_count: cell(r, 'pages', pageCount),
+      media_rating: cell(r, 'rating', mediaRating),
+      // The sheet's plain answer: no column or a blank cell says nothing.
+      adult: c.adult == null || clean(r[c.adult]) == null ? undefined : flag('adult'),
+      primary_format_type: formatType({ coverType: cell(r, 'coverType'), category }),
+      ...comicSeries(category, t),
       upc: cell(r, 'upc'),
       isbn: cell(r, 'isbn'),
       creators: creatorKeys.length ? creators.join(', ') || null : undefined,
@@ -482,17 +508,22 @@ function parsePRH(header, body) {
     // The same book often comes as both a hardcover and a paperback, with the same name and a different price:
     // say which this is, unless the title already does.
     const binding = BINDING[format];
+    const category = categorize({ rawTitle, format });
     items.push({
       distributor: 'prh',
       sku,
+      full_title: rawTitle,
       title: binding && !/\b(hardcover|paperback)\b/i.test(base) ? `${base} (${binding})` : base,
       issue_number: t.issue_number,
       variant: t.variant,
       publisher: cell(r, 'imprint', normalizePublisher),
-      category: categorize({ rawTitle, format }),
+      imprint_name: cell(r, 'imprint', text),
+      category,
       price: cell(r, 'price', money),
       foc_date: cell(r, 'foc', isoDate),
       release_date: cell(r, 'onsale', isoDate),
+      primary_format_type: formatType({ code: format, category }),
+      ...comicSeries(category, t),
       ...splitCode(sku),
       creators: cell(r, 'creators'),
       mature: t.mature,
@@ -516,12 +547,21 @@ export function prhApiItem(record, content) {
   const binding = BINDING[format];
   const usd = (record.price ?? []).find((p) => p?.currencyCode === 'USD')?.amount;
   const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : null);
+  const category = categorize({ rawTitle, format });
   const fields = {
+    full_title: rawTitle,
     title: binding && !/\b(hardcover|paperback)\b/i.test(base) ? `${base} (${binding})` : base,
     issue_number: t.issue_number,
     variant: t.variant,
     publisher: normalizePublisher(clean(record.imprint?.description)),
-    category: categorize({ rawTitle, format }),
+    publisher_name: text(record.publisher?.description),
+    imprint_name: text(record.imprint?.description),
+    category,
+    page_count: pageCount(record.pages),
+    media_rating: mediaRating(record.mediaRatingDesc),
+    primary_format_type: formatType({ code: format, category }),
+    ...comicSeries(category, t, record.seriesFrequency?.code),
+    sales_status_code: text(record.saleStatus),
     price: Number.isFinite(usd) && usd > 0 ? usd : null,
     foc_date: date(record.focDate),
     release_date: date(record.onsale),

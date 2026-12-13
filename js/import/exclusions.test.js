@@ -115,3 +115,47 @@ assert.equal(prh.items[0].title, 'SANDMAN VOL 1 (Paperback)');
 assert.equal(prh.items[0].description, undefined, 're-importing a PRH sheet keeps the description prh-sync added');
 assert.deepEqual(prh.columnsMissing, ['Retail Price (US)']);
 console.log('renamed and missing columns ok');
+
+// COMET facts the sheets already send. A sheet without the new columns still parses, quietly, and those facts stay
+// undefined; a blank cell is as unknown as a missing column.
+{
+  const head = [...lunarHead, 'InitialOrderDue', 'NumberOfPages', 'CoverType', 'Rating'];
+  const row = (extra) => ['0926DC001', 'BATMAN #1 (OF 4) CVR A', '4.99', 'DC Comics', '', '2026-10-20', '2026-11-18', '', '', '', '', '', 'FALSE', 'FALSE', ...extra];
+  const r = parseSheet([head, row(['10/22/2026', '32', 'SOFTCOVER', 'T+ - TEEN PLUS'])], { today: '2026-10-17' });
+  assert.deepEqual(r.columnsMissing, []);
+  const i = r.items[0];
+  assert.equal(i.full_title, 'BATMAN #1 (OF 4) CVR A');
+  assert.equal(i.publisher, 'DC');
+  assert.equal(i.publisher_name, 'DC Comics');
+  assert.equal(i.page_count, 32);
+  assert.equal(i.media_rating, 'Rated T+');
+  assert.equal(i.max_issue, 4);
+  assert.equal(i.series_type, 'Limited Series');
+  assert.equal(i.primary_format_type, 'CB');
+  assert.equal(i.initial_order_date, '2026-10-22');
+  assert.equal(i.adult, false, 'the sheet\'s plain answer');
+  assert.equal(i.mature, false);
+  assert.equal(parseSheet([head, row(['1/1/1900', '32', 'SOFTCOVER', 'T'])], { today: '2026-10-17' }).items[0].initial_order_date, undefined);
+  // Blank cells are undefined (null would erase a stored fact)
+  const blank = parseSheet([head, ['0926DC001', 'BATMAN #1', '4.99', ' ', '', '', '', '', '', '', '', '', '', '', '', '', '', '']], { today: '2026-10-17' }).items[0];
+  for (const f of ['publisher_name', 'page_count', 'media_rating', 'adult', 'primary_format_type', 'initial_order_date', 'max_issue', 'series_type']) assert.equal(blank[f], undefined, f);
+  assert.equal(blank.full_title, 'BATMAN #1');
+  // Older sheet: no new columns
+  const old = parseSheet([lunarHead, row([]).slice(0, lunarHead.length)], { today: '2026-10-17' });
+  assert.deepEqual(old.columnsMissing, []);
+  assert.equal(old.items[0].page_count, undefined);
+  assert.equal(old.items[0].media_rating, undefined);
+  assert.equal(old.items[0].initial_order_date, undefined);
+  assert.equal(old.items[0].publisher_name, 'DC Comics');
+  const noAdult = parseSheet([lunarHead.filter((h) => h !== 'Adult'), row([]).filter((_, k) => lunarHead[k] !== 'Adult').slice(0, lunarHead.length - 1)], { today: '2026-10-17' });
+  assert.equal(noAdult.items[0].adult, undefined);
+  // PRH sheet
+  const p = parseSheet([prhHead, ['9781779500001', 'SANDMAN VOL 1', '', 'Neil Gaiman', 'DC Comics', '$19.99', 'TR', '2026-10-20', '2026-11-18']]).items[0];
+  assert.equal(p.full_title, 'SANDMAN VOL 1');
+  assert.equal(p.imprint_name, 'DC Comics');
+  assert.equal(p.primary_format_type, 'TR');
+  assert.equal(p.publisher, 'DC');
+  assert.equal(p.series_type, undefined, 'series facts are for comics only');
+  assert.equal(p.page_count, undefined);
+}
+console.log('comet facts ok');

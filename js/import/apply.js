@@ -11,10 +11,11 @@ import { must } from '../util.js';
 import { putMedia } from '../media-store.js';
 import { addDays, weekStart } from '../dates.js';
 import { autoBadges } from './distributors.js';
+import { FACTS } from './comet.js';
 
 // Distributor fields refreshed on every import. Staff-owned fields (status,
 // hidden, staff pick, category) are never overwritten on titles already imported.
-const SYNCED = ['title', 'issue_number', 'variant', 'publisher', 'price', 'foc_date', 'release_date', 'upc', 'isbn', 'creators', 'mature', 'description'];
+const SYNCED = ['title', 'issue_number', 'variant', 'publisher', 'price', 'foc_date', 'release_date', 'upc', 'isbn', 'creators', 'mature', 'description', ...FACTS];
 // Sheet field → items column where they differ. A sheet's price is the retail price; the shop's own price
 // (shop_price) is set by staff and wins over it (items.price is kept as whichever applies, by a trigger).
 const COLUMN = { price: 'retail_price' };
