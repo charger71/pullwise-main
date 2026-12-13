@@ -247,7 +247,7 @@ async function preview(el, card, name, parsed, book) {
         <li><strong>${known.length}</strong> already imported (prices, dates and descriptions refreshed)</li>
         <li><strong>${parsed.skipped.length}</strong> skipped</li>
         ${duplicates.length ? `<li><strong>${duplicates.length}</strong> left out — UPC or ISBN already on another title</li>` : ''}
-        ${listings.length ? `<li><strong>${listings.length}</strong> ${listings.length === 1 ? 'title gains' : 'titles gain'} a ${esc(sheetName)} listing</li>` : ''}
+        ${listings.length ? `<li><strong>${listings.length}</strong> kept as ${listings.length === 1 ? `a ${esc(sheetName)} listing on an existing title` : `${esc(sheetName)} listings on existing titles`}</li>` : ''}
         ${upcClashes.length ? `<li><strong>${upcClashes.length}</strong> keep their UPC — the sheet's is on another title</li>` : ''}
       </ul>
       ${duplicates.length ? `<details>
@@ -256,8 +256,8 @@ async function preview(el, card, name, parsed, book) {
         </li>`).join('')}</ul>
         </details>` : ''}
       ${listings.length ? `<details>
-        <summary>${listings.length} ${listings.length === 1 ? 'title gains' : 'titles gain'} a ${esc(sheetName)} listing</summary>
-        <ul class="skipped">${listings.map((l) => `<li>${titleName(l)} <span class="card__meta">— added to the existing title “${titleName(l.existingTitle)}”</span></li>`).join('')}</ul>
+        <summary>${listings.length} kept as ${listings.length === 1 ? `a ${esc(sheetName)} listing on an existing title` : `${esc(sheetName)} listings on existing titles`}</summary>
+        <ul class="skipped">${listings.map((l) => `<li>${titleName(l)} <span class="card__meta">— on the existing title “${titleName(l.existingTitle)}”</span></li>`).join('')}</ul>
         </details>` : ''}
       ${released ? `<p class="notice">${released} new ${released === 1 ? 'title is' : 'titles are'} already out, so ${released === 1 ? 'it goes' : 'they go'} straight to New Arrivals.</p>` : ''}
       <p class="card__meta">On sale: ${onSaleDates.map(([d, n]) => `${n} × ${d === 'no date' ? 'no date' : fmtDate(d, { month: 'short', day: 'numeric' })}`).join(', ')}</p>
@@ -310,7 +310,7 @@ async function run(el, card, name, parsed, book, onSale) {
     result = { file: name, distributor: parsed.distributor, ...summary };
     setStatus(
       status,
-      `✓ Imported: ${summary.added} added, ${summary.updated} updated${summary.listed ? `, ${summary.listed} ${summary.listed === 1 ? 'title gains' : 'titles gain'} a ${SOURCE[parsed.source ?? parsed.distributor] ?? parsed.distributor} listing` : ''}${summary.duplicates ? `, ${summary.duplicates} left out (UPC or ISBN already on another title)` : ''}${summary.upcClashes.length ? `, ${summary.upcClashes.length} kept their UPC (the sheet's is on another title)` : ''}${summary.arrived ? `, ${summary.arrived} straight to New Arrivals` : ''}. Covers: ${summary.covers} saved${summary.coversMissing ? `, ${summary.coversMissing} not available` : ''}.`,
+      `✓ Imported: ${summary.added} added, ${summary.updated} updated${summary.listed ? `, ${summary.listed} kept as ${SOURCE[parsed.source ?? parsed.distributor] ?? parsed.distributor} ${summary.listed === 1 ? 'listing on an existing title' : 'listings on existing titles'}` : ''}${summary.duplicates ? `, ${summary.duplicates} left out (UPC or ISBN already on another title)` : ''}${summary.upcClashes.length ? `, ${summary.upcClashes.length} kept their UPC (the sheet's is on another title)` : ''}${summary.arrived ? `, ${summary.arrived} straight to New Arrivals` : ''}. Covers: ${summary.covers} saved${summary.coversMissing ? `, ${summary.coversMissing} not available` : ''}.`,
       'ok',
     );
     go.textContent = 'Imported';

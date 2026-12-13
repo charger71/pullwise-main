@@ -33,7 +33,7 @@
 --   every shop. It must pass tools/check-migrations.js (it does: it touches no pages, faqs or settings).
 --
 -- HOW TO GO BACK (once the bug is fixed)
---   Merge a new migration, under a newer version, with these three statements, then the cleanup and the refill:
+--   Merge a new migration, under a newer version, with these three statements, then the cleanup, the refill and the catch-up:
 --
 --     create trigger items_mirror_listing after insert or update of distributor, sku, price, retail_price, foc_date, release_date on public.items
 --       for each row execute function public.items_mirror_listing();
@@ -43,11 +43,16 @@
 --       for each row when (new.cursor_at is null) execute function public.catalog_sync_state_restart();
 --     delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
 --     select public.fill_item_listings();
+--     update public.item_listings l set price_usd = i.retail_price, foc_date = i.foc_date, on_sale_date = i.release_date
+--       from public.items i
+--       where i.id = l.item_id and i.distributor = l.distributor and i.sku = l.stock_code
+--         and (l.price_usd, l.foc_date, l.on_sale_date) is distinct from (i.retail_price, i.foc_date, i.release_date);
 --
 --   (Fix the function the trigger runs in that same migration, with create or replace function.)
---   The refill gives every title with a distributor and code the listing it missed. It does NOT bring back:
---   - codes on order lines marked sent while the trigger was out (they stay null);
---   - price or date changes to listings that already existed: they follow at the title's next save or catalog copy.
+--   The refill gives every title with a distributor and code the listing it missed. The last statement brings listings
+--   that already existed up to their title's price and dates: without it they would stay behind, because the imports
+--   leave unchanged titles alone. Codes on order lines marked sent while the trigger was out do NOT come back (they stay
+--   null).
 
 drop trigger if exists items_mirror_listing on public.items;
 drop trigger if exists order_submission_lines_stock_code on public.order_submission_lines;
