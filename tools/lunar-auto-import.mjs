@@ -81,6 +81,7 @@ export function summary(results) {
   const parts = [`${sum('added')} added`, `${sum('updated')} refreshed`, `${sum('unchanged')} unchanged`, `${sum('skipped')} skipped`];
   const clashes = read.reduce((n, r) => n + (r.upcClashes?.length ?? 0), 0);
   if (clashes) parts.push(`${clashes} kept their UPC (the sheet's is on another title)`);
+  if (sum('listed')) parts.push(`${sum('listed')} listed on another distributor's title`);
   if (sum('switched')) parts.push(`${sum('switched')} DC titles switched from PRH`);
   if (sum('covers')) parts.push(`${sum('covers')} covers`);
   if (sum('coversMissing')) parts.push(`${sum('coversMissing')} without a cover yet`);
@@ -102,7 +103,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const XLSX = await import('xlsx');
     const JSZip = (await import('jszip')).default;
     const sharp = (await import('sharp')).default;
-    const { withoutUnchanged, planImport, applyImport, upcClashLine } = await import('../js/import/apply.js');
+    const { withoutUnchanged, planImport, applyImport, recordListings, upcClashLine } = await import('../js/import/apply.js');
     // The same sizes and quality as the Import page (processImage): covers 1000 px, card copies 560 px.
     const shrink = async (bytes, size, quality) => ({
       bytes: new Uint8Array(await sharp(bytes).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality, mozjpeg: true }).toBuffer()),
@@ -210,12 +211,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           putMedia,
           onProgress: () => {},
         });
-        const { duplicateTitles, switchedTitles, ...counts } = result;
+        // The sheet's full list (not just what changed) tells the catalog what Lunar listed today; a failure fails the sheet.
+        await recordListings(sb, 'lunar', parsed.items, today);
+        const { duplicateTitles, switchedTitles, listedTitles, ...counts } = result;
         duplicates.push(...duplicateTitles);
         results.push({ sheet: name, ...counts, unchanged: todo.unchanged });
-        console.log(`${name}: ${result.added} added, ${result.updated} refreshed, ${todo.unchanged} unchanged, ${result.skipped} skipped, ${result.covers} covers`);
+        console.log(`${name}: ${result.added} added, ${result.updated} refreshed, ${todo.unchanged} unchanged, ${result.skipped} skipped, ${result.covers} covers${result.listed ? `, ${result.listed} listed on another distributor's title` : ''}`);
         result.upcClashes.forEach((c) => console.log(`  UPC: ${c}`));
         result.switchedTitles.forEach((t) => console.log(`  switched: ${t}`));
+        listedTitles.forEach((t) => console.log(`  listed: ${t}`));
         result.coverErrors.slice(0, 10).forEach((e) => console.log(`  cover: ${e}`));
       } catch (err) {
         results.push({ sheet: name, error: err.message });

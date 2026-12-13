@@ -26,6 +26,7 @@ for (const sku of ['A4', 'A5', 'A6', 'A7']) assert.equal(by[sku].reason, REASONS
 assert.equal(by.A4.detail, 'Excluded publisher: Dark Horse', 'the Always Skip rule that matched is kept');
 assert.equal(by.A8, undefined, 'a title listed twice still comes in once, so it is not left out');
 assert.equal(by.A9.reason, 'Something new', 'an unknown reason is shown as it is');
+assert.equal(by.B1.reason, 'Same UPC or ISBN as another title');
 assert.equal(by.B1.reason, REASONS.duplicate);
 assert.equal(by.B1.detail, 'UPC 75960621443301011 is on “X-MEN UNITED #10 CVR A”');
 assert.equal(by.B1.title, 'X-MEN UNITED #10');

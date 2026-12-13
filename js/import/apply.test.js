@@ -2,13 +2,15 @@
 // (items_upc_idx allows each UPC once): it keeps its stored UPC and everything else still refreshes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { planImport, applyImport, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
+import { planImport, applyImport, recordListings, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
 
 /** Just enough of the Supabase client for planImport and applyImport, over rows in memory. */
 function fakeClient(rows) {
   const upserts = [];
   const inserts = [];
   const updates = [];
+  const listings = [];
+  const rpcs = [];
   const from = (table) => ({
     select() {
       const filters = [];
@@ -20,10 +22,11 @@ function fakeClient(rows) {
       return query;
     },
     insert: async (batch) => (inserts.push(...batch), { data: null, error: null }),
-    upsert: async (batch) => (upserts.push(...batch), { data: null, error: null }),
+    upsert: async (batch, opts) => (table === 'item_listings' ? listings.push({ batch, opts }) : upserts.push(...batch), { data: null, error: null }),
     update: (patch) => ({ eq: async (_k, id) => (updates.push({ id, ...patch }), { data: null, error: null }) }),
   });
-  return { from, upserts, inserts, updates };
+  const rpc = async (name, args) => (rpcs.push({ name, args }), { data: args.p_rows.length, error: null });
+  return { from, rpc, upserts, inserts, updates, listings, rpcs };
 }
 
 const stored = () => [
@@ -219,7 +222,8 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   ];
   const plan = await planImport(fakeClient(rows), { distributor: 'lunar', items: lunarSheet });
   assert.deepEqual(plan.takeovers.map((i) => i.sku), ['0726DC0265', '0726DC0300']);
-  assert.deepEqual(plan.duplicates.map((i) => i.sku), ['0726IM0001'], 'a non-DC title stays with PRH');
+  assert.deepEqual(plan.listings.map((i) => i.sku), ['0726IM0001'], 'a non-DC title stays with PRH, and Lunar lists it too');
+  assert.deepEqual(plan.duplicates, []);
   assert.equal('upc' in plan.takeovers[1], false, "a UPC another title holds isn't taken over");
 
   const sb = fakeClient(rows);
@@ -239,8 +243,98 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.equal(takesOver('lunar', { publisher: 'DCW' }, { distributor: 'prh', publisher: 'DCW' }), false);
 }
 
-// A new title whose UPC another title holds is left out, and named for Import → Left Out.
-plan = await planImport(fakeClient(stored()), { distributor: 'prh', items: [sheet('NEW', '100', { issue_number: '1' }), { sku: 'BOOK', isbn: '978', title: 'Book' }] });
+// A book another distributor already brought in becomes a second listing on that title, not a duplicate.
+{
+  const rows = [
+    { id: 7, distributor: 'lunar', sku: 'L7', upc: null, isbn: '9781111111111', title: 'Ms. Marvel TP', publisher: 'Marvel', cover_url: 'c' },
+    { id: 8, distributor: 'prh', sku: 'P8', upc: '555', isbn: null, title: 'X-Men United #10', publisher: 'Marvel', cover_url: 'c' },
+    { id: 9, distributor: 'prh', sku: '9782222222222', upc: null, isbn: '9782222222222', title: 'DC Book', publisher: 'DC', cover_url: 'c' },
+    { id: 20, distributor: 'lunar', sku: 'L20', upc: '700', isbn: null, title: 'Other lunar', publisher: 'Marvel', cover_url: 'c' },
+    { id: 21, distributor: 'prh', sku: 'P21', upc: null, isbn: '9783333333333', title: 'Other prh', publisher: 'Marvel', cover_url: 'c' },
+  ];
+  const today = '2026-12-12';
+  const prh = (extra) => ({ sku: '9781111111111', isbn: '9781111111111', title: 'Ms. Marvel', publisher: 'Marvel', price: 24.99, release_date: '2027-01-05', foc_date: '2026-12-20', ...extra });
+  let plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [prh()] });
+  assert.equal(plan.listings.length, 1);
+  assert.equal(plan.listings[0].existingTitle.id, 7);
+  assert.equal(plan.duplicates.length, 0);
+  assert.equal(plan.fresh.length, 0);
+
+  let sb = fakeClient(rows);
+  let r = await applyImport(sb, { distributor: 'prh', items: [prh()], skipped: [] }, { today, fetchRemote: async () => { throw new Error('no covers for listings'); } });
+  assert.equal(sb.listings.length, 1);
+  assert.deepEqual(sb.listings[0].opts, { onConflict: 'distributor,stock_code' });
+  assert.deepEqual(sb.listings[0].batch, [{ item_id: 7, distributor: 'prh', stock_code: '9781111111111', price_usd: 24.99, foc_date: '2026-12-20', on_sale_date: '2027-01-05', last_seen_on: today }]);
+  assert.equal(sb.inserts.length + sb.upserts.length + sb.updates.length, 0, 'items are never written for a listing');
+  assert.equal(r.listed, 1);
+  assert.equal(r.added, 0);
+  assert.equal(r.duplicates, 0);
+  assert.deepEqual(r.listedTitles, ['9781111111111 Ms. Marvel (on LUNAR title)']);
+
+  // A second sheet row with the same ISBN is not inserted as a new title.
+  plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [prh(), prh({ sku: 'COPY' })] });
+  assert.deepEqual([plan.listings.length, plan.fresh.length, plan.duplicates.map((i) => i.sku)], [1, 0, ['COPY']]);
+
+  // The same distributor's own title holding the UPC (X-Men variants) stays a duplicate, whichever code it holds.
+  plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [{ sku: 'XV', upc: '555', title: 'X-Men United #10 variant', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.map((i) => i.sku)], [0, ['XV']]);
+  sb = fakeClient(rows);
+  await applyImport(sb, { distributor: 'prh', items: [{ sku: 'XV', upc: '555', title: 'X-Men United #10 variant', publisher: 'Marvel' }], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(sb.listings.length, 0);
+  // UPC on another distributor's title but ISBN on a same-distributor one: still a duplicate.
+  plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [{ sku: 'MIX', upc: '700', isbn: '9783333333333', title: 'Mixed', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.length], [0, 1]);
+  // Both on other-distributor stored titles: the UPC's holder is preferred.
+  plan = await planImport(fakeClient([...rows, { id: 30, distributor: 'lunar', sku: 'L30', isbn: '9784444444444', title: 'ISBN holder', cover_url: 'c' }]), { distributor: 'prh', items: [{ sku: 'TWO', upc: '700', isbn: '9784444444444', title: 'Two', publisher: 'Marvel' }] });
+  assert.deepEqual(plan.listings.map((i) => i.existingTitle.id), [20]);
+
+  // Lunar DC row whose ISBN is on a stored PRH DC title is a takeover.
+  plan = await planImport(fakeClient(rows), { distributor: 'lunar', items: [{ sku: 'DCL', isbn: '9782222222222', title: 'DC Book', publisher: 'DC' }] });
+  assert.deepEqual([plan.takeovers.length, plan.listings.length, plan.duplicates.length], [1, 0, 0]);
+
+  // A row without a date is upserted without that key, so the stored one isn't blanked.
+  sb = fakeClient(rows);
+  r = await applyImport(sb, { distributor: 'prh', items: [prh(), prh({ sku: '9783333333330', isbn: undefined, upc: '700', foc_date: undefined, price: undefined })], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(r.listed, 2);
+  const [withDate, without] = sb.listings.flatMap((l) => l.batch).sort((a) => (a.foc_date ? -1 : 1));
+  assert.equal(withDate.foc_date, '2026-12-20');
+  assert.equal('foc_date' in without, false);
+  assert.equal('price_usd' in without, false);
+  assert.equal(without.on_sale_date, '2027-01-05');
+
+  // Full title, order date and status come along when the parser has them.
+  sb = fakeClient(rows);
+  await applyImport(sb, { distributor: 'prh', items: [prh({ full_title: 'Ms. Marvel TP', initial_order_date: '2026-12-01', sales_status_code: 'ACT' })], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(sb.listings[0].batch[0].full_title, 'Ms. Marvel TP');
+  assert.equal(sb.listings[0].batch[0].initial_order_date, '2026-12-01');
+  assert.equal(sb.listings[0].batch[0].sales_status_code, 'ACT');
+
+  // Listings are written in batches of 100.
+  const lunarTitles = Array.from({ length: 250 }, (_, n) => ({ id: 100 + n, distributor: 'lunar', sku: `LU${n}`, upc: `9${n}`, title: `T${n}`, publisher: 'Marvel', cover_url: 'c' }));
+  sb = fakeClient(lunarTitles);
+  r = await applyImport(sb, { distributor: 'prh', items: lunarTitles.map((t, n) => ({ sku: `PR${n}`, upc: t.upc, title: t.title, publisher: 'Marvel' })), skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(r.listed, 250);
+  assert.deepEqual(sb.listings.map((l) => l.batch.length), [100, 100, 50]);
+}
+
+// recordListings sends the sheet's facts to record_listings, 500 at a time.
+{
+  const sb = fakeClient([]);
+  const n = await recordListings(sb, 'lunar', Array.from({ length: 1200 }, (_, i) => ({ sku: `L${i}` })), '2026-12-12');
+  assert.equal(n, 1200);
+  assert.equal(sb.rpcs.length, 3);
+  assert.deepEqual(sb.rpcs[0].args.p_distributor, 'lunar');
+  assert.deepEqual(sb.rpcs[0].args.p_on, '2026-12-12');
+  assert.deepEqual(sb.rpcs.map((c) => c.args.p_rows.length), [500, 500, 200]);
+  const one = fakeClient([]);
+  await recordListings(one, 'lunar', [{ sku: 'L1', full_title: 'X #1', price: 3 }], '2026-12-12');
+  assert.deepEqual(one.rpcs[0].args.p_rows, [{ stock_code: 'L1', full_title: 'X #1' }]);
+  const failing = { rpc: async () => ({ data: null, error: { message: 'boom' } }) };
+  await assert.rejects(() => recordListings(failing, 'lunar', [{ sku: 'L1' }], '2026-12-12'), /boom/);
+}
+
+// A new title whose UPC another title under the same distributor holds is left out, and named for Import → Left Out.
+plan = await planImport(fakeClient(stored()), { distributor: 'lunar', items: [sheet('NEW', '100', { issue_number: '1' }), { sku: 'BOOK', isbn: '978', title: 'Book' }] });
 assert.equal(plan.duplicates.length, 1);
 assert.deepEqual(duplicateTitle(plan.duplicates[0]), { sku: 'NEW', title: 'NEW #1', on: 'Christmas Special #1 CVR A', code: 'UPC 100' });
 assert.equal(duplicateTitle({ sku: 'B', title: 'Book', isbn: '978', existingTitle: { title: 'Book (Hardcover)', isbn: '978' } }).code, 'ISBN 978');

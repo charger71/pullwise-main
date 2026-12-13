@@ -7,7 +7,7 @@ export const REASONS = {
   exclusive: 'Store or convention exclusive',
   bundle: 'Retailer bundle',
   alwaysSkip: 'Always Skip list',
-  duplicate: 'Already in from another distributor',
+  duplicate: 'Same UPC or ISBN as another title',
 };
 
 // The parsers' skip reasons (js/import/distributors.js: skipReason, applyExclusions) → the group they belong to.

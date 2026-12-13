@@ -39,4 +39,7 @@ assert.equal(unchanged(item, undefined), false, 'a new title');
 assert.equal(summary({ added: 40, updated: 30, unchanged: 1200, skipped: 52, duplicates: 0, covers: 38, coversMissing: 2 }),
   'PRH, next 13 weeks: 40 added, 30 refreshed, 1200 unchanged, 52 skipped, 38 covers, 2 without a cover yet');
 
+assert.equal(summary({ added: 1, updated: 0, unchanged: 0, skipped: 0, listed: 7 }),
+  "PRH, next 13 weeks: 1 added, 0 refreshed, 0 unchanged, 0 skipped, 7 listed on another distributor's title");
+
 console.log('prh auto-import tests passed');

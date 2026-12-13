@@ -64,10 +64,13 @@ async function existingBySku(sb, distributor, skus) {
  * database allows each UPC once, and the same book shouldn't be listed twice.
  * Whichever listing was imported first stays, except that Lunar takes over DC titles PRH listed first (takesOver):
  * those come back in `takeovers`, to be switched to Lunar's listing on the same row.
+ * A row whose code is on a stored title under ANOTHER distributor is that distributor's book too: it comes back in
+ * `listings` (with `existingTitle`), to be kept as a second listing on that title instead of a new title. A holder
+ * that is another row of the same sheet, or a title under the same distributor (X-Men variants sharing a UPC), stays a duplicate.
  * A title already stored whose sheet row now gives a UPC another title
  * holds (a mistake in the sheet, seen on Lunar) keeps its stored UPC and refreshes everything else: it comes back
  * without `upc` in `known`, and is listed in `upcClashes` for someone to check.
- * @returns {Promise<{ fresh: object[], known: object[], duplicates: object[], takeovers: object[], upcClashes: object[], existing: Map }>}
+ * @returns {Promise<{ fresh: object[], known: object[], duplicates: object[], takeovers: object[], listings: object[], upcClashes: object[], existing: Map }>}
  */
 export async function planImport(sb, { distributor, items }) {
   const existing = await existingBySku(sb, distributor, items.map((i) => i.sku));
@@ -84,6 +87,7 @@ export async function planImport(sb, { distributor, items }) {
   const fresh = [];
   const duplicates = [];
   const takeovers = [];
+  const listings = [];
   for (const i of unseen) {
     const keys = ['upc', 'isbn'].filter((f) => i[f]).map((f) => `${f}:${i[f]}`);
     const holders = keys.map((k) => taken.get(k)).filter(Boolean);
@@ -95,8 +99,16 @@ export async function planImport(sb, { distributor, items }) {
       const { upc, ...rest } = i;
       takeovers.push({ ...(upcHolder && upcHolder.id !== holder.id ? rest : i), existingTitle: holder });
       keys.forEach((k) => taken.set(k, i)); // a second row with the same UPC or ISBN in this sheet is a duplicate
-    } else if (holder) duplicates.push({ ...i, existingTitle: holder });
-    else {
+    } else if (holder) {
+      // Only a stored title (it has an id) under another distributor makes a listing; any holder under this
+      // distributor means the book is already here, so the row stays a duplicate.
+      const sameDistributor = holders.some((h) => h.id && h.distributor === distributor);
+      const listed = sameDistributor ? null : holders.find((h) => h.id && h.distributor && h.distributor !== distributor);
+      if (listed) {
+        listings.push({ ...i, existingTitle: listed });
+        keys.forEach((k) => taken.set(k, i)); // a second row with the same UPC or ISBN in this sheet is a duplicate
+      } else duplicates.push({ ...i, existingTitle: holder });
+    } else {
       fresh.push(i);
       keys.forEach((k) => taken.set(k, i)); // a second row with the same UPC or ISBN in this sheet
     }
@@ -113,7 +125,7 @@ export async function planImport(sb, { distributor, items }) {
     const { upc, ...rest } = i;
     return rest;
   });
-  return { existing, fresh, known, duplicates, takeovers, upcClashes };
+  return { existing, fresh, known, duplicates, takeovers, listings, upcClashes };
 }
 
 /**
@@ -277,6 +289,23 @@ export async function fillMissingCovers(sb, opts) {
 
 const titleName = (t) => [t.title, t.issue_number && `#${t.issue_number}`, t.variant].filter(Boolean).join(' ');
 
+/**
+ * Tell the catalog which sheet rows the distributor listed today (title wording, first order date, sales status) on
+ * the listings already stored for them; the database leaves unchanged values alone. Gets the sheet's full parsed
+ * list, not just what changed. Fields a sheet doesn't have are left out of the row.
+ * @returns {Promise<number>} how many listings were updated
+ */
+export async function recordListings(sb, distributor, items, on) {
+  const rows = items.map((i) => Object.fromEntries(Object.entries({
+    stock_code: i.sku, full_title: i.full_title, initial_order_date: i.initial_order_date, sales_status_code: i.sales_status_code,
+  }).filter(([, v]) => v !== undefined)));
+  let n = 0;
+  for (const batch of chunks(rows, 500)) {
+    n += Number(await must(sb.rpc('record_listings', { p_distributor: distributor, p_rows: batch, p_on: on }))) || 0;
+  }
+  return n;
+}
+
 /** A UPC clash for the logs: which title kept its UPC, and who holds the one the sheet gave it. */
 export function upcClashLine(i) {
   return `${i.sku} ${titleName(i)}: the sheet's UPC ${i.upc} is already on ${titleName(i.existingTitle)}`;
@@ -295,7 +324,7 @@ export function duplicateTitle(d) {
  * @param opts      { images, imagesByRow, fetchRemote, makeThumb, putMedia, today, onSale, onProgress }
  *                  makeThumb(bytes, type, item) → { bytes, type } | null makes the small card copy of a cover;
  *                  putMedia(sb, path, bytes, opts) → url stores a picture (default: media-store.js)
- * @returns summary { added, updated, skipped, duplicates, duplicateTitles (duplicateTitle), switched, switchedTitles (lines),
+ * @returns summary { added, updated, skipped, duplicates, duplicateTitles (duplicateTitle), listed, listedTitles (lines), switched, switchedTitles (lines),
  *                    upcClashes (lines), arrived, covers, coversMissing, coverErrors }
  */
 export async function applyImport(sb, parsed, opts) {
@@ -327,7 +356,7 @@ export async function applyImport(sb, parsed, opts) {
 
   // Plan again right before writing: fetching covers takes a while, and titles saved in the meantime (another
   // import in another tab, or by hand) are updated rather than inserted a second time.
-  const { existing, fresh, known, duplicates, takeovers, upcClashes } = await planImport(sb, { distributor, items });
+  const { existing, fresh, known, duplicates, takeovers, listings, upcClashes } = await planImport(sb, { distributor, items });
   // A title that gained a cover in the meantime keeps it.
   for (const i of known) if (hasCover(existing.get(i.sku))) (coverUrls.delete(i.sku), thumbUrls.delete(i.sku));
 
@@ -382,12 +411,29 @@ export async function applyImport(sb, parsed, opts) {
     await must(sb.from('items').update({ ...synced(i), distributor, sku: i.sku, ...cover }).eq('id', i.existingTitle.id));
   }
 
+  // A book another distributor brought in: this distributor's code, price and dates as a second listing on that title.
+  // Never writes items. Rows are grouped by column set so a field the sheet lacks keeps its stored value.
+  const listingGroups = new Map();
+  for (const i of listings) {
+    const row = Object.fromEntries(Object.entries({
+      item_id: i.existingTitle.id, distributor, stock_code: i.sku, price_usd: i.price, foc_date: i.foc_date, on_sale_date: i.release_date,
+      full_title: i.full_title, initial_order_date: i.initial_order_date, sales_status_code: i.sales_status_code, last_seen_on: opts.today,
+    }).filter(([, v]) => v !== undefined));
+    const key = Object.keys(row).sort().join(',');
+    listingGroups.set(key, [...(listingGroups.get(key) ?? []), row]);
+  }
+  for (const rows of listingGroups.values()) {
+    for (const batch of chunks(rows, 100)) await must(sb.from('item_listings').upsert(batch, { onConflict: 'distributor,stock_code' }));
+  }
+
   return {
     added: fresh.length,
     updated: known.length - coverOnly.length,
     skipped: skipped.length,
     duplicates: duplicates.length,
     duplicateTitles: duplicates.map(duplicateTitle),
+    listed: listings.length,
+    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${i.existingTitle.distributor.toUpperCase()} title)`),
     switched: takeovers.length,
     switchedTitles: takeovers.map((i) => `${i.sku} ${titleName(i)} (was ${i.existingTitle.distributor.toUpperCase()})`),
     upcClashes: upcClashes.map(upcClashLine),
