@@ -293,6 +293,16 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   plan = await planImport(fakeClient(rows), { distributor: 'lunar', items: [{ sku: 'DCL', isbn: '9782222222222', title: 'DC Book', publisher: 'DC' }] });
   assert.deepEqual([plan.takeovers.length, plan.listings.length, plan.duplicates.length], [1, 0, 0]);
 
+  // A generic sheet (distributor 'other') never adds a listing: its codes are made up. It stays a duplicate.
+  plan = await planImport(fakeClient(rows), { distributor: 'other', items: [{ sku: 'GEN1', upc: '700', title: 'Other lunar', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.length], [0, 1]);
+  sb = fakeClient(rows);
+  r = await applyImport(sb, { distributor: 'other', items: [{ sku: 'GEN1', upc: '700', title: 'Other lunar', publisher: 'Marvel' }], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.deepEqual([sb.listings.length, r.listed, r.duplicates], [0, 0, 1]);
+  // A Lunar row whose UPC is on a stored 'other' title is still a listing on it.
+  plan = await planImport(fakeClient([...rows, { id: 40, distributor: 'other', sku: 'O40', upc: '800', title: 'Sheet title', publisher: 'Marvel', cover_url: 'c' }]), { distributor: 'lunar', items: [{ sku: 'L800', upc: '800', title: 'Sheet title', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.length], [1, 0]);
+
   // A row without a date is upserted without that key, so the stored one isn't blanked.
   sb = fakeClient(rows);
   r = await applyImport(sb, { distributor: 'prh', items: [prh(), prh({ sku: '9783333333330', isbn: undefined, upc: '700', foc_date: undefined, price: undefined })], skipped: [] }, { today, fetchRemote: async () => null });

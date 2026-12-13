@@ -246,13 +246,13 @@ async function preview(el, card, name, parsed, book) {
         <li><strong>${fresh.length}</strong> new</li>
         <li><strong>${known.length}</strong> already imported (prices, dates and descriptions refreshed)</li>
         <li><strong>${parsed.skipped.length}</strong> skipped</li>
-        ${duplicates.length ? `<li><strong>${duplicates.length}</strong> left out — UPC or ISBN already on another title from this distributor</li>` : ''}
+        ${duplicates.length ? `<li><strong>${duplicates.length}</strong> left out — UPC or ISBN already on another title</li>` : ''}
         ${listings.length ? `<li><strong>${listings.length}</strong> ${listings.length === 1 ? 'title' : 'titles'} also listed by ${esc(sheetName)}</li>` : ''}
         ${upcClashes.length ? `<li><strong>${upcClashes.length}</strong> keep their UPC — the sheet's is on another title</li>` : ''}
       </ul>
       ${duplicates.length ? `<details>
         <summary>${duplicates.length} left out: UPC or ISBN already on another title</summary>
-        <ul class="skipped">${duplicates.map((d) => `<li>${esc(d.title)}${d.issue_number ? ` #${esc(d.issue_number)}` : ''} <span class="card__meta">— ${d.upc && d.existingTitle.upc === d.upc ? `UPC ${esc(d.upc)}` : `ISBN ${esc(d.isbn)}`} is “${esc(d.existingTitle.title)}${d.existingTitle.issue_number ? ` #${esc(d.existingTitle.issue_number)}` : ''}”</span>
+        <ul class="skipped">${duplicates.map((d) => `<li>${titleName(d)} <span class="card__meta">— ${d.upc && d.existingTitle.upc === d.upc ? `UPC ${esc(d.upc)}` : `ISBN ${esc(d.isbn)}`} is “${titleName(d.existingTitle)}”</span>
         </li>`).join('')}</ul>
         </details>` : ''}
       ${listings.length ? `<details>

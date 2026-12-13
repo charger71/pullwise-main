@@ -72,6 +72,7 @@ async function existingBySku(sb, distributor, skus) {
  * A row whose code is on a stored title under ANOTHER distributor is that distributor's book too: it comes back in
  * `listings` (with `existingTitle`), to be kept as a second listing on that title instead of a new title. A holder
  * that is another row of the same sheet, or a title under the same distributor (X-Men variants sharing a UPC), stays a duplicate.
+ * A sheet with no distributor of its own (generic spreadsheets and Funko lists, distributor 'other') never makes listings: its rows stay duplicates.
  * A title already stored whose sheet row now gives a UPC another title
  * holds (a mistake in the sheet, seen on Lunar) keeps its stored UPC and refreshes everything else: it comes back
  * without `upc` in `known`, and is listed in `upcClashes` for someone to check.
@@ -114,7 +115,8 @@ export async function planImport(sb, { distributor, items }) {
       const storedHolders = keys.flatMap((k) => (stored.get(k) ?? []).slice().sort((a, b) => a.id - b.id));
       const sameDistributor = storedHolders.some((h) => h.distributor === distributor);
       const inSheet = holders.some((h) => !h.id); // an earlier row of this sheet already has the code
-      const listed = sameDistributor || inSheet ? null : storedHolders.find((h) => h.distributor);
+      // A generic sheet or Funko list ('other') has no distributor of its own: its codes are made up, so it never adds a listing.
+      const listed = distributor === 'other' || sameDistributor || inSheet ? null : storedHolders.find((h) => h.distributor);
       if (listed) {
         listings.push({ ...i, existingTitle: listed });
         keys.forEach((k) => taken.set(k, i)); // a second row with the same UPC or ISBN in this sheet is a duplicate
