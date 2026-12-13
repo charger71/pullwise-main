@@ -10,7 +10,7 @@
 // Deploy with:  supabase functions deploy prh-sync --no-verify-jwt   (supabase/config.toml has it)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { lookup, changes, summary } from './rules.js';
+import { lookup, changes, splitPatch, summary } from './rules.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -49,8 +49,16 @@ Deno.serve(async (req) => {
         else {
           const patch = changes(item, found.record, found.content);
           if (Object.keys(patch).length) {
-            const { error: e } = await db.from('items').update(patch).eq('id', item.id);
-            if (e) throw new Error(e.message);
+            const { item: itemPatch, listing } = splitPatch(patch, item.title_is_prh);
+            if (Object.keys(itemPatch).length) {
+              const { error: e } = await db.from('items').update(itemPatch).eq('id', item.id);
+              if (e) throw new Error(e.message);
+            }
+            if (Object.keys(listing).length) {
+              const { error: e } = await db.from('item_listings').update(listing)
+                .eq('item_id', item.id).eq('distributor', 'prh').is('withdrawn_on', null);
+              if (e) throw new Error(e.message);
+            }
             totals.updated++;
             if (patch.description) totals.descriptions++;
           }

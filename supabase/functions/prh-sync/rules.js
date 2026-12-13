@@ -65,6 +65,22 @@ export function changes(item, record, content) {
 }
 
 /**
+ * Where a patch is written. PRH's own titles take it whole (the items trigger mirrors it to the PRH listing).
+ * For a title another distributor owns, dates and price are PRH's listing's, so they go there and the title
+ * keeps its own; only the book's facts (description, creators) reach the title.
+ * @returns { item, listing } the fields for items and for the title's PRH listing
+ */
+export function splitPatch(patch, titleIsPrh) {
+  if (titleIsPrh) return { item: patch, listing: {} };
+  const { release_date, foc_date, retail_price, ...item } = patch;
+  const listing = {};
+  if (release_date !== undefined) listing.on_sale_date = release_date;
+  if (foc_date !== undefined) listing.foc_date = foc_date;
+  if (retail_price !== undefined) listing.price_usd = retail_price;
+  return { item, listing };
+}
+
+/**
  * Look one title up: the first domain that knows it, then its copy (only when the title needs a description).
  * @param fetchJson  (url) → { status, body }
  * @returns { found, domain, record, content }

@@ -1,6 +1,6 @@
 // node supabase/functions/prh-sync/rules.test.js
 import assert from 'node:assert/strict';
-import { lookupPlan, titleUrl, htmlToText, changes, lookup, summary } from './rules.js';
+import { lookupPlan, titleUrl, htmlToText, changes, lookup, summary, splitPatch } from './rules.js';
 
 // Where to look: books by ISBN (PRH.US, then SALESPLATFORM), comics by UPC in SALESPLATFORM only
 assert.deepEqual(lookupPlan({ isbn: '9780593135204', upc: null }).map((p) => p.domain), ['PRH.US', 'SALESPLATFORM']);
@@ -65,5 +65,12 @@ const ok = (body) => ({ status: 200, body });
 // Recent Runs line
 assert.equal(summary({ checked: 200, updated: 0, notFound: 3, failed: 0, descriptions: 0 }), null);
 assert.equal(summary({ checked: 200, updated: 12, notFound: 3, failed: 1, descriptions: 9 }), '200 checked, 12 updated, 9 descriptions added, 3 not found at PRH, 1 failed');
+
+// Where a patch goes: PRH's own titles take it whole (the listing mirrors it); for a title another distributor owns,
+// dates and price belong to the PRH listing and only the book's facts reach the title
+const patch = { release_date: 'a', foc_date: 'b', retail_price: 5, description: 'd', creators: 'c' };
+assert.deepEqual(splitPatch(patch, false), { item: { description: 'd', creators: 'c' }, listing: { on_sale_date: 'a', foc_date: 'b', price_usd: 5 } });
+assert.deepEqual(splitPatch(patch, true), { item: patch, listing: {} });
+assert.deepEqual(splitPatch({}, false), { item: {}, listing: {} });
 
 console.log('prh sync tests passed');
