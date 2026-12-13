@@ -107,6 +107,54 @@ begin
   assert (select count(*) from public.distributors where key in ('lunar', 'prh', 'other') and status = 'active') = 3, 'registry seeded';
 end $$;
 
+-- Review fixes: price-only edits, re-saving recreates, RLS, duplicate rows.
+do $$
+declare
+  v_i bigint; v_h bigint; n int; c bigint;
+begin
+  insert into public.items (title, issue_number, distributor, sku, retail_price) values ('Priced', '1', 'lunar', 'Q1', 3.99) returning id into v_i;
+  update public.items set price = 4.99 where id = v_i;
+  assert (select price_usd from public.item_listings where stock_code = 'Q1') = 4.99, 'a price-only edit reaches the listing';
+
+  delete from public.item_listings where stock_code = 'Q1';
+  update public.items set title = 'Priced again' where id = v_i;
+  assert not exists (select 1 from public.item_listings where stock_code = 'Q1'), 'an unrelated column does not recreate it';
+  update public.items set price = 4.99 where id = v_i;
+  assert exists (select 1 from public.item_listings where stock_code = 'Q1' and price_usd = 4.99), 'a re-save with the same values brings a deleted listing back';
+
+  -- The same code twice in one call: the last row wins.
+  n := public.record_listings('lunar',
+    '[{"stock_code":"Q1","full_title":"FIRST"},{"stock_code":"Q1","full_title":"SECOND","sales_status_code":"Z"},{"stock_code":"Q1","full_title":null}]'::jsonb,
+    date '2027-01-01');
+  assert n = 1, 'duplicate rows count one listing: ' || n;
+  assert (select full_title from public.item_listings where stock_code = 'Q1') = 'SECOND', 'last row with a value wins';
+  assert (select sales_status_code from public.item_listings where stock_code = 'Q1') = 'Z', 'fields merge across duplicates';
+
+  -- RLS.
+  insert into public.items (title, issue_number, distributor, sku, hidden) values ('Secret', '1', 'lunar', 'H1', true) returning id into v_h;
+  grant select on public.items to anon, authenticated; -- hosted Supabase grants these by default; the local stand-in doesn't
+  set local role anon;
+  select count(*) into c from public.item_listings where stock_code = 'H1';
+  assert c = 0, 'anon cannot read a hidden title''s listing';
+  select count(*) into c from public.item_listings where stock_code = 'Q1';
+  assert c = 1, 'anon reads a visible title''s listing';
+  reset role;
+  set local role authenticated;
+  begin
+    insert into public.item_listings (item_id, distributor, stock_code) values (v_i, 'prh', 'W1');
+    assert false, 'a non-staff insert must be rejected';
+  exception when insufficient_privilege then null;
+  end;
+  update public.item_listings set price_usd = 1 where stock_code = 'Q1';
+  get diagnostics n = row_count;
+  assert n = 0, 'a non-staff update changes nothing';
+  delete from public.item_listings where stock_code = 'Q1';
+  get diagnostics n = row_count;
+  assert n = 0, 'a non-staff delete removes nothing';
+  reset role;
+  assert exists (select 1 from public.item_listings where stock_code = 'Q1' and price_usd = 4.99), 'untouched by non-staff';
+end $$;
+
 -- Only the service role may call the two helpers.
 do $$
 begin

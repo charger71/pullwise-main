@@ -78,11 +78,6 @@ as $$
 begin
   if current_setting('app.restoring', true) = 'on' then return new; end if; -- a restore puts the listings back itself
   if new.distributor is null or new.sku is null then return new; end if;
-  if tg_op = 'UPDATE'
-     and (old.distributor, old.sku, old.retail_price, old.foc_date, old.release_date)
-         is not distinct from (new.distributor, new.sku, new.retail_price, new.foc_date, new.release_date) then
-    return new;
-  end if;
   insert into public.item_listings as l (item_id, distributor, stock_code, price_usd, foc_date, on_sale_date)
   select new.id, new.distributor, new.sku, new.retail_price, new.foc_date, new.release_date
   where exists (select 1 from public.distributors d where d.key = new.distributor)
@@ -94,7 +89,11 @@ begin
 end;
 $$;
 revoke execute on function public.items_mirror_listing() from public, anon, authenticated;
-create trigger items_mirror_listing after insert or update of distributor, sku, retail_price, foc_date, release_date on public.items
+-- `price` is listed too: updating only `price` makes items_effective_price (a before trigger) rewrite retail_price, and
+-- Postgres matches `update of` against the columns the statement sets, not the ones a before trigger changes.
+-- A save that changes nothing still comes through here and re-creates a listing someone deleted; the upsert below
+-- writes nothing when the listing already holds the same values.
+create trigger items_mirror_listing after insert or update of distributor, sku, price, retail_price, foc_date, release_date on public.items
   for each row execute function public.items_mirror_listing();
 
 -- An importer saw these codes on p_on. rows: [{stock_code, full_title, initial_order_date, sales_status_code}]. A field the
@@ -106,9 +105,15 @@ as $$
 declare
   n int;
 begin
+  -- The same code twice: per field, the last row in the array that has a value wins.
   with r as (
-    select * from jsonb_to_recordset(p_rows)
-      as x(stock_code text, full_title text, initial_order_date date, sales_status_code text)
+    select x.stock_code,
+           (array_agg(x.full_title order by e.o desc) filter (where x.full_title is not null))[1] as full_title,
+           (array_agg(x.initial_order_date order by e.o desc) filter (where x.initial_order_date is not null))[1] as initial_order_date,
+           (array_agg(x.sales_status_code order by e.o desc) filter (where x.sales_status_code is not null))[1] as sales_status_code
+    from jsonb_array_elements(p_rows) with ordinality as e(v, o),
+         jsonb_to_record(e.v) as x(stock_code text, full_title text, initial_order_date date, sales_status_code text)
+    group by x.stock_code
   ), u as (
     update public.item_listings l
     set last_seen_on = p_on,
