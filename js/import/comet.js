@@ -6,13 +6,15 @@
 export const FACTS = ['publisher_name', 'imprint_name', 'page_count', 'media_rating', 'adult', 'primary_format_type', 'series_type', 'series_frequency', 'max_issue'];
 
 const RATINGS = { T: 'Rated T', 'T+': 'Rated T+', M: 'Mature', E: 'All Ages' };
+// COMET's own words, in any case
+const RATING_WORDS = { 'RATED T': 'Rated T', 'RATED T+': 'Rated T+', MATURE: 'Mature', 'ALL AGES': 'All Ages' };
 
 /** A sheet's rating ('T+ - TEEN PLUS', 'M-MATURE') as COMET words; a rating we don't know is kept as written. */
 export function mediaRating(text) {
   const written = String(text ?? '').trim();
   if (!written) return undefined;
   const code = written.split(/[-–—]/)[0].replace(/\s+/g, '').toUpperCase();
-  return RATINGS[code] ?? written;
+  return RATINGS[code] ?? RATING_WORDS[written.replace(/\s+/g, ' ').toUpperCase()] ?? written;
 }
 
 const FREQUENCY = { MO: 'Monthly', TM: 'Twice-Monthly', ON: 'Once' };
@@ -25,14 +27,15 @@ const TYPE_BY_FREQUENCY = { ON: 'One-Shot', LM: 'Limited Series', MO: 'Ongoing',
 export function seriesFacts({ title, issue_number, frequency } = {}) {
   const issue = String(issue_number ?? '');
   const name = String(title ?? '');
-  const max = /\(\s*of\s+(\d+)\s*\)/i.exec(issue)?.[1];
+  const of = /\(\s*of\s+(\d+)\s*\)/i.exec(issue)?.[1];
+  const max = of && Number(of) >= 1 && Number(of) <= 9999 ? Number(of) : undefined; // a bigger number would fail the batch
   const code = String(frequency ?? '').trim().toUpperCase();
   const type = (/\(\s*one[- ]?shot\s*\)/i.test(issue) || /\bone[- ]?shot\b/i.test(name) ? 'One-Shot' : null)
-    ?? (max ? 'Limited Series' : null)
+    ?? (of ? 'Limited Series' : null)
     ?? (/\bannual\b/i.test(name) ? 'Annual' : null)
     ?? TYPE_BY_FREQUENCY[code];
   return Object.fromEntries(Object.entries({
-    series_type: type, series_frequency: FREQUENCY[code], max_issue: max ? Number(max) : undefined,
+    series_type: type, series_frequency: FREQUENCY[code], max_issue: max,
   }).filter(([, v]) => v != null));
 }
 

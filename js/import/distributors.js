@@ -281,8 +281,12 @@ const text = (v) => clean(v) ?? undefined;
 /** The first order date a Lunar sheet gives; a placeholder year (1/1/1900 for "none") is no date. */
 const orderDate = (v) => {
   const d = isoDate(v);
-  return d && d >= '2000-01-01' ? d : undefined;
+  // Before 2010 is the placeholder (Excel may show 1/1/1900 as 1/1/00); a date that doesn't exist would fail the database's date cast.
+  return d && d >= '2010-01-01' && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d ? d : undefined;
 };
+
+/** A title as the sheet words it, without the "previously FOC'd on …" note that comes and goes, and with single spaces. */
+const fullTitle = (raw) => String(raw).replace(/\s*previously FOC'?d on [\d/-]+/i, '').replace(/\s+/g, ' ').trim();
 
 /** The series facts of a comic (nothing for trades, books and the rest), from its split title. */
 const comicSeries = (category, t, frequency) => (category === 'comics' ? seriesFacts({ title: t.title, issue_number: t.issue_number, frequency }) : {});
@@ -451,7 +455,7 @@ function parseLunar(header, body) {
     items.push({
       distributor: 'lunar',
       sku,
-      full_title: rawTitle,
+      full_title: fullTitle(rawTitle),
       title: t.title,
       issue_number: t.issue_number,
       variant: t.variant,
@@ -464,8 +468,8 @@ function parseLunar(header, body) {
       initial_order_date: cell(r, 'initialOrder', orderDate),
       page_count: cell(r, 'pages', pageCount),
       media_rating: cell(r, 'rating', mediaRating),
-      // The sheet's plain answer: no column or a blank cell says nothing.
-      adult: c.adult == null || clean(r[c.adult]) == null ? undefined : flag('adult'),
+      // The sheet's plain answer: TRUE or FALSE; no column, a blank cell or anything else says nothing.
+      adult: c.adult == null ? undefined : { true: true, false: false }[String(r[c.adult] ?? '').trim().toLowerCase()],
       primary_format_type: formatType({ coverType: cell(r, 'coverType'), category }),
       ...comicSeries(category, t),
       upc: cell(r, 'upc'),
@@ -512,7 +516,7 @@ function parsePRH(header, body) {
     items.push({
       distributor: 'prh',
       sku,
-      full_title: rawTitle,
+      full_title: fullTitle(rawTitle),
       title: binding && !/\b(hardcover|paperback)\b/i.test(base) ? `${base} (${binding})` : base,
       issue_number: t.issue_number,
       variant: t.variant,
@@ -549,7 +553,7 @@ export function prhApiItem(record, content) {
   const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : null);
   const category = categorize({ rawTitle, format });
   const fields = {
-    full_title: rawTitle,
+    full_title: fullTitle(rawTitle),
     title: binding && !/\b(hardcover|paperback)\b/i.test(base) ? `${base} (${binding})` : base,
     issue_number: t.issue_number,
     variant: t.variant,

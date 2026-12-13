@@ -19,6 +19,10 @@ const SYNCED = ['title', 'issue_number', 'variant', 'publisher', 'price', 'foc_d
 // Sheet field → items column where they differ. A sheet's price is the retail price; the shop's own price
 // (shop_price) is set by staff and wins over it (items.price is kept as whichever applies, by a trigger).
 const COLUMN = { price: 'retail_price' };
+// Wording distributors keep re-casing or re-spacing between sheets ('DC Comics' / 'DC COMICS', 'MG-Middle Grade' / 'MG - MIDDLE GRADE'):
+// not a change, so a title isn't rewritten (and every shop made to copy it) each time. What is stored stays as written.
+const LOOSE = new Set(['publisher_name', 'imprint_name', 'media_rating']);
+const looseText = (s) => String(s).toLowerCase().replace(/\s*[-\u2013\u2014]\s*/g, '-').replace(/\s+/g, ' ').trim();
 const col = (k) => COLUMN[k] ?? k;
 
 function* chunks(arr, n) {
@@ -468,6 +472,7 @@ export function sameFields(item, row) {
     if (item[k] === undefined) return true;
     const a = item[k] ?? null;
     const b = row[col(k)] ?? null;
+    if (LOOSE.has(k)) return a == null ? b == null : b != null && looseText(a) === looseText(b);
     return k === 'price' ? (a == null ? b == null : b != null && Number(a) === Number(b)) : a === b;
   });
 }

@@ -89,4 +89,5 @@ console.log('prh api tests passed');
   assert.equal('series_type' in book, false, 'series facts are for comics only');
   assert.equal(book.primary_format_type, 'TR');
 }
+assert.equal(prhApiItem({ title: "BATMAN #1 previously FOC'd on 9/1/26" }, null).full_title, prhApiItem({ title: 'BATMAN #1' }, null).full_title);
 console.log('prh api comet facts ok');

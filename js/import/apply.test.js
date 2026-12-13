@@ -407,4 +407,16 @@ assert.equal(duplicateTitle({ sku: 'B', title: 'Book', isbn: '978', existingTitl
   for (const w of writes) for (const k of ['full_title', 'initial_order_date', 'sales_status_code']) assert.equal(k in w, false, `items write has no ${k}`);
 }
 
+// Wording that differs only in case, spacing or dash spacing is not a change for publisher_name, imprint_name, media_rating.
+{
+  const have = [{ id: 5, distributor: 'lunar', sku: 'W1', title: 'W1', cover_url: 'c', publisher_name: 'DC Comics', imprint_name: 'Vertigo', media_rating: 'MG-Middle Grade' }];
+  const run = (item) => withoutUnchanged(fakeClient(have), { distributor: 'lunar', items: [{ sku: 'W1', title: 'W1', ...item }] });
+  assert.equal((await run({ publisher_name: 'DC COMICS', imprint_name: ' vertigo ', media_rating: 'MG - MIDDLE GRADE' })).unchanged, 1);
+  assert.equal((await run({ publisher_name: 'DC Entertainment' })).unchanged, 0, 'a really different name is a change');
+  assert.equal((await run({ title: 'w1' })).unchanged, 0, 'other fields still compare exactly');
+  const sbW = fakeClient(have);
+  await applyImport(sbW, { distributor: 'lunar', skipped: [], items: [{ sku: 'W1', title: 'W1', publisher_name: 'DC Entertainment' }] }, { today: '2026-11-06' });
+  assert.equal(sbW.upserts[0].publisher_name, 'DC Entertainment', 'stored as written');
+}
+
 console.log('import apply tests passed');

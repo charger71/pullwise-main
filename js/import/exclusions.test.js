@@ -149,6 +149,21 @@ console.log('renamed and missing columns ok');
   assert.equal(old.items[0].publisher_name, 'DC Comics');
   const noAdult = parseSheet([lunarHead.filter((h) => h !== 'Adult'), row([]).filter((_, k) => lunarHead[k] !== 'Adult').slice(0, lunarHead.length - 1)], { today: '2026-10-17' });
   assert.equal(noAdult.items[0].adult, undefined);
+  // Wording that comes and goes between sheets must not change what is stored
+  const fullOf = (title) => parseSheet([head, ['0926DC001', title, '4.99', 'DC Comics', '', '', '', '', '', '', '', '', '', '', '', '', '', '']], { today: '2026-10-17' }).items[0].full_title;
+  assert.equal(fullOf("BATMAN #1 previously FOC'd on 9/1/26"), fullOf('BATMAN #1'));
+  assert.equal(fullOf('Batman   #1  CVR A'), 'Batman #1 CVR A', 'spaces collapse, case stays');
+  // InitialOrderDue placeholders and impossible dates are no date
+  const orderOf = (v) => parseSheet([head, row([v, '32', 'SOFTCOVER', 'T'])], { today: '2026-10-17' }).items[0].initial_order_date;
+  for (const v of ['1/1/1900', '1/1/00', '13/45/2026', '2/30/2026', 'soon']) assert.equal(orderOf(v), undefined, v);
+  assert.equal(orderOf('1/1/2010'), '2010-01-01');
+  // adult: TRUE / FALSE only
+  const adultOf = (v) => parseSheet([lunarHead, ['0926DC001', 'BATMAN #1', '4.99', 'DC', '', '', '', '', '', '', '', '', '', v]], { today: '2026-10-17' }).items[0];
+  assert.equal(adultOf('TRUE').adult, true);
+  assert.equal(adultOf('FALSE').adult, false);
+  assert.equal(adultOf('maybe').adult, undefined);
+  assert.equal(adultOf('maybe').mature, false, 'mature is unchanged');
+  assert.equal(adultOf('').adult, undefined);
   // PRH sheet
   const p = parseSheet([prhHead, ['9781779500001', 'SANDMAN VOL 1', '', 'Neil Gaiman', 'DC Comics', '$19.99', 'TR', '2026-10-20', '2026-11-18']]).items[0];
   assert.equal(p.full_title, 'SANDMAN VOL 1');
