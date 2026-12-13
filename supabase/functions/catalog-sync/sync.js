@@ -1,11 +1,16 @@
 // The catalog sync itself, without any Deno or Supabase specifics, so Node can test it (sync.test.js).
 // index.ts wires it to the shop's database and the catalog's public REST API.
 
-/** Catalog columns copied to the shops (category comes through as its slug; of the statuses, only Canceled carries over). */
-export const FIELDS = [
-  'id', 'title', 'issue_number', 'variant', 'publisher', 'retail_price', 'foc_date', 'release_date', 'upc', 'isbn',
-  'creators', 'mature', 'description', 'cover_url', 'cover_thumb_url', 'distributor', 'sku', 'badges', 'status', 'updated_at',
+/** The facts about the book itself (js/import/comet.js FACTS, which sync.test.js checks this matches: this file is deployed alone). */
+const FACTS = [
+  'publisher_name', 'imprint_name', 'page_count', 'media_rating', 'adult', 'primary_format_type', 'series_type', 'series_frequency', 'max_issue',
 ];
+const BASE_FIELDS = [
+  'id', 'title', 'issue_number', 'variant', 'publisher', 'retail_price', 'foc_date', 'release_date', 'upc', 'isbn',
+  'creators', 'mature', 'description', 'cover_url', 'cover_thumb_url', 'distributor', 'sku', 'badges', 'status',
+];
+/** Catalog columns copied to the shops (category comes through as its slug; of the statuses, only Canceled carries over). */
+export const FIELDS = [...BASE_FIELDS, ...FACTS, 'updated_at'];
 export const PAGE_SIZE = 500;
 
 /**
@@ -13,7 +18,11 @@ export const PAGE_SIZE = 500;
  * Artists list and artist renames, then each title's distributor listings. Each is read oldest change first (`id` breaks ties) and applied by its own database function.
  */
 export const STREAMS = {
-  items: { path: 'items', select: `${FIELDS.join(',')},category:categories(slug)`, id: 'id', rpc: 'catalog_apply' },
+  items: {
+    path: 'items', select: `${FIELDS.join(',')},category:categories(slug)`, id: 'id', rpc: 'catalog_apply',
+    // A catalog that doesn't have the facts' columns yet (the canary shop deploys first): copy the titles without them.
+    fallback: `${[...BASE_FIELDS, 'updated_at'].join(',')},category:categories(slug)`,
+  },
   series: { path: 'series_catalog', select: 'key,title,publisher,cover_url,updated_at', id: 'key', rpc: 'catalog_apply_series', label: 'Series list' },
   series_merges: { path: 'series_aliases', select: 'from_key,to_key,updated_at', id: 'from_key', rpc: 'catalog_apply_series_merges', label: 'Series merges' },
   artists: { path: 'creator_catalog', select: 'key,name,source,blocked,updated_at', id: 'key', rpc: 'catalog_apply_artists', label: 'Artists list' },
@@ -51,17 +60,23 @@ export function isMissingTable(error) {
   return /^catalog answered 404\b/.test(m) || m.includes('PGRST205') || (m.includes('does not exist') && m.includes('item_listings'));
 }
 
-/** A catalog row as its apply function takes it. */
+/** True when the catalog's answer says a selected column doesn't exist there (Postgres 42703, in the body fetchPage quotes). */
+export function isMissingColumn(error) {
+  return String(error?.message ?? error).includes('42703');
+}
+
+/** A catalog row as its apply function takes it. (Streams are compared by path: the fallback stream is a copy.) */
 export function toRow(item, stream = STREAMS.items) {
   const { category, updated_at, ...rest } = item;
-  return stream === STREAMS.items ? { ...rest, category_slug: category?.slug ?? null } : rest;
+  return stream.path === STREAMS.items.path ? { ...rest, category_slug: category?.slug ?? null } : rest;
 }
 
 /**
  * Copies one stream's catalog changes into the shop until there are none left or the time budget runs out (the next
  * hourly run carries on from the saved cursor).
  *
- * With `until`, only rows saved before that time are read (see pageUrl).
+ * With `until`, only rows saved before that time are read (see pageUrl). A stream with a `fallback` select retries with it
+ * when the catalog lacks a column (isMissingColumn); that error, or any other from the retry, is thrown.
  *
  * deps: fetchPage(url) → catalog rows; apply(rows) → { inserted, updated, unchanged, failed, error };
  *       saveCursor({ at, id }); now() → ms
@@ -72,7 +87,16 @@ export async function runSync({ catalogUrl, cursor, budgetMs = 100_000, stream =
   let at = cursor?.at ?? null;
   let id = cursor?.id ?? null;
   while (deps.now() - started < budgetMs) {
-    const rows = await deps.fetchPage(pageUrl(catalogUrl, at ? { at, id } : null, PAGE_SIZE, stream, until));
+    const url = (s) => pageUrl(catalogUrl, at ? { at, id } : null, PAGE_SIZE, s, until);
+    let rows;
+    try {
+      rows = await deps.fetchPage(url(stream));
+    } catch (err) {
+      if (!stream.fallback || !isMissingColumn(err)) throw err;
+      // Ask again for the same page without the new columns, and keep that select for the rest of the run.
+      stream = { ...stream, select: stream.fallback, fallback: undefined };
+      rows = await deps.fetchPage(url(stream));
+    }
     if (!rows.length) {
       totals.done = true;
       break;

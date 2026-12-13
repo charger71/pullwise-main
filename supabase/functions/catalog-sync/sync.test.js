@@ -1,6 +1,7 @@
 // node supabase/functions/catalog-sync/sync.test.js
 import assert from 'node:assert/strict';
-import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, listingsCursor, runLists, PAGE_SIZE, STREAMS, LISTS } from './sync.js';
+import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, isMissingColumn, listingsCursor, runLists, FIELDS, PAGE_SIZE, STREAMS, LISTS } from './sync.js';
+import { FACTS } from '../../../js/import/comet.js';
 
 // Query
 const first = new URL(pageUrl('https://cat.supabase.co/', null));
@@ -288,6 +289,57 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     assert.ok(Object.values(lists).every((v) => v === null));
     assert.equal(log.urls.length, 0);
   }
+}
+
+// The title facts: copied when the catalog has the columns, left out when it doesn't yet
+{
+  const fallback = STREAMS.items.fallback.split(',');
+  for (const f of FACTS) {
+    assert.ok(FIELDS.includes(f), `${f} is copied`);
+    assert.ok(!fallback.includes(f), `${f} is not in the fallback select`);
+  }
+  assert.ok(FIELDS.indexOf('updated_at') > FIELDS.indexOf('max_issue'), 'facts come before updated_at');
+  assert.ok(STREAMS.items.fallback.includes('category:categories(slug)') && STREAMS.items.fallback.includes('updated_at'));
+  assert.deepEqual(fallback.filter((f) => !f.includes(':')), FIELDS.filter((f) => !FACTS.includes(f)), 'the fallback is the select without the facts');
+  assert.equal(STREAMS.series.fallback, undefined);
+  assert.equal(isMissingColumn(new Error('catalog answered 400: {"code":"42703","message":"column items.page_count does not exist"}')), true);
+  assert.equal(isMissingColumn(new Error('catalog answered 500: boom')), false);
+}
+{
+  // The catalog has no fact columns yet: titles still copy, with the same cursor, until and limit, and the fallback stays for the rest of the run
+  const urls = [];
+  const rows = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, updated_at: `2026-10-15T00:00:00.${String(Math.floor(i / 3)).padStart(6, '0')}+00:00`, category: { slug: 'comics' } }));
+  const applied = [];
+  const t = await runSync({ catalogUrl: 'https://cat', cursor: { at: '2026-10-14T00:00:00+00:00', id: 7 }, until: '2026-10-16T00:00:00Z' }, {
+    now: () => 0,
+    fetchPage: async (url) => {
+      urls.push(url);
+      if (url.includes('page_count')) throw new Error('catalog answered 400: {"code":"42703","message":"column items.page_count does not exist"}');
+      return rows.slice(applied.length, applied.length + PAGE_SIZE);
+    },
+    apply: async (batch) => { applied.push(...batch); return { inserted: batch.length, updated: 0, unchanged: 0, failed: 0, error: null }; },
+    saveCursor: async () => {},
+  });
+  assert.equal(t.inserted, rows.length);
+  assert.equal(t.done, true);
+  assert.equal(applied.length, rows.length);
+  assert.ok(applied.every((r) => r.category_slug === 'comics'), 'rows carry category_slug');
+  assert.equal(urls.length, 3, 'one failed ask, then two pages with the fallback');
+  const [bad, again, later] = urls.map((u) => new URL(u).searchParams);
+  assert.equal(again.get('select'), STREAMS.items.fallback);
+  for (const k of ['or', 'limit', 'updated_at']) assert.equal(again.get(k), bad.get(k), `${k} kept on the retry`);
+  assert.equal(later.get('select'), STREAMS.items.fallback, 'later pages keep the fallback');
+  assert.ok(!urls[1].includes('page_count') && !urls[2].includes('page_count'));
+}
+{
+  // Any other error still fails the run, and so does a failing fallback
+  const deps = { now: () => 0, apply: async () => ({}), saveCursor: async () => {} };
+  await assert.rejects(runSync({ catalogUrl: 'https://cat', cursor: null }, { ...deps, fetchPage: async () => { throw new Error('catalog answered 500: boom'); } }), /boom/);
+  let asked = 0;
+  await assert.rejects(runSync({ catalogUrl: 'https://cat', cursor: null }, { ...deps, fetchPage: async () => { asked++; throw new Error(asked === 1 ? 'catalog answered 400: {"code":"42703"}' : 'catalog answered 503: down'); } }), /down/);
+  assert.equal(asked, 2);
+  // A stream with no fallback throws the missing-column error
+  await assert.rejects(runSync({ catalogUrl: 'https://cat', cursor: null, stream: STREAMS.series }, { ...deps, fetchPage: async () => { throw new Error('catalog answered 400: {"code":"42703"}'); } }), /42703/);
 }
 
 console.log('catalog sync tests passed');
