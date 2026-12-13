@@ -2,6 +2,7 @@
 // (items_upc_idx allows each UPC once): it keeps its stored UPC and everything else still refreshes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { parseSheet } from './distributors.js';
 import { planImport, applyImport, recordListings, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
 
 /** Just enough of the Supabase client for planImport and applyImport, over rows in memory. */
@@ -308,6 +309,46 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.equal(sb.listings[0].batch[0].full_title, 'Ms. Marvel TP');
   assert.equal(sb.listings[0].batch[0].initial_order_date, '2026-12-01');
   assert.equal(sb.listings[0].batch[0].sales_status_code, 'ACT');
+
+  // A blank price or cutoff cell (null, not undefined) is a sheet that doesn't know: the stored listing keeps its values.
+  {
+    const head = ['ProductCode', 'Title', 'RetailCost', 'Publisher', 'Description', 'FinalOrderCutoff', 'InstoreDate', 'UPC', 'ISBN', 'Writer', 'Artist', 'CoverArtist', 'Mature', 'Adult'];
+    const sheetRows = parseSheet([head, ['0127MV001', 'MS MARVEL TP', '', 'Marvel', '', '', '2027-01-20', '', '9781111111111', '', '', '', '', '']], { today: '2026-12-12' });
+    assert.equal(sheetRows.items[0].price ?? null, null);
+    // The sheet's distributor is Lunar, so make the stored title PRH's.
+    const prhRows = rows.map((r) => (r.id === 7 ? { ...r, distributor: 'prh' } : r));
+    const sb3 = fakeClient(prhRows);
+    const r3 = await applyImport(sb3, sheetRows, { today, fetchRemote: async () => null });
+    assert.equal(r3.listed, 1);
+    const row = sb3.listings[0].batch[0];
+    for (const k of ['price_usd', 'foc_date', 'full_title', 'initial_order_date', 'sales_status_code']) assert.equal(k in row, false, `${k} not sent`);
+    assert.equal(row.on_sale_date, '2027-01-20');
+  }
+
+  // Two stored titles sharing an ISBN: the answer doesn't depend on the order the database returns them.
+  for (const order of [[1, 2], [2, 1]]) {
+    const pair = [
+      { id: 1, distributor: 'lunar', sku: 'A1', isbn: '9785555555555', title: 'A', publisher: 'Marvel', cover_url: 'c' },
+      { id: 2, distributor: 'prh', sku: 'B2', isbn: '9785555555555', title: 'B', publisher: 'Marvel', cover_url: 'c' },
+    ];
+    const ordered = order.map((id) => pair.find((r) => r.id === id));
+    const row = { sku: 'N1', isbn: '9785555555555', title: 'N', publisher: 'Marvel' };
+    let p = await planImport(fakeClient(ordered), { distributor: 'prh', items: [row] });
+    assert.deepEqual([p.listings.length, p.duplicates.length], [0, 1], `same distributor holds it (${order})`);
+    p = await planImport(fakeClient(ordered), { distributor: 'lunar', items: [row] });
+    assert.deepEqual([p.listings.length, p.duplicates.length], [0, 1], `same distributor holds it (${order})`);
+    p = await planImport(fakeClient(ordered.map((r) => ({ ...r, distributor: r.id === 1 ? 'lunar' : 'funko' }))), { distributor: 'prh', items: [row] });
+    assert.deepEqual(p.listings.map((i) => i.existingTitle.id), [1], `lowest id wins (${order})`);
+  }
+
+  // A listing downloads no cover, even for a row that has one in its sheet.
+  {
+    let fetched = 0;
+    const sb4 = fakeClient(rows);
+    const r4 = await applyImport(sb4, { distributor: 'prh', items: [prh({ cover: { url: 'https://img.test/c.jpg' } })], skipped: [] }, { today, fetchRemote: async () => (fetched++, null) });
+    assert.equal(r4.listed, 1);
+    assert.deepEqual([fetched, r4.coverErrors.length, r4.coversMissing], [0, 0, 0]);
+  }
 
   // Listings are written in batches of 100.
   const lunarTitles = Array.from({ length: 250 }, (_, n) => ({ id: 100 + n, distributor: 'lunar', sku: `LU${n}`, upc: `9${n}`, title: `T${n}`, publisher: 'Marvel', cover_url: 'c' }));

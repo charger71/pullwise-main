@@ -103,7 +103,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${records.length} PRH titles on sale ${today} to ${plusDays(today, WEEKS * 7 - 1)}: ${parsed.items.length} to import, ${parsed.unchanged} unchanged, ${parsed.skipped.length} skipped`);
     if (dryRun) {
       const plan = await planImport(sb, parsed);
-      console.log(`Dry run: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${plan.duplicates.length} already in from another sheet.`);
+      console.log(`Dry run: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${plan.duplicates.length} already in from another sheet${plan.listings.length ? `, ${plan.listings.length} to list on another distributor's title` : ''}.`);
       process.exit(0);
     }
     const result = await applyImport(sb, parsed, {
@@ -115,7 +115,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       onProgress: () => {},
     });
     // Every parsed record (not just what changed) tells the catalog what PRH listed today; a failure fails the run.
-    await recordListings(sb, 'prh', everything.items, today);
+    // (Held back until Left Out is saved: the titles are in even if this fails.)
+    const listError = await recordListings(sb, 'prh', everything.items, today).then(() => null, (err) => err);
     const { duplicateTitles, listedTitles, ...counts } = result;
     listedTitles.slice(0, 20).forEach((t) => console.log(`  listed: ${t}`));
     const message = summary({ ...counts, unchanged: parsed.unchanged });
@@ -126,6 +127,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const leftOut = await saveLeftOut(sb, 'prh', leftOutList);
     if (leftOut != null) console.log(`  ${leftOut} titles listed in Import → Left Out`);
     await emailLeftOut(sb, { mail: leftOutEmail({ source: 'prh', date: today, summary: message, rows: leftOutList }), sentBy: 'Automatic PRH import' });
+    if (listError) throw listError;
     await logRun(sb, { job: 'prh_import', title: 'Automatic PRH import', ok: true, message, detail: { ...counts, coverErrors: counts.coverErrors.slice(0, 50) } });
   } catch (err) {
     const message = scrub(err.message);

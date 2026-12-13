@@ -77,11 +77,15 @@ export async function planImport(sb, { distributor, items }) {
   const unseen = items.filter((i) => !existing.has(i.sku));
   const moved = new Set(items.filter((i) => i.upc && existing.has(i.sku) && existing.get(i.sku).upc !== i.upc));
   const taken = new Map();
+  const stored = new Map(); // every stored title holding a code (ISBN isn't unique), lowest id first
   for (const field of ['upc', 'isbn']) {
     const values = [...new Set([...unseen, ...(field === 'upc' ? moved : [])].map((i) => i[field]).filter(Boolean))];
     for (const batch of chunks(values, 200)) {
       const rows = await must(sb.from('items').select(`id,${field},title,issue_number,variant,distributor,publisher`).in(field, batch));
-      rows.forEach((r) => taken.set(`${field}:${r[field]}`, r));
+      rows.forEach((r) => {
+        taken.set(`${field}:${r[field]}`, r);
+        stored.set(`${field}:${r[field]}`, [...(stored.get(`${field}:${r[field]}`) ?? []), r]);
+      });
     }
   }
   const fresh = [];
@@ -102,8 +106,10 @@ export async function planImport(sb, { distributor, items }) {
     } else if (holder) {
       // Only a stored title (it has an id) under another distributor makes a listing; any holder under this
       // distributor means the book is already here, so the row stays a duplicate.
-      const sameDistributor = holders.some((h) => h.id && h.distributor === distributor);
-      const listed = sameDistributor ? null : holders.find((h) => h.id && h.distributor && h.distributor !== distributor);
+      const storedHolders = keys.flatMap((k) => (stored.get(k) ?? []).slice().sort((a, b) => a.id - b.id));
+      const sameDistributor = storedHolders.some((h) => h.distributor === distributor);
+      const inSheet = holders.some((h) => !h.id); // an earlier row of this sheet already has the code
+      const listed = sameDistributor || inSheet ? null : storedHolders.find((h) => h.distributor);
       if (listed) {
         listings.push({ ...i, existingTitle: listed });
         keys.forEach((k) => taken.set(k, i)); // a second row with the same UPC or ISBN in this sheet is a duplicate
@@ -418,7 +424,7 @@ export async function applyImport(sb, parsed, opts) {
     const row = Object.fromEntries(Object.entries({
       item_id: i.existingTitle.id, distributor, stock_code: i.sku, price_usd: i.price, foc_date: i.foc_date, on_sale_date: i.release_date,
       full_title: i.full_title, initial_order_date: i.initial_order_date, sales_status_code: i.sales_status_code, last_seen_on: opts.today,
-    }).filter(([, v]) => v !== undefined));
+    }).filter(([, v]) => v != null)); // a blank cell (null) is as unknown as a missing column: keep the stored value
     const key = Object.keys(row).sort().join(',');
     listingGroups.set(key, [...(listingGroups.get(key) ?? []), row]);
   }

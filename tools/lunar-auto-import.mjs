@@ -197,8 +197,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         if (dryRun) {
           const plan = await planImport(sb, todo);
           const upcClashes = plan.upcClashes.map(upcClashLine);
-          results.push({ sheet: name, added: plan.fresh.length, updated: plan.known.filter((i) => !i.coverOnly).length, unchanged: todo.unchanged, skipped: parsed.skipped.length, upcClashes });
-          console.log(`${name}: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${todo.unchanged} unchanged, ${parsed.skipped.length} skipped`);
+          results.push({ sheet: name, added: plan.fresh.length, updated: plan.known.filter((i) => !i.coverOnly).length, unchanged: todo.unchanged, skipped: parsed.skipped.length, listed: plan.listings.length, upcClashes });
+          console.log(`${name}: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${todo.unchanged} unchanged, ${parsed.skipped.length} skipped${plan.listings.length ? `, ${plan.listings.length} to list on another distributor's title` : ''}`);
           upcClashes.forEach((c) => console.log(`  UPC: ${c}`));
           continue;
         }
@@ -211,10 +211,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           putMedia,
           onProgress: () => {},
         });
+        const { duplicateTitles, switchedTitles, listedTitles, ...counts } = result;
+        duplicates.push(...duplicateTitles); // (before recordListings: the titles are saved even if it fails)
         // The sheet's full list (not just what changed) tells the catalog what Lunar listed today; a failure fails the sheet.
         await recordListings(sb, 'lunar', parsed.items, today);
-        const { duplicateTitles, switchedTitles, listedTitles, ...counts } = result;
-        duplicates.push(...duplicateTitles);
         results.push({ sheet: name, ...counts, unchanged: todo.unchanged });
         console.log(`${name}: ${result.added} added, ${result.updated} refreshed, ${todo.unchanged} unchanged, ${result.skipped} skipped, ${result.covers} covers${result.listed ? `, ${result.listed} listed on another distributor's title` : ''}`);
         result.upcClashes.forEach((c) => console.log(`  UPC: ${c}`));
