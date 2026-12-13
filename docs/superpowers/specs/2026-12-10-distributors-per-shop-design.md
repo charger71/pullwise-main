@@ -251,7 +251,7 @@ break or misbehave if left as it is.
   `takesOver()` handles. It must become "add this distributor's listing to the existing title"; otherwise PRH's
   listings of DC trades are never written and "DC trades → PRH" does nothing. Left Out keeps the reason only for
   true duplicates within one distributor's data.
-- **prh-sync.** `supabase/functions/prh-sync` (via `prh_sync_batch`) updates `items` directly with PRH's dates and
+- **prh-sync.** `supabase/functions/prh-sync` (today via `prh_sync_batch`; from step 1 via `prh_sync_titles`) updates `items` directly with PRH's dates and
   retail price every hour. It must update the PRH **listing** instead, or it overwrites the dates of titles a shop
   orders from Lunar. Until step 2 makes titles take their dates from the chosen listing, it also keeps updating the
   title when the title's distributor is still PRH, so PRH titles don't stop getting date and price fixes in between.
