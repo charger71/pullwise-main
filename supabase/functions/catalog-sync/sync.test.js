@@ -1,6 +1,6 @@
 // node supabase/functions/catalog-sync/sync.test.js
 import assert from 'node:assert/strict';
-import { pageUrl, toRow, runSync, summary, summaryAll, PAGE_SIZE, STREAMS } from './sync.js';
+import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, PAGE_SIZE, STREAMS, LISTS } from './sync.js';
 
 // Query
 const first = new URL(pageUrl('https://cat.supabase.co/', null));
@@ -13,8 +13,36 @@ const next = new URL(pageUrl('https://cat.supabase.co', { at: '2026-10-15T14:00:
 assert.equal(next.searchParams.get('or'), '(updated_at.gt."2026-10-15T14:00:00.123456+00:00",and(updated_at.eq."2026-10-15T14:00:00.123456+00:00",id.gt.42))');
 assert.match(pageUrl('https://c.co', { at: 'x+y', id: 1 }), /x%2By/, 'a + in the timestamp is encoded');
 
+// The listings stream, and a run's upper bound
+{
+  const l = new URL(pageUrl('https://cat.supabase.co', null, 500, STREAMS.listings));
+  assert.equal(l.pathname, '/rest/v1/item_listings');
+  assert.equal(l.searchParams.get('select'), 'id,item_id,distributor,stock_code,full_title,price_usd,initial_order_date,foc_date,on_sale_date,sales_status_code,withdrawn_on,updated_at');
+  assert.equal(l.searchParams.get('order'), 'updated_at.asc,id.asc');
+  assert.equal(l.searchParams.get('updated_at'), null, 'no bound without until');
+  assert.equal(LISTS.at(-1), 'listings');
+  assert.equal(STREAMS.listings.rpc, 'catalog_apply_listings');
+  const until = '2026-12-13T10:00:00.000Z';
+  const bounded = new URL(pageUrl('https://cat.supabase.co', null, 500, STREAMS.listings, until));
+  assert.equal(bounded.searchParams.get('updated_at'), `lt.${until}`);
+  assert.equal(bounded.searchParams.get('or'), null);
+  const both = new URL(pageUrl('https://cat.supabase.co', { at: '2026-12-13T09:00:00+00:00', id: 7 }, 500, STREAMS.listings, until));
+  assert.equal(both.searchParams.get('updated_at'), `lt.${until}`);
+  assert.match(both.searchParams.get('or'), /^\(updated_at\.gt\./);
+  // Without until, no URL changes
+  assert.equal(pageUrl('https://c.co', null, 500, STREAMS.series), pageUrl('https://c.co', null, 500, STREAMS.series, null));
+  assert.ok(!pageUrl('https://c.co', { at: 'x', id: 1 }).includes('lt.'));
+}
+assert.equal(isMissingTable(new Error('catalog answered 404: {"code":"PGRST205"}')), true);
+assert.equal(isMissingTable(new Error('catalog answered 404: not found')), true);
+assert.equal(isMissingTable(new Error('catalog answered 400: relation "public.item_listings" does not exist')), true);
+assert.equal(isMissingTable(new Error('catalog answered 500: boom')), false);
+assert.equal(isMissingTable(new Error('relation "public.series_catalog" does not exist')), false);
+assert.equal(isMissingTable(new Error('shop database: function catalog_apply_listings does not exist')), false);
+
 // Row shape
 assert.deepEqual(toRow({ id: 1, title: 'T', updated_at: 'x', category: { slug: 'comics' } }), { id: 1, title: 'T', category_slug: 'comics' });
+assert.deepEqual(toRow({ id: 5, item_id: 9, stock_code: 'A', updated_at: 'x' }, STREAMS.listings), { id: 5, item_id: 9, stock_code: 'A' });
 assert.deepEqual(toRow({ id: 1, category: null }), { id: 1, category_slug: null });
 
 // The loop, against a fake catalog of n titles
@@ -136,5 +164,15 @@ assert.equal(
   summaryAll({ items: { inserted: 3, updated: 1, failed: 0, done: true }, series: { inserted: 2, updated: 0, failed: 0, done: true }, artist_renames: { inserted: 1, updated: 0, failed: 0, done: true } }),
   '3 new, 1 updated; Series list: 2 new, 0 updated; Artist renames: 1 new, 0 updated',
 );
+assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: true }, listings: { inserted: 2, updated: 0, failed: 0, done: true } }), 'Listings: 2 new, 0 updated');
+
+// A run bounded by until passes it on to every page
+{
+  const urls = [];
+  await runSync({ catalogUrl: 'https://cat', cursor: null, stream: STREAMS.listings, until: '2026-12-13T10:00:00.000Z' }, {
+    now: () => 0, fetchPage: async (u) => { urls.push(u); return []; }, apply: async () => ({}), saveCursor: async () => {},
+  });
+  assert.equal(new URL(urls[0]).searchParams.get('updated_at'), 'lt.2026-12-13T10:00:00.000Z');
+}
 
 console.log('catalog sync tests passed');

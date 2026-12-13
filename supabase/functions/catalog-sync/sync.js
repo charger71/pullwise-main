@@ -10,7 +10,7 @@ export const PAGE_SIZE = 500;
 
 /**
  * What a shop copies from the catalog, in this order: the titles, then the Series list and series merges, the
- * Artists list and artist renames. Each is read oldest change first (`id` breaks ties) and applied by its own database function.
+ * Artists list and artist renames, then each title's distributor listings. Each is read oldest change first (`id` breaks ties) and applied by its own database function.
  */
 export const STREAMS = {
   items: { path: 'items', select: `${FIELDS.join(',')},category:categories(slug)`, id: 'id', rpc: 'catalog_apply' },
@@ -18,24 +18,37 @@ export const STREAMS = {
   series_merges: { path: 'series_aliases', select: 'from_key,to_key,updated_at', id: 'from_key', rpc: 'catalog_apply_series_merges', label: 'Series merges' },
   artists: { path: 'creator_catalog', select: 'key,name,source,blocked,updated_at', id: 'key', rpc: 'catalog_apply_artists', label: 'Artists list' },
   artist_renames: { path: 'creator_aliases_named', select: 'from_key,to_key,to_name,updated_at', id: 'from_key', rpc: 'catalog_apply_artist_renames', label: 'Artist renames' },
+  listings: {
+    path: 'item_listings',
+    select: 'id,item_id,distributor,stock_code,full_title,price_usd,initial_order_date,foc_date,on_sale_date,sales_status_code,withdrawn_on,updated_at',
+    id: 'id', rpc: 'catalog_apply_listings', label: 'Listings',
+  },
 };
-export const LISTS = ['series', 'series_merges', 'artists', 'artist_renames'];
+export const LISTS = ['series', 'series_merges', 'artists', 'artist_renames', 'listings'];
 
 /** A PostgREST filter value: numbers as they are, text quoted (a key can hold spaces or commas). */
 const value = (v) => (typeof v === 'number' ? String(v) : `"${String(v).replace(/[\\"]/g, '\\$&')}"`);
 
 /**
  * The catalog REST query for the next page after the cursor: oldest change first, ties broken by id, so a
- * page boundary inside one timestamp neither skips nor repeats a row.
+ * page boundary inside one timestamp neither skips nor repeats a row. With `until` (an ISO time) the page only has rows
+ * saved before it.
  */
-export function pageUrl(catalogUrl, cursor, limit = PAGE_SIZE, stream = STREAMS.items) {
+export function pageUrl(catalogUrl, cursor, limit = PAGE_SIZE, stream = STREAMS.items, until = null) {
   const q = new URLSearchParams({
     select: stream.select,
     order: `updated_at.asc,${stream.id}.asc`,
     limit: String(limit),
   });
   if (cursor?.at) q.set('or', `(updated_at.gt."${cursor.at}",and(updated_at.eq."${cursor.at}",${stream.id}.gt.${value(cursor.id ?? 0)}))`);
+  if (until) q.set('updated_at', `lt.${until}`);
   return `${catalogUrl.replace(/\/+$/, '')}/rest/v1/${stream.path}?${q}`;
+}
+
+/** True when the catalog's answer says it has no item_listings table yet (a shop updated before the catalog's database was). */
+export function isMissingTable(error) {
+  const m = String(error?.message ?? error);
+  return /^catalog answered 404\b/.test(m) || m.includes('PGRST205') || (m.includes('does not exist') && m.includes('item_listings'));
 }
 
 /** A catalog row as its apply function takes it. */
@@ -48,16 +61,18 @@ export function toRow(item, stream = STREAMS.items) {
  * Copies one stream's catalog changes into the shop until there are none left or the time budget runs out (the next
  * hourly run carries on from the saved cursor).
  *
+ * With `until`, only rows saved before that time are read (see pageUrl).
+ *
  * deps: fetchPage(url) → catalog rows; apply(rows) → { inserted, updated, unchanged, failed, error };
  *       saveCursor({ at, id }); now() → ms
  */
-export async function runSync({ catalogUrl, cursor, budgetMs = 100_000, stream = STREAMS.items }, deps) {
+export async function runSync({ catalogUrl, cursor, budgetMs = 100_000, stream = STREAMS.items, until = null }, deps) {
   const started = deps.now();
   const totals = { inserted: 0, updated: 0, unchanged: 0, failed: 0, pages: 0, error: null, done: false };
   let at = cursor?.at ?? null;
   let id = cursor?.id ?? null;
   while (deps.now() - started < budgetMs) {
-    const rows = await deps.fetchPage(pageUrl(catalogUrl, at ? { at, id } : null, PAGE_SIZE, stream));
+    const rows = await deps.fetchPage(pageUrl(catalogUrl, at ? { at, id } : null, PAGE_SIZE, stream, until));
     if (!rows.length) {
       totals.done = true;
       break;
