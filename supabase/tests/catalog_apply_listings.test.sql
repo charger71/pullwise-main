@@ -101,5 +101,23 @@ begin
   assert (select list_cursors from public.catalog_sync_state where id = 1) = '{"series":{"id":"a"}}'::jsonb, 'still fine with no listings';
 end $$;
 
+-- tools/restore.mjs --replace loads with triggers off (session_replication_role = replica): deleting titles there leaves
+-- their listings behind. Clearing the position removes those orphans and leaves the others.
+do $$
+declare
+  v_keep bigint; v_gone bigint;
+begin
+  perform set_config('app.restoring', 'off', true);
+  insert into public.items (title, issue_number, distributor, sku) values ('Keeper', '1', 'prh', 'PKEEP') returning id into v_keep;
+  insert into public.items (title, issue_number, distributor, sku) values ('Goner', '1', 'prh', 'PGONE') returning id into v_gone;
+  set local session_replication_role = replica;
+  delete from public.items where id = v_gone;
+  set local session_replication_role = origin;
+  assert exists (select 1 from public.item_listings where item_id = v_gone), 'setup: the orphan is still there';
+  update public.catalog_sync_state set cursor_at = null, cursor_id = null where id = 1;
+  assert not exists (select 1 from public.item_listings where item_id = v_gone), 'orphan listing removed';
+  assert exists (select 1 from public.item_listings where item_id = v_keep and stock_code = 'PKEEP'), 'other listings intact';
+end $$;
+
 rollback;
 \echo 'catalog_apply_listings tests passed'

@@ -1,6 +1,6 @@
 // node supabase/functions/catalog-sync/sync.test.js
 import assert from 'node:assert/strict';
-import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, PAGE_SIZE, STREAMS, LISTS } from './sync.js';
+import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, listingsCursor, runLists, PAGE_SIZE, STREAMS, LISTS } from './sync.js';
 
 // Query
 const first = new URL(pageUrl('https://cat.supabase.co/', null));
@@ -173,6 +173,121 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     now: () => 0, fetchPage: async (u) => { urls.push(u); return []; }, apply: async () => ({}), saveCursor: async () => {},
   });
   assert.equal(new URL(urls[0]).searchParams.get('updated_at'), 'lt.2026-12-13T10:00:00.000Z');
+}
+
+// The listings stream starts over once a week
+{
+  const now = '2026-12-13T10:00:00.000Z';
+  const day = 24 * 3600 * 1000;
+  const ago = (d) => new Date(Date.parse(now) - d * day).toISOString();
+  assert.deepEqual(listingsCursor(null, now), { since: now });
+  assert.deepEqual(listingsCursor({ at: 'x', id: 4 }, now), { since: now });
+  const six = { at: 'x', id: 4, since: ago(6) };
+  assert.equal(listingsCursor(six, now), six);
+  assert.deepEqual(listingsCursor({ at: 'x', id: 4, since: ago(7) }, now), { since: now });
+}
+
+// runLists
+{
+  const T0 = Date.parse('2026-12-13T10:00:00.000Z');
+  const setup = (over = {}) => {
+    const log = { urls: [], saves: [], applied: [] };
+    let clock = T0;
+    const deps = {
+      now: () => clock,
+      fetchPage: over.fetchPage ?? (async (url) => { log.urls.push(url); clock += 10; return []; }),
+      apply: (rpc) => async (rows) => { log.applied.push(rpc); return over.apply ? over.apply(rpc, rows) : { inserted: 0, updated: 0, unchanged: 0, failed: 0 }; },
+      saveCursors: async (c) => log.saves.push(JSON.parse(JSON.stringify(c))),
+    };
+    return { log, deps, tick: (ms) => { clock += ms; } };
+  };
+  const page = (n, stream) => Array.from({ length: n }, (_, i) => ({ id: i + 1, key: `k${i + 1}`, from_key: `k${i + 1}`, updated_at: `2026-12-01T00:00:00.${String(i).padStart(6, '0')}+00:00` }));
+  const params = (u) => new URL(u).searchParams;
+
+  // Titles unfinished: listings wait, the other lists run
+  {
+    const { log, deps } = setup();
+    const lists = await runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: false, startedAt: T0 }, deps);
+    assert.equal(lists.listings, null);
+    assert.deepEqual(Object.keys(lists), LISTS);
+    assert.ok(lists.series && lists.artists, 'other lists ran');
+    assert.ok(!log.urls.some((u) => u.includes('item_listings')));
+  }
+  // No cursor: from the start, since = now, until = run start on listings only
+  {
+    const { log, deps } = setup();
+    const lists = await runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0 }, deps);
+    const l = log.urls.filter((u) => u.includes('item_listings'));
+    assert.equal(l.length, 1);
+    assert.equal(params(l[0]).get('or'), null);
+    assert.equal(params(l[0]).get('updated_at'), 'lt.2026-12-13T10:00:00.000Z');
+    assert.ok(log.urls.filter((u) => !u.includes('item_listings')).every((u) => params(u).get('updated_at') === null), 'until for listings only');
+    assert.deepEqual(log.saves.at(-1).listings, { since: '2026-12-13T10:00:00.040Z' });
+    assert.equal(lists.listings.done, true);
+  }
+  // A cursor with no since, or 7 days old, starts over; 6 days old carries on and keeps since
+  for (const [cursor, startsOver] of [[{ at: '2026-12-01T00:00:00+00:00', id: 3 }, true], [{ at: '2026-12-01T00:00:00+00:00', id: 3, since: '2026-12-06T10:00:00.000Z' }, true], [{ at: '2026-12-01T00:00:00+00:00', id: 3, since: '2026-12-07T10:00:00.000Z' }, false]]) {
+    const { log, deps } = setup();
+    await runLists({ catalogUrl: 'https://c', cursors: { listings: cursor }, titlesDone: true, startedAt: T0 }, deps);
+    const l = log.urls.find((u) => u.includes('item_listings'));
+    assert.equal(params(l).get('or') === null, startsOver);
+    if (!startsOver) assert.equal(log.saves.length, 0, 'nothing to save when nothing was read');
+  }
+  // A re-read that doesn't finish carries on next run, keeping its since
+  {
+    let n = 0;
+    let s1;
+    s1 = setup({
+      fetchPage: async (url) => {
+        if (!url.includes('item_listings')) return [];
+        if (n++ === 0) { s1.tick(200_000); return page(PAGE_SIZE); }
+        return [];
+      },
+      apply: () => ({ inserted: 1, updated: 0, unchanged: 0, failed: 0 }),
+    });
+    const cursors = {};
+    const r1 = await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0, budgetMs: 100_000 }, s1.deps);
+    assert.equal(r1.listings.done, false);
+    assert.ok(cursors.listings.id && cursors.listings.since, 'cursor and since saved: ' + JSON.stringify(cursors.listings));
+    const since = cursors.listings.since;
+    const s2 = setup();
+    await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0 + 3600_000 }, s2.deps);
+    const l = s2.log.urls.find((u) => u.includes('item_listings'));
+    assert.notEqual(params(l).get('or'), null, 'carries on, not from the start');
+    assert.equal(cursors.listings.since, since);
+  }
+  // Other lists' saved cursors keep their exact shape
+  {
+    let n = 0;
+    const { deps } = setup({ fetchPage: async (url) => (url.includes('series_catalog') && n++ === 0 ? page(PAGE_SIZE) : []) });
+    const cursors = {};
+    const saves = [];
+    await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0 }, { ...deps, saveCursors: async (c) => saves.push(JSON.parse(JSON.stringify(c))) });
+    assert.deepEqual(saves.find((c) => c.series).series, { at: page(PAGE_SIZE).at(-1).updated_at, id: `k${PAGE_SIZE}` });
+  }
+  // The catalog has no listings table: null, no listings cursor, no failure
+  {
+    const { log, deps } = setup({ fetchPage: async (url) => { if (url.includes('item_listings')) throw new Error('catalog answered 404: {"code":"PGRST205"}'); return []; } });
+    const cursors = {};
+    const lists = await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0 }, deps);
+    assert.equal(lists.listings, null);
+    assert.ok(lists.series);
+    assert.ok(log.saves.every((c) => !c.listings?.at), 'no listings position saved');
+  }
+  // Any other catalog error throws, and so does a shop apply error that mentions item_listings
+  {
+    const { deps } = setup({ fetchPage: async (url) => { if (url.includes('item_listings')) throw new Error('catalog answered 500: boom'); return []; } });
+    await assert.rejects(runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0 }, deps), /boom/);
+    const s = setup({ fetchPage: async (url) => (url.includes('item_listings') ? page(2) : []), apply: (rpc) => { if (rpc === 'catalog_apply_listings') throw new Error('relation "item_listings" does not exist'); return {}; } });
+    await assert.rejects(runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0 }, s.deps), /does not exist/);
+  }
+  // No time left: nothing runs
+  {
+    const { log, deps } = setup();
+    const lists = await runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0 - 200_000, budgetMs: 100_000 }, deps);
+    assert.ok(Object.values(lists).every((v) => v === null));
+    assert.equal(log.urls.length, 0);
+  }
 }
 
 console.log('catalog sync tests passed');

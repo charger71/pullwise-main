@@ -8,11 +8,12 @@
 // this does nothing, except record the mistake for Sync now). Reads the catalog's public titles and lists with its anon key, so it can
 // never change the catalog. The rules for what changes in the shop are in public.catalog_apply() (titles) and
 // catalog_apply_series / _series_merges / _artists / _artist_renames (20270204000000_catalog_sync_lists.sql) and
-// catalog_apply_listings (20270501000000_catalog_apply_listings.sql).
+// catalog_apply_listings (20270501000000_catalog_apply_listings.sql). The listings are read again from the start once
+// a week, so a listing passed over (hidden title, failed copy, distributor not registered yet) comes back then.
 // Deploy with:  supabase functions deploy catalog-sync --no-verify-jwt   (supabase/config.toml has it)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { runSync, summaryAll, isMissingTable, STREAMS, LISTS } from './sync.js';
+import { runSync, runLists, summaryAll, STREAMS } from './sync.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -66,47 +67,12 @@ Deno.serve(async (req) => {
       saveCursor: ({ at, id }: { at: string; id: number }) => saveState({ cursor_at: at, cursor_id: id }),
     });
     const cursors = { ...(state.list_cursors ?? {}) };
-    const lists: Record<string, Awaited<ReturnType<typeof runSync>> | null> = {};
-    for (const name of LISTS) {
-      const left = BUDGET_MS - (Date.now() - started);
-      // Listings attach to titles, so they wait until the titles are all in.
-      if (left <= 0 || (name === 'listings' && !totals.done)) {
-        lists[name] = null;
-        continue;
-      }
-      const stream = STREAMS[name as keyof typeof STREAMS];
-      // Only the catalog's answer to a page request can mean "no item_listings table yet" (a shop's function can be
-      // deployed before the catalog's database is migrated); the shop's own database errors still fail the run.
-      let catalogLacksListings = false;
-      const fetchStreamPage = name === 'listings'
-        ? async (url: string) => {
-          try {
-            return await fetchPage(url);
-          } catch (err) {
-            catalogLacksListings = isMissingTable(err as Error);
-            throw err;
-          }
-        }
-        : fetchPage;
-      try {
-        lists[name] = await runSync({
-          catalogUrl, cursor: cursors[name] ?? null, budgetMs: left, stream,
-          // Listings saved while this run reads would arrive before their title (and be skipped for good): they wait for the next hour.
-          until: name === 'listings' ? now : null,
-        }, {
-          now: () => Date.now(),
-          fetchPage: fetchStreamPage,
-          apply: applyWith(stream.rpc),
-          saveCursor: async (c: { at: string; id: string }) => {
-            cursors[name] = c;
-            await saveState({ list_cursors: cursors });
-          },
-        });
-      } catch (err) {
-        if (!catalogLacksListings) throw err;
-        lists[name] = null;
-      }
-    }
+    const lists = await runLists({ catalogUrl, cursors, titlesDone: totals.done, startedAt: started, budgetMs: BUDGET_MS }, {
+      now: () => Date.now(),
+      fetchPage,
+      apply: applyWith,
+      saveCursors: (c: Record<string, unknown>) => saveState({ list_cursors: c }),
+    });
     const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0);
     await db.from('catalog_sync_state').update({
       last_run_at: now, last_ok_at: now, last_error: totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? null,

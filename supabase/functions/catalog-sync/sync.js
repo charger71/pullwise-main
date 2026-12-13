@@ -93,6 +93,77 @@ export async function runSync({ catalogUrl, cursor, budgetMs = 100_000, stream =
   return totals;
 }
 
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+/**
+ * Where the listings stream reads from. It starts over once a week: a listing is passed over (its title is hidden on the
+ * catalog, it failed to copy, or its distributor isn't registered yet) and the cursor moves on, so only a fresh
+ * read-through brings it in later. `since` (an ISO time) is when the current read-through began and stays in every saved
+ * cursor; none, or one 7 or more days old, means start from the beginning with since = now. Unchanged listings write nothing.
+ */
+export function listingsCursor(cursor, now) {
+  const since = cursor?.since;
+  if (since && Date.parse(now) - Date.parse(since) < WEEK_MS) return cursor;
+  return { since: now };
+}
+
+/**
+ * The lists after the titles, in LISTS order, each with its own saved cursor (cursors[name], saved through
+ * deps.saveCursors(cursors)). Listings wait until the titles finished, are read only up to when the run started, and
+ * restart weekly (listingsCursor). Only the catalog's "no item_listings table yet" answer is skipped (null, no cursor
+ * saved); every other error, including the shop database's, is thrown. A list with no time left is null.
+ *
+ * deps: now() → ms; fetchPage(url); apply(rpc) → async rows → result; saveCursors(cursors)
+ */
+export async function runLists({ catalogUrl, cursors, titlesDone, startedAt, budgetMs = 100_000 }, deps) {
+  const lists = {};
+  for (const name of LISTS) {
+    const left = budgetMs - (deps.now() - startedAt);
+    if (left <= 0 || (name === 'listings' && !titlesDone)) {
+      lists[name] = null;
+      continue;
+    }
+    const stream = STREAMS[name];
+    const listings = name === 'listings';
+    let cursor = cursors[name] ?? null;
+    if (listings) {
+      const start = listingsCursor(cursor, new Date(deps.now()).toISOString());
+      if (start !== cursor) {
+        cursors[name] = cursor = start;
+        await deps.saveCursors(cursors); // so a re-read that ends before its first page isn't restarted every hour
+      }
+    }
+    let catalogLacksListings = false;
+    const fetchPage = !listings ? deps.fetchPage : async (url) => {
+      try {
+        return await deps.fetchPage(url);
+      } catch (err) {
+        catalogLacksListings = isMissingTable(err);
+        throw err;
+      }
+    };
+    try {
+      lists[name] = await runSync({
+        catalogUrl, cursor, budgetMs: left, stream,
+        // Listings saved while the run reads would arrive before their title and be skipped for good: they wait for the next hour.
+        until: listings ? new Date(startedAt).toISOString() : null,
+      }, {
+        now: deps.now,
+        fetchPage,
+        apply: deps.apply(stream.rpc),
+        saveCursor: async (c) => {
+          cursors[name] = listings ? { ...c, since: cursor.since } : c;
+          await deps.saveCursors(cursors);
+        },
+      });
+    } catch (err) {
+      if (!catalogLacksListings) throw err;
+      lists[name] = null;
+    }
+  }
+  return lists;
+}
+
 /** One line for the shop's Recent Runs list, or null when nothing changed (quiet hours stay out of the log). */
 export function summary(t, label) {
   if (!t.inserted && !t.updated && !t.failed) return null;

@@ -3,6 +3,9 @@
 -- catalog_apply_listings, which follows the other catalog_apply_* functions: one bad row is counted in `failed` and
 -- never stops the page. Nothing is ever deleted. last_seen_on is not copied (it is the catalog's own importers' record).
 
+-- A listing the catalog sends can be passed over: its title is hidden on the catalog (so this shop has no such title), the row
+-- failed, or its distributor isn't registered here yet. catalog-sync reads the whole stream again once a week, so those
+-- come back then; unchanged listings write nothing.
 -- Listing rows from the catalog: item_id (the catalog's title id, this shop's items.catalog_id), distributor, stock_code,
 -- full_title, price_usd, initial_order_date, foc_date, on_sale_date, sales_status_code, withdrawn_on.
 --   * A title this shop doesn't have: nothing to attach it to, counted as unchanged.
@@ -30,7 +33,7 @@ begin
       foc_date date, on_sale_date date, sales_status_code text, withdrawn_on date)
   loop
     begin
-      select i.id into v_item from public.items i where i.catalog_id = r.item_id order by i.id limit 1;
+      select i.id into v_item from public.items i where i.catalog_id = r.item_id;
       if v_item is null then
         v_same := v_same + 1;
         continue;
@@ -69,7 +72,9 @@ grant execute on function public.catalog_apply_listings(jsonb) to service_role;
 -- A restore clears the catalog sync position so the next sync reads the whole catalog again (20270409000000). Titles come
 -- back from a backup with or without their listings (a backup from before listings existed has none), and the listings
 -- stream's own position would otherwise say it is up to date: start it over too, and give every title the listing the
--- mirror trigger would have made (it stays out of a restore). Fires only when cursor_at is set to null, never for the
+-- mirror trigger would have made (it stays out of a restore). tools/restore.mjs --replace loads with triggers off, so
+-- deleting the old titles there does not delete their listings; those orphans go first, or a new title given an old id
+-- would inherit another title's code. Fires only when cursor_at is set to null, never for the
 -- hourly saves; safe inside a restore's transaction (app.restoring on), with no listings, or with list_cursors null.
 create function public.catalog_sync_state_restart()
 returns trigger
@@ -77,6 +82,7 @@ language plpgsql security definer set search_path = public
 as $$
 begin
   new.list_cursors := coalesce(new.list_cursors, '{}'::jsonb) - 'listings';
+  delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
   perform public.fill_item_listings();
   return new;
 end;
