@@ -446,7 +446,7 @@ export async function applyImport(sb, parsed, opts) {
     duplicates: duplicates.length,
     duplicateTitles: duplicates.map(duplicateTitle),
     listed: listings.length,
-    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${i.existingTitle.distributor.toUpperCase()} title)`),
+    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${i.existingTitle.distributor === 'other' ? 'a title added by hand' : `${i.existingTitle.distributor.toUpperCase()} title`})`),
     switched: takeovers.length,
     switchedTitles: takeovers.map((i) => `${i.sku} ${titleName(i)} (was ${i.existingTitle.distributor.toUpperCase()})`),
     upcClashes: upcClashes.map(upcClashLine),

@@ -272,6 +272,13 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.equal(r.duplicates, 0);
   assert.deepEqual(r.listedTitles, ['9781111111111 Ms. Marvel (on LUNAR title)']);
 
+  // A title staff added by hand (distributor 'other') reads as that, not as "OTHER title".
+  {
+    const byHand = rows.map((r) => (r.id === 7 ? { ...r, distributor: 'other' } : r));
+    const rh = await applyImport(fakeClient(byHand), { distributor: 'prh', items: [prh()], skipped: [] }, { today, fetchRemote: async () => null });
+    assert.deepEqual(rh.listedTitles, ['9781111111111 Ms. Marvel (on a title added by hand)']);
+  }
+
   // A second sheet row with the same ISBN is not inserted as a new title.
   plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [prh(), prh({ sku: 'COPY' })] });
   assert.deepEqual([plan.listings.length, plan.fresh.length, plan.duplicates.map((i) => i.sku)], [1, 0, ['COPY']]);
@@ -429,6 +436,27 @@ assert.equal(duplicateTitle({ sku: 'B', title: 'Book', isbn: '978', existingTitl
   const sbW = fakeClient(have);
   await applyImport(sbW, { distributor: 'lunar', skipped: [], items: [{ sku: 'W1', title: 'W1', publisher_name: 'DC Entertainment' }] }, { today: '2026-11-06' });
   assert.equal(sbW.upserts[0].publisher_name, 'DC Entertainment', 'stored as written');
+}
+
+// A blank Description or creator cell on a Lunar row means "no value", not "clear it": the hourly PRH update may have
+// filled them on a title PRH also lists, and a Lunar import must not wipe them again. A real value still updates.
+{
+  const head = ['ProductCode', 'Title', 'RetailCost', 'Publisher', 'Description', 'FinalOrderCutoff', 'InstoreDate', 'UPC', 'ISBN', 'Writer', 'Artist', 'CoverArtist', 'Mature', 'Adult'];
+  const stored = [{ id: 9, distributor: 'lunar', sku: 'BL1', title: 'BLANK TEST', issue_number: null, variant: null, publisher: null, price: null, foc_date: null, release_date: null, upc: null, isbn: null, mature: false, cover_url: 'c', description: 'Kept text', creators: 'Ann Artist' }];
+  const sheet = (desc, w, a) => parseSheet([head, ['BL1', 'BLANK TEST', '', '', desc, '', '', '', '', w, a, '', '', '']], { today: '2026-12-12' });
+  const blank = sheet('', '', '');
+  assert.equal(blank.items[0].description, undefined);
+  assert.equal(blank.items[0].creators, undefined);
+  const r = await withoutUnchanged(fakeClient(stored), blank);
+  assert.equal(r.unchanged, 1, 'a blank description and creators leave the stored title unchanged');
+  const sbB = fakeClient(stored);
+  await applyImport(sbB, { ...blank, skipped: [] }, { today: '2026-12-12' });
+  for (const w of [...sbB.upserts, ...sbB.updates]) for (const k of ['description', 'creators']) assert.equal(k in w, false, `${k} not written`);
+  const real = await withoutUnchanged(fakeClient(stored), sheet('<p>New text</p>', 'Joe Writer', 'Ann Artist'));
+  assert.equal(real.items.some((i) => !i.coverOnly), true, 'a real description still updates the title');
+  const sbN = fakeClient([]);
+  await applyImport(sbN, { ...blank, skipped: [] }, { today: '2026-12-12' });
+  assert.deepEqual([sbN.inserts[0].description, sbN.inserts[0].creators], [null, null], 'a new title with blank cells stores null');
 }
 
 console.log('import apply tests passed');

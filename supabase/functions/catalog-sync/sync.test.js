@@ -332,6 +332,32 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
   assert.ok(!urls[1].includes('page_count') && !urls[2].includes('page_count'));
 }
 {
+  // Page 1 comes with the facts; page 2 meets the missing column: the retry asks for page 2 (after page 1's last row) with the fallback
+  const urls = [];
+  const page1 = Array.from({ length: PAGE_SIZE }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, updated_at: `2026-10-15T00:00:00.${String(i).padStart(6, '0')}+00:00`, category: { slug: 'comics' } }));
+  const page2 = [{ id: PAGE_SIZE + 1, title: 'Last', updated_at: '2026-10-15T01:00:00+00:00', category: { slug: 'comics' } }];
+  const applied = [];
+  const t = await runSync({ catalogUrl: 'https://cat', cursor: null }, {
+    now: () => 0,
+    fetchPage: async (url) => {
+      urls.push(url);
+      if (urls.length === 1) return page1;
+      if (urls.length === 2) throw new Error('catalog answered 400: {"code":"42703","message":"column items.page_count does not exist"}');
+      return page2;
+    },
+    apply: async (batch) => { applied.push(...batch); return { inserted: batch.length, updated: 0, unchanged: 0, failed: 0, error: null }; },
+    saveCursor: async () => {},
+  });
+  assert.equal(urls.length, 3);
+  assert.ok(urls[0].includes('page_count') && urls[1].includes('page_count') && !urls[2].includes('page_count'));
+  const retry = new URL(urls[2]).searchParams;
+  assert.equal(retry.get('select'), STREAMS.items.fallback);
+  assert.equal(retry.get('or'), new URL(urls[1]).searchParams.get('or'), 'the retry asks for the same page as the failed ask');
+  assert.ok(retry.get('or').includes(page1[PAGE_SIZE - 1].updated_at) && retry.get('or').includes(`id.gt.${PAGE_SIZE}`), "the retry follows page 1's last updated_at and id");
+  assert.equal(t.inserted, PAGE_SIZE + 1);
+  assert.equal(t.done, true);
+}
+{
   // Any other error still fails the run, and so does a failing fallback
   const deps = { now: () => 0, apply: async () => ({}), saveCursor: async () => {} };
   await assert.rejects(runSync({ catalogUrl: 'https://cat', cursor: null }, { ...deps, fetchPage: async () => { throw new Error('catalog answered 500: boom'); } }), /boom/);

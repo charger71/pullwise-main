@@ -12,12 +12,17 @@
 -- WHAT KEEPS WORKING
 --   Ordering, the storefront and exports (they still read items.distributor and items.sku), title saves, the
 --   importers, and the hourly catalog copy to the shops. Listings that exist stay and keep being copied. Importers and
---   the PRH update still write the listings they record themselves; those are functions, not these triggers.
+--   the PRH update still write the listings they record themselves; those are functions, not these triggers: they keep
+--   writing listings for titles that have one, and an importer still adds a second distributor's listing to a title.
+--   A NEW title's own listing waits for the refill (below).
 -- WHAT STOPS
 --   - A title saved, added or imported no longer gets a listing, and a changed price or date no longer reaches its
 --     listing.
 --   - An order line marked sent no longer records the title's code (its stock_code stays null).
 --   - A restore from backup no longer clears orphaned listings, restarts the listings copy or refills listings.
+--     WARNING: a Replace restore with tools/restore.mjs while the triggers are out leaves listings whose title is
+--     gone, and a new title could inherit one. Before the refill, clean them up:
+--       delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
 --
 -- item_listings_touch (on item_listings) is NOT dropped on purpose: it only runs when a listing is written, so it
 -- cannot stop a title, import or order, and shops rely on the updated_at it keeps (the catalog copy follows it).
@@ -28,7 +33,7 @@
 --   every shop. It must pass tools/check-migrations.js (it does: it touches no pages, faqs or settings).
 --
 -- HOW TO GO BACK (once the bug is fixed)
---   Merge a new migration, under a newer version, with these three statements, then the refill:
+--   Merge a new migration, under a newer version, with these three statements, then the cleanup and the refill:
 --
 --     create trigger items_mirror_listing after insert or update of distributor, sku, price, retail_price, foc_date, release_date on public.items
 --       for each row execute function public.items_mirror_listing();
@@ -36,6 +41,7 @@
 --       for each row execute function public.order_submission_lines_stock_code();
 --     create trigger catalog_sync_state_restart before update of cursor_at on public.catalog_sync_state
 --       for each row when (new.cursor_at is null) execute function public.catalog_sync_state_restart();
+--     delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
 --     select public.fill_item_listings();
 --
 --   (Fix the function the trigger runs in that same migration, with create or replace function.)

@@ -474,9 +474,10 @@ function parseLunar(header, body) {
       ...comicSeries(category, t),
       upc: cell(r, 'upc'),
       isbn: cell(r, 'isbn'),
-      creators: creatorKeys.length ? creators.join(', ') || null : undefined,
+      // A blank Description or creator cell says nothing (undefined, not null): the PRH update may have filled them on a title PRH also lists.
+      creators: creatorKeys.length ? creators.join(', ') || undefined : undefined,
       mature: t.mature || ratingKeys.some(flag) || (ratingKeys.length ? false : undefined),
-      description: cell(r, 'description', htmlToText),
+      description: cell(r, 'description', htmlToText) ?? undefined,
       // Lunar's hi-res cover by product code; the small picture in the sheet is the fallback.
       cover: lunarCover(sku),
     });

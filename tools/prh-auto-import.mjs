@@ -51,7 +51,7 @@ export async function fetchRecords(ranges, key, fetchJson) {
 export function summary(r) {
   const parts = [`${r.added} added`, `${r.updated} refreshed`, `${r.unchanged ?? 0} unchanged`, `${r.skipped} skipped`];
   if (r.listed) parts.push(`${r.listed} listed on another distributor's title`);
-  if (r.duplicates) parts.push(`${r.duplicates} already in from another sheet`);
+  if (r.duplicates) parts.push(`${r.duplicates} left out (UPC or ISBN already on another title)`);
   if (r.upcClashes?.length) parts.push(`${r.upcClashes.length} kept their UPC (the sheet's is on another title)`);
   if (r.covers) parts.push(`${r.covers} covers`);
   if (r.coversMissing) parts.push(`${r.coversMissing} without a cover yet`);
@@ -103,7 +103,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${records.length} PRH titles on sale ${today} to ${plusDays(today, WEEKS * 7 - 1)}: ${parsed.items.length} to import, ${parsed.unchanged} unchanged, ${parsed.skipped.length} skipped`);
     if (dryRun) {
       const plan = await planImport(sb, parsed);
-      console.log(`Dry run: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${plan.duplicates.length} already in from another sheet${plan.listings.length ? `, ${plan.listings.length} to list on another distributor's title` : ''}.`);
+      console.log(`Dry run: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${plan.duplicates.length} left out (UPC or ISBN already on another title)${plan.listings.length ? `, ${plan.listings.length} to list on another distributor's title` : ''}.`);
       process.exit(0);
     }
     const result = await applyImport(sb, parsed, {
@@ -122,7 +122,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const message = summary({ ...counts, unchanged: parsed.unchanged });
     console.log(`✓ ${message}`);
     result.coverErrors.slice(0, 20).forEach((e) => console.log(`  cover: ${e}`));
-    // Import → Left Out: what this run skipped, and what was already in from another sheet.
+    // Import → Left Out: what this run skipped, and the duplicates left out (UPC or ISBN already on another title).
     const leftOutList = leftOutRows(parsed, duplicateTitles);
     const leftOut = await saveLeftOut(sb, 'prh', leftOutList);
     if (leftOut != null) console.log(`  ${leftOut} titles listed in Import → Left Out`);

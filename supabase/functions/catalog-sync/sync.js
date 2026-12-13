@@ -76,7 +76,8 @@ export function toRow(item, stream = STREAMS.items) {
  * hourly run carries on from the saved cursor).
  *
  * With `until`, only rows saved before that time are read (see pageUrl). A stream with a `fallback` select retries with it
- * when the catalog lacks a column (isMissingColumn); that error, or any other from the retry, is thrown.
+ * when the catalog lacks a column (isMissingColumn), on any page, and keeps that select for the rest of the run; any other
+ * error, or one from the retry, is thrown.
  *
  * deps: fetchPage(url) → catalog rows; apply(rows) → { inserted, updated, unchanged, failed, error };
  *       saveCursor({ at, id }); now() → ms

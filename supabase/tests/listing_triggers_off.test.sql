@@ -43,13 +43,14 @@ end $$;
 -- Running it again raises nothing.
 \ir ../rollback/listing_triggers_off.sql
 
--- The way back, as the script's header writes it: the three triggers again, then the refill.
+-- The way back, as the script's header writes it: the three triggers again, then the cleanup and the refill.
 create trigger items_mirror_listing after insert or update of distributor, sku, price, retail_price, foc_date, release_date on public.items
   for each row execute function public.items_mirror_listing();
 create trigger order_submission_lines_stock_code before insert on public.order_submission_lines
   for each row execute function public.order_submission_lines_stock_code();
 create trigger catalog_sync_state_restart before update of cursor_at on public.catalog_sync_state
   for each row when (new.cursor_at is null) execute function public.catalog_sync_state_restart();
+delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
 select public.fill_item_listings();
 
 do $$
