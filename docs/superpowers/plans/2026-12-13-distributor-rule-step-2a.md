@@ -205,7 +205,7 @@ order by p.item_id, p.usable desc, (p.distributor = p.wanted) desc nulls last, p
 
 **Files:**
 - Create: `supabase/migrations/20270506000000_catalog_apply_rule.sql`
-- Test: `supabase/tests/catalog_apply_rule.test.sql`; existing `catalog_apply_listings`, `catalog_apply_facts`, `canceled_titles`, `restore_resync` must pass unedited
+- Test: `supabase/tests/catalog_apply_rule.test.sql`; existing `catalog_apply_facts`, `canceled_titles`, `restore_resync` must pass unedited, `catalog_apply_listings` changes only where it said a code held by another catalog title stays put
 
 **Interfaces:**
 - Consumes: Tasks 1 and 2.
@@ -213,7 +213,7 @@ order by p.item_id, p.usable desc, (p.distributor = p.wanted) desc nulls last, p
   - `items_mirror_listing()`: for a title with a `catalog_id`, adds a missing listing but never changes an existing one. The catalog's copy is the authority there, so a shop's hand edit stays on the title and doesn't look like a catalog change later. Titles without a `catalog_id` (the catalog's own, a shop's own) mirror as today.
   - `catalog_apply(p_rows)`: the body from `20270503000000_catalog_apply_facts.sql`, plus:
     - always: `home_distributor`, `home_sku` and `catalog_category` follow the catalog's row, and take part in the "is anything different" test. A row with no distributor or code leaves `home_*` alone;
-    - always: after the match on `distributor` + `sku`, an unlinked title is also matched through its listing with that code;
+    - always: after the match on `distributor` + `sku`, an unlinked title the rule moved is also matched by the pair it remembers (`home_distributor`, `home_sku`). Never through a listing: one stays behind when staff correct a code, so another book could overwrite the title;
     - switch on, and the row has a distributor and code: add that listing when the shop has none, with the row's price and dates. Never write `distributor` or `sku` on a title that has both. Leave `retail_price`, `foc_date` and `release_date` alone, and out of the "different" test, in two cases: the title is with a *different* distributor than the row's, neither of them `other` (its own listing brings its dates); or it is on exactly the row's `(distributor, sku)` and that listing is on this title (`catalog_apply_listings` brings the changes). In every other case write them as today: the title is under `other` or has no code, or it is with the row's distributor under another code (a code the shop typed, the catalog corrected, or another title holds), where no listing would ever bring its dates;
     - switch off: unchanged.
   - `catalog_apply_listings(p_rows)`, plus:
@@ -314,14 +314,29 @@ order by p.item_id, p.usable desc, (p.distributor = p.wanted) desc nulls last, p
   - off again: every unlocked title is back to its values from before the switch, apart from catalog changes made meanwhile.
 - [ ] **Step 2:** Time `refresh_order_choices()` there. Expected: under 2 s.
 
+## Changed while building
+
+Reviews changed these points; the text above is otherwise as planned.
+
+- **Taking turns.** The rule, the switch, a restore and marking an order sent take turns on the `distributor_rule` row, so a
+  title can't move while its order is being sent. The hourly copy only reads that row.
+- **`item_listings.from_catalog`** says the catalog has a listing. Every shop marks its listings during the first re-read, and
+  the button refuses `on` until that is done.
+- **Distributors are copied before titles** (`FIRST`), because `items.distributor` refers to them.
+- **The title editor** saves code, price and dates only when staff changed them, and removes the listing of a corrected code
+  that no file or catalog vouches for. The preview flags codes corrected before this release.
+- **Imports with the rule on** also match a code stored as a listing, so a moved title isn't added twice.
+- **Older backups restore** with new columns at their defaults (`20270507000000_restore_older_backups.sql`).
+- **A title on order at switch-off** keeps the distributor it was ordered from.
+
 ## Release (after review, by the owner)
 
 1. Merge. The imports don't need pausing: they write no new columns. Every switch is off, so nothing changes.
 2. After the next hourly copy, check Recent Runs on `demo`: no failures. The listings are re-read once; expect few changes.
-3. Run **Order rule → preview** for `demo`. Expected: about the four titles above. Then **on**.
+3. Run **Distributor rule → preview** for `demo`. Expected: about the four titles above. Then **on**.
 4. Check on `demo` after the next hourly copy: those titles show Lunar with Lunar's cutoff in Titles and Place Order, and
    the run moved no others.
 5. Leave it for a day, including one PRH and one Lunar import. Then preview each other shop, and turn it on one at a time.
    Customers holding a title whose release date moves later get the usual delay note, so read each preview first.
 
-**Undo:** **Order rule → off** for a shop puts its titles back within seconds. The tables and columns can stay.
+**Undo:** **Distributor rule → off** for a shop puts its titles back within seconds. The tables and columns can stay.
