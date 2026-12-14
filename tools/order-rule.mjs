@@ -117,7 +117,7 @@ function logLate(rows, log) {
   const hidden = rows.filter((r) => r.hidden).length;
   const one = rows.length === 1;
   for (const r of rows.filter((x) => !x.hidden)) log(`${r.title}: back to ${r.home_name} ${r.home_code}, cutoff ${r.cutoff}`);
-  log(`${plural(rows.length, 'title', 'titles')} went back to a distributor that has closed orders for ${one ? 'it' : 'them'}${hidden ? ` (${hidden} ${hidden === 1 ? 'is' : 'are'} hidden and not named here)` : ''}. ${one ? 'Its' : 'Their'} cutoff has passed there: check ${one ? 'it' : 'them'} in Place Order.`);
+  log(`${plural(rows.length, 'title', 'titles')} went back to an earlier cutoff${hidden ? ` (${hidden} ${hidden === 1 ? 'is' : 'are'} hidden and not named here)` : ''}. ${one ? 'Its' : 'Their'} cutoff has passed there: check ${one ? 'it' : 'them'} in Place Order.`);
 }
 
 /** The switch as the database holds it. */
