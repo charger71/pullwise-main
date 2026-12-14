@@ -4,11 +4,17 @@
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
 
--- The functions as they were before, out of the migrations that last defined them, as pg_temp.old_*.
-\set old_rows `sed -n '/^create or replace function public._order_rows(/,/^\$\$;/p' "$PULLWISE_ROOT/supabase/migrations/20270423000000_canceled_titles.sql" | sed 's/public\._order_rows(/pg_temp.old_order_rows(/'`
+-- The functions as they were before, out of the migrations that last defined them, as pg_temp.old_*. Their rows are the order rows
+-- without waits, which came with this migration.
+\set old_rows `sed -n '/^create or replace function public._order_rows(/,/^\$\$;/p' "$PULLWISE_ROOT/supabase/migrations/20270423000000_canceled_titles.sql" | sed -e 's/public\._order_rows(/pg_temp.old_order_rows(/' -e 's/public\.order_row$/pg_temp.old_order_row/'`
 \set old_cutoffs `sed -n '/^create or replace function public.staff_order_cutoffs(/,/^\$\$;/p' "$PULLWISE_ROOT/supabase/migrations/20270403000000_shop_ordering.sql" | sed -e 's/public\._order_rows(/pg_temp.old_order_rows(/' -e 's/public\.staff_order_cutoffs(/pg_temp.old_order_cutoffs(/'`
 \set old_summary `sed -n '/^create or replace function public.staff_line_summary(/,/^\$\$;/p' "$PULLWISE_ROOT/supabase/migrations/20270329000000_staff_line_summary.sql" | sed 's/public\.staff_line_summary(/pg_temp.old_line_summary(/'`
 begin;
+do $$
+begin
+  execute (select format('create type pg_temp.old_order_row as (%s)', string_agg(format('%I %s', a.attname, format_type(a.atttypid, a.atttypmod)), ', ' order by a.attnum))
+           from pg_attribute a where a.attrelid = 'public.order_row'::regclass and a.attnum > 0 and not a.attisdropped and a.attname <> 'waits');
+end $$;
 :old_rows
 :old_cutoffs
 :old_summary
@@ -91,6 +97,7 @@ create function pg_temp.asked(p_title text, p_loc int default null) returns text
 create function pg_temp.full_view_only(p_when text, p_title text, p_row text) returns void language plpgsql as $$
 begin
   assert (select public._order_waits(i) from public.items i where i.title = p_title), p_when || ': setup: the title waits';
+  assert (pg_temp.orow(p_title)).waits, p_when || ': its row says that it waits';
   assert pg_temp.row_text(p_title) = p_row, format('%s: the full view: %s', p_when, pg_temp.row_text(p_title));
   assert pg_temp.asked(p_title) = 'none' and pg_temp.asked(p_title, 1) = 'none' and pg_temp.asked(p_title, 2) = 'none', format('%s: Place Order: %s', p_when, pg_temp.asked(p_title));
   perform pg_temp.one_place(p_when);
@@ -100,8 +107,8 @@ create function pg_temp.cant(p_title text, p_loc int default null) returns text 
   select coalesce((select c.customers || ' ' || c.copies from public.staff_cant_order(pg_temp.loc(p_loc)) c where c.item_id = pg_temp.id(p_title)), 'none') $$;
 
 -- Every open copy is in exactly one place: on the order screens, held back there (a paused or unapproved customer), or in Can't Order.
--- Compared title by title, for each location and for all. And a cutoff's figures are those of its rows to order (Place Order), while
--- all_titles counts every row (Store Order).
+-- Compared title by title, for each location and for all. And a cutoff's figures are those of its rows to order (Place Order);
+-- all_titles counts every row that doesn't wait (Store Order), so it goes with the copies beside it. A row says whether its title waits.
 create function pg_temp.one_place(p_when text) returns void language plpgsql as $$
 declare
   n     int;
@@ -127,8 +134,14 @@ begin
     cross join lateral (select count(*) filter (where r.total > 0) as titles, coalesce(sum(r.customer_copies), 0) as customers, coalesce(sum(r.shop_copies), 0) as store, coalesce(sum(r.total), 0) as total,
                                coalesce(sum(r.total * r.price), 0) as cost, max(r.submitted_at) as at, count(*) filter (where r.change <> 0) as changed from public.staff_order_rows(c.foc_date, 'all', v_loc, true) r) r
     where (c.titles, c.customer_copies, c.shop_copies, c.total, c.cost, c.submitted_at, c.changed) is distinct from (r.titles, r.customers, r.store, r.total, r.cost, r.at, r.changed)
-       or c.all_titles <> (select count(*) from public.staff_order_rows(c.foc_date, 'all', v_loc));
+       or c.all_titles <> (select count(*) from public.staff_order_rows(c.foc_date, 'all', v_loc) r where not r.waits);
     assert v_bad is null, format('%s, location %s: the cutoffs are not their rows: %s', p_when, n, v_bad);
+    select string_agg(format('%s: %s', i.title, r.waits), '; ') into v_bad
+    from (select distinct foc_date from public.items) f
+    cross join lateral public.staff_order_rows(f.foc_date, 'all', v_loc) r
+    join public.items i on i.id = r.item_id
+    where r.waits is distinct from (i.order_state <> 'order' and public._order_waits(i));
+    assert v_bad is null, format('%s, location %s: waits is wrong on %s', p_when, n, v_bad);
   end loop;
 end $$;
 
@@ -185,9 +198,10 @@ begin
     v_loc := pg_temp.loc(n);
     foreach d in array array['all', 'lunar', 'prh', 'none'] loop
       for r in select distinct foc_date from public.items loop
-        assert (select jsonb_agg(to_jsonb(x)) from public.staff_order_rows(r.foc_date, d, v_loc) x)
+        assert (select jsonb_agg(to_jsonb(x) - 'waits') from public.staff_order_rows(r.foc_date, d, v_loc) x)
                is not distinct from (select jsonb_agg(to_jsonb(x)) from pg_temp.old_order_rows(r.foc_date, d, v_loc) x), format('%s: the same rows: cutoff %s, %s, location %s', p_when, r.foc_date, d, n);
-        assert (select jsonb_agg(to_jsonb(x)) from public.staff_order_rows(r.foc_date, d, v_loc, true) x)
+        assert not exists (select 1 from public.staff_order_rows(r.foc_date, d, v_loc) x where x.waits is distinct from false), format('%s: no row waits: cutoff %s, %s, location %s', p_when, r.foc_date, d, n);
+        assert (select jsonb_agg(to_jsonb(x) - 'waits') from public.staff_order_rows(r.foc_date, d, v_loc, true) x)
                is not distinct from (select jsonb_agg(to_jsonb(x)) from pg_temp.old_order_rows(r.foc_date, d, v_loc) x where x.total > 0 or x.submitted is not null),
           format('%s: the same rows to order: cutoff %s, %s, location %s', p_when, r.foc_date, d, n);
         v_n := v_n + (select count(*) from public.staff_order_rows(r.foc_date, d, v_loc));
@@ -271,7 +285,8 @@ begin
   -- Place Order: Sent as before, nothing of the waiting titles that have a row. What was ordered for By Hand isn't asked for again.
   assert pg_temp.asked('Sent') = 'listed, lunar 7, prh 3, changed' and pg_temp.asked('Waits') = 'none' and pg_temp.asked('By Hand') = 'none' and pg_temp.asked('Sent Zero') = 'none' and pg_temp.asked('Past') = 'none',
     format('Place Order: %s; %s; %s; %s', pg_temp.asked('Sent'), pg_temp.asked('By Hand'), pg_temp.asked('Sent Zero'), pg_temp.asked('Past'));
-  assert (select (x.titles, x.all_titles, x.changed) from public.staff_order_cutoffs('all') x where x.foc_date = public.shop_today() + 14) = (1, 3, 1), 'its cutoff: Sent to order and changed, By Hand and Sent Zero only listed';
+  assert (select (x.titles, x.all_titles, x.changed) from public.staff_order_cutoffs('all') x where x.foc_date = public.shop_today() + 14) = (1, 1, 1), 'its cutoff: Sent to order and changed; By Hand and Sent Zero have a row and are counted nowhere';
+  assert (select string_agg(x.title || ' ' || x.waits, ', ') from public.staff_order_rows(public.shop_today() + 14, 'all') x) = 'By Hand true, Sent false, Sent Zero true', 'the rows say which wait';
 
   -- Each location has its own lines.
   assert pg_temp.cant('Two Stores') = '2 5' and pg_temp.cant('Two Stores', 1) = '1 2' and pg_temp.cant('Two Stores', 2) = '1 3' and pg_temp.cant('Waits', 2) = 'none', 'a location counts its own';
@@ -389,7 +404,8 @@ begin
   -- The store's number is kept for when the title can be ordered again, but there is no row to show.
   assert not exists (select 1 from public.staff_set_shop_qty(pg_temp.id('Waits'), 9, pg_temp.loc(1))), 'a store number on a waiting title: no row';
   assert pg_temp.lines('Waits') like '%/ 9 open /%', 'but it is kept: ' || pg_temp.lines('Waits');
-  assert (select (r.shop_copies, r.total) from public.staff_set_shop_qty(pg_temp.id('By Hand'), 8, pg_temp.loc(1)) r) = (0, 5), 'nor does it count on one that has a row';
+  assert (select (r.shop_copies, r.total, r.waits) from public.staff_set_shop_qty(pg_temp.id('By Hand'), 8, pg_temp.loc(1)) r) = (0, 5, true), 'nor does it count on one that has a row, and the answer says that it waits';
+  assert (select r.waits from public.staff_set_shop_qty(pg_temp.id('Sent'), 2, pg_temp.loc(2)) r) = false, 'one that was sent doesn''t wait';
   assert not exists (select 1 from public.staff_set_series_qty(pg_temp.id('Saga Two'), 5, pg_temp.loc(1))), 'an every-issue number: no row';
   assert not exists (select 1 from public.staff_clear_shop_qty(pg_temp.id('Waits'), pg_temp.loc(1))), 'back to the starting number: no row';
 

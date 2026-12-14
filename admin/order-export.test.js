@@ -126,18 +126,24 @@ const row = (more = {}) => ({
 // CSV quoting.
 assert.equal(toCsv(['a', 'b'], [['x,y', 'he said "hi"'], [null, 3]]), 'a,b\r\n"x,y","he said ""hi"""\r\n,3\r\n');
 
-// The general list: titles with copies only, grouped Lunar, PRH, Other, unassigned, A to Z, with store copies.
+// The general list: titles with copies only, grouped by distributor in the order given, A to Z, with store copies. Ones the
+// order doesn't have come after it, and titles with no distributor last.
 {
-  const names = { lunar: 'Lunar', prh: 'PRH', other: 'Other', '': 'Unassigned' };
-  const g = generalGroups([
+  const names = { lunar: 'Lunar', prh: 'PRH', sands: 'Sands', other: 'Other', '': 'Unassigned' };
+  const rows = [
     row({ distributor: null, title: 'Zed', total: 1, customer_copies: 1 }),
+    row({ distributor: 'sands', title: 'Doe', total: 1 }),
     row({ distributor: 'prh', title: 'Bee', total: 2, shop_copies: 2 }),
     row({ distributor: 'lunar', title: 'Cat', total: 3, customer_copies: 1, shop_copies: 2 }),
     row({ distributor: 'lunar', title: 'Ant', total: 1, customer_copies: 1 }),
     row({ distributor: 'lunar', title: 'Nil', total: 0 }),
-  ], names);
-  assert.deepEqual(g.map((x) => x.name), ['Lunar', 'PRH', 'Unassigned']);
-  assert.deepEqual(g[0].rows.map((r) => [r.baseTitle, r.customers, r.store, r.copies]), [['Ant', 1, 0, 1], ['Cat', 1, 2, 3]]);
+  ];
+  const named = (...order) => generalGroups(rows, names, ...order).map((x) => x.name);
+  assert.deepEqual(named(['lunar', 'prh', 'sands', 'other']), ['Lunar', 'PRH', 'Sands', 'Unassigned']);
+  assert.deepEqual(named(['prh', 'sands', 'lunar', 'other']), ['PRH', 'Sands', 'Lunar', 'Unassigned']);
+  assert.deepEqual(named(['lunar', 'prh']), ['Lunar', 'PRH', 'Sands', 'Unassigned'], 'one the order leaves out');
+  assert.equal(named().at(-1), 'Unassigned', 'no order given');
+  assert.deepEqual(generalGroups(rows, names, ['lunar'])[0].rows.map((r) => [r.baseTitle, r.customers, r.store, r.copies]), [['Ant', 1, 0, 1], ['Cat', 1, 2, 3]]);
 }
 
 // Where a title stands: to order, changed since sent, ordered, or nothing.

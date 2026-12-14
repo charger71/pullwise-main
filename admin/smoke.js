@@ -21,6 +21,10 @@ const TABLE_ROWS = {
   trust_settings: [{ id: 1, pickup_pause_enabled: true, verification_enabled: true, unproven_weekly_cap_cents: 4000, warning_days: 7, pause_days: 14, monthly_warning_days: 21, monthly_pause_days: 35, auto_resume_on_pickup: true, reliability_started_at: '2026-11-01' }],
   trust_settings_log: [{ setting: 'verification_enabled', from_value: 'false', to_value: 'true', staff_name: 'Test Owner', created_at: '2026-11-01T15:00:00Z' }],
   staff: [{ user_id: 'u1', name: 'Test Owner', is_owner: true }],
+  // The shop's distributors: the rule is on, and it doesn't order from Lunar.
+  distributors: [{ key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 }, { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 }, { key: 'other', name: 'Other', status: 'active', default_rank: null }],
+  shop_distributors: [{ distributor: 'lunar', mode: 'ask_in_store', rank: null }],
+  distributor_rule: [{ id: 1, enabled: true }],
   // Import → Recent Runs, the Backup Log (the made-up client ignores filters, so every log shows all).
   job_log: [
     { id: 2, job: 'restore', ok: false, message: 'owner@example.com: replace — customers FAILED (violates foreign key)', created_at: '2026-10-02T15:00:00Z' },

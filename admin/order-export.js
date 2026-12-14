@@ -145,13 +145,19 @@ export function prhXlsxFiles(lines, { sheet = 'PRH order' } = {}) {
   ];
 }
 
+/** Sorts distributor keys into `order` (a list of keys): ones it leaves out come after it, and '' (no distributor) last. */
+export const byDistributor = (order) => {
+  const place = (k) => (k === '' ? order.length + 1 : order.includes(k) ? order.indexOf(k) : order.length);
+  return (a, b) => place(a) - place(b);
+};
+
 /**
- * The general order list (every distributor, CSV and PDF), grouped by distributor: Lunar, PRH, Other, then titles
- * with none; A to Z within each. Each row keeps customer copies, store copies and the total (copies to order).
+ * The general order list (every distributor, CSV and PDF), grouped by distributor, in `order` (a list of keys), then
+ * titles with none; A to Z within each. Each row keeps customer copies, store copies and the total (copies to order).
  * names: distributor key → display name.
  */
-export function generalGroups(rows, names) {
-  const rank = (k) => ({ lunar: 0, prh: 1, other: 2 })[k] ?? 3;
+export function generalGroups(rows, names, order = []) {
+  const inOrder = byDistributor(order);
   const by = new Map();
   for (const r of rows) {
     if (!(r.total > 0)) continue;
@@ -159,7 +165,7 @@ export function generalGroups(rows, names) {
     by.set(key, [...(by.get(key) ?? []), r]);
   }
   return [...by]
-    .sort(([a], [b]) => rank(a) - rank(b))
+    .sort(([a], [b]) => inOrder(a, b))
     .map(([key, list]) => ({
       key,
       name: names[key] ?? names[''] ?? key,

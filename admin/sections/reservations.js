@@ -5,11 +5,12 @@
 import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
 import { LINE_STATUS, lineStatusChoices } from '../../js/labels.js';
 import { addDays, todayIn, dayIn, stampIn, holdUntil as holdDate } from '../../js/dates.js';
-import { confirmUnorderable, UNORDERABLE_NOTE } from '../unorderable.js';
+import { confirmUnorderable, UNORDERABLE_NOTE, CANT_ORDER_PILL } from '../unorderable.js';
 import { orderable } from '../../js/order-state.js';
 import { orderHead, titleCell, aboutCells } from '../order-columns.js';
 import { renderStoreOrder } from './store-order.js';
-import { generalGroups, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
+import { loadDistributors, distributorName as nameOf } from '../distributors.js';
+import { generalGroups, byDistributor, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
 
 const PAGE = 25;
 /** An order's kind as a pill: a customer's pull list, a re-order (ordered after the cutoff), or a guest order. */
@@ -35,6 +36,13 @@ const ORDER_FILTERS = { active: 'Active (open, ordered or ready)', overdue: 'Pas
 const atLocation = (q) => (state.location ? q.eq('location_id', state.location) : q);
 let locationNames = new Map(); // id → name, for a shop with 2+ locations
 const locationSlug = () => (state.location && locationNames.get(Number(state.location)) ? `-${locationNames.get(Number(state.location)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` : '');
+
+// The distributors, in the shop's order. Each list that shows their names reads them with its own rows.
+let distributors = [];
+const readDistributors = async () => (distributors = (await loadDistributors(sb)).list);
+/** For what opens inside such a list: the ones it read, or read them now if that failed or isn't done. */
+const haveDistributors = async () => (distributors.length ? distributors : readDistributors());
+const distributorName = (d) => nameOf(distributors, d);
 
 const today = () => todayIn(settings.timezone);
 const holdUntil = (line) => holdDate(line.arrived_on, settings.hold_days ?? 30);
@@ -514,6 +522,7 @@ async function renderReady(body) {
   async function load() {
     box.setAttribute('aria-busy', 'true');
     try {
+      await readDistributors();
       const lines = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await atLocation(sb.from('reservations').select(`id,quantity,order_id,status,item:items(${ORDER_ITEM})`).in('status', WAITING_STATUSES)).order('id').range(from, from + 999);
@@ -709,9 +718,12 @@ async function renderReady(body) {
 /** The location picked at the top of the screen, as the ordering functions take it (null: all, or the only one). */
 const orderLocation = () => (state.location ? Number(state.location) : null);
 
-/** One cutoff's titles with copies to order or sent before (staff_order_rows). foc: a date, or 'No cutoff'. */
-const loadCutoffRows = (foc, dist = 'all') =>
-  fetchAll(() => sb.rpc('staff_order_rows', { p_foc: foc === 'No cutoff' ? null : foc, p_distributor: dist, p_location: orderLocation(), p_ordering_only: true }));
+/**
+ * One cutoff's titles with copies to order or sent before (staff_order_rows). foc: a date, or 'No cutoff'.
+ * Titles the shop can't order are left out, unless `every` is set: then all of the cutoff's rows come.
+ */
+const loadCutoffRows = (foc, dist = 'all', { every = false } = {}) =>
+  fetchAll(() => sb.rpc('staff_order_rows', { p_foc: foc === 'No cutoff' ? null : foc, p_distributor: dist, p_location: orderLocation(), p_ordering_only: !every }));
 
 /**
  * Place Order's numbers, straight from the database: cutoff ('No cutoff' for titles without one) → order rows.
@@ -811,7 +823,7 @@ async function renderToOrder(body) {
   const box = $('[data-groups]', body);
   let all, held;
   try {
-    [all, held] = await Promise.all([loadOrderData(), loadHeld()]);
+    [all, held] = await Promise.all([loadOrderData(), loadHeld(), readDistributors()]);
   } catch (err) {
     box.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;
     return;
@@ -1132,7 +1144,9 @@ async function loadPastCutoff(d) {
   // Busy only while it loads (a closed cutoff left marked busy would keep the page's loading spinner up).
   out.setAttribute('aria-busy', 'true');
   try {
-    const rows = await loadCutoffRows(d.dataset.pastFoc);
+    // With the titles the shop can't order any more: they were ordered then, and the heading counts them.
+    const [every] = await Promise.all([loadCutoffRows(d.dataset.pastFoc, 'all', { every: true }), haveDistributors()]);
+    const rows = every.filter((r) => r.total > 0 || r.submitted != null);
     // Where the customers' copies stand now: their lines' statuses, a few hundred titles per request.
     const status = new Map();
     const ids = rows.map((r) => r.item_id);
@@ -1153,7 +1167,7 @@ async function loadPastCutoff(d) {
       ? `<table class="admin-table past-table cards order-cards">
         <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col">Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
-          ${titleCell(r, r.item_id, itemName(r))}
+          ${titleCell(r, r.item_id, itemName(r), { pill: r.waits && pending(r) ? CANT_ORDER_PILL : '' })}
           ${aboutCells(r, distributorName(r.distributor))}
           <td class="center card-key card-label">${customersCell(r, 'past')}</td>
           <td class="center card-key card-label">${r.shop_copies || '–'}</td>
@@ -1176,8 +1190,6 @@ async function loadPastCutoff(d) {
 // Distributor order list: titles and copy counts to order, per distributor
 // ---------------------------------------------------------------------------
 
-const DISTRIBUTORS = { lunar: 'Lunar', prh: 'PRH', other: 'Other' };
-const distributorName = (d) => DISTRIBUTORS[d] ?? 'Unassigned';
 const stamp = () => stampIn(settings.timezone);
 
 function setupOrderTools(box, groups, keep = {}) {
@@ -1210,7 +1222,7 @@ function setupOrderTools(box, groups, keep = {}) {
 
   /** The titles still to order for a cutoff ('' for all) and distributor, grouped for the CSV and PDF. */
   const select = (data, foc, dist) =>
-    generalGroups([...forDistributor(data, dist)].filter(([f]) => !foc || f === foc).flatMap(([, rows]) => rows.filter(pending)), { ...DISTRIBUTORS, '': distributorName(null) });
+    generalGroups([...forDistributor(data, dist)].filter(([f]) => !foc || f === foc).flatMap(([, rows]) => rows.filter(pending)), { ...Object.fromEntries(distributors.map((d) => [d.key, d.name])), '': distributorName(null) }, distributors.map((d) => d.key));
 
   const fileBox = $('[data-ot-file]', box);
   const summarise = () => {
@@ -1444,6 +1456,9 @@ async function loadReorders(status) {
   return rows;
 }
 
+/** Of these, the titles the shop can order: the only ones exported and marked ordered. */
+const canReorder = (rows) => rows.filter((r) => orderable(r.item));
+
 /** Only one distributor's titles ('all' keeps every title, 'none' the unassigned ones), A-Z. */
 const reorderRows = (rows, dist) =>
   [...rows.values()].filter((r) => dist === 'all' || (r.item.distributor || 'none') === dist).sort((a, b) => itemName(a.item).localeCompare(itemName(b.item)));
@@ -1480,8 +1495,12 @@ async function renderReorders(body) {
     const match = titleFilter(text, { codes: true });
     if (text.trim().length < 2 || !match) return void (results.innerHTML = '');
     // Pre-orders go through Place Order (customers reserve them before the cutoff), so they're left out here.
-    const { data, error } = await sb.from('items').select(REORDER_ITEM).neq('status', 'pre_order').or(match).order('title').order('issue_number').order('variant').limit(30);
-    if (error) return void (results.innerHTML = `<p class="form-error">${esc(friendlyError(error))}</p>`);
+    let data;
+    try {
+      [data] = await Promise.all([must(sb.from('items').select(REORDER_ITEM).neq('status', 'pre_order').or(match).order('title').order('issue_number').order('variant').limit(30)), haveDistributors()]);
+    } catch (err) {
+      return void (results.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`);
+    }
     reorderFound.clear();
     for (const i of data) reorderFound.set(i.id, i);
     results.innerHTML = data.length
@@ -1553,7 +1572,7 @@ async function renderReorders(body) {
   const table = (rows, { action }) => `<table class="admin-table cards cards--slim order-cards">
       <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies'])}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
-        ${titleCell(r.item, r.item.id, itemName(r.item))}
+        ${titleCell(r.item, r.item.id, itemName(r.item), { pill: action === 'remove' && !orderable(r.item) ? CANT_ORDER_PILL : '' })}
         ${aboutCells(r.item, distributorName(r.item.distributor ?? null))}
         <td class="center card-key card-label">${r.copies - r.shelf ? peopleBtn(r.item.id, r.copies - r.shelf, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '–'}</td>
         <td class="center card-key card-label">${r.shelf || '–'}</td>
@@ -1566,15 +1585,17 @@ async function renderReorders(body) {
 
   const draw = () => {
     const d = dist();
-    const rows = reorderRows(open, d);
+    const listed = reorderRows(open, d);
+    const rows = canReorder(listed);
+    const cant = listed.length - rows.length;
     const done = reorderRows(ordered, d);
     const copies = rows.reduce((n, r) => n + r.copies, 0);
     const from = d === 'all' ? '' : ` from ${distributorName(d === 'none' ? null : d)}`;
     $('[data-ro-summary]', tools).textContent = rows.length ? `${ordinal(rows.length, 'title', 'titles')}, ${ordinal(copies, 'copy', 'copies')} to re-order${from}.` : `Nothing to re-order${from}.`;
     box.innerHTML = `<details class="fold fold--compact" open>
-        <summary class="fold__head"><h2>To Re-order<span class="fold__note">${rows.length ? `${ordinal(rows.length, 'title', 'titles')} · ${ordinal(copies, 'copy', 'copies')}` : 'Nothing yet'}</span></h2></summary>
-        <div class="fold__body">${rows.length
-          ? `<div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ro-ordered title="After you place the re-order with the distributor">Mark ${ordinal(copies, 'Copy', 'Copies')} Ordered</button></div>${table(rows, { action: 'remove' })}`
+        <summary class="fold__head"><h2>To Re-order<span class="fold__note">${[rows.length && `${ordinal(rows.length, 'title', 'titles')} · ${ordinal(copies, 'copy', 'copies')}`, cant && `${cant} can’t be ordered`].filter(Boolean).join(' · ') || 'Nothing yet'}</span></h2></summary>
+        <div class="fold__body">${listed.length
+          ? `${rows.length ? `<div class="admin-actions toorder__actions"><button class="btn btn--green" type="button" data-ro-ordered title="After you place the re-order with the distributor">Mark ${ordinal(copies, 'Copy', 'Copies')} Ordered</button></div>` : ''}${table(listed, { action: 'remove' })}`
           : `<p class="empty">Nothing waiting to be re-ordered${esc(from)}. Search for a title above to add one.</p>`}</div>
       </details>
       <details class="fold fold--compact"${done.length ? ' open' : ''}>
@@ -1589,7 +1610,7 @@ async function renderReorders(body) {
   const drawList = async () => {
     box.setAttribute('aria-busy', 'true');
     try {
-      [open, ordered] = await Promise.all([loadReorders('open'), loadReorders('ordered')]);
+      [open, ordered] = await Promise.all([loadReorders('open'), loadReorders('ordered'), readDistributors()]);
     } catch (err) {
       box.removeAttribute('aria-busy');
       return void (box.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`);
@@ -1623,7 +1644,7 @@ async function renderReorders(body) {
     let rows;
     try {
       open = await loadReorders('open');
-      rows = reorderRows(open, dist());
+      rows = canReorder(reorderRows(open, dist()));
     } catch (err) {
       btn.disabled = false;
       return void toast(`Couldn’t load the latest re-orders: ${friendlyError(err)}`, 'error');
@@ -1631,9 +1652,8 @@ async function renderReorders(body) {
     draw();
     btn.disabled = false;
     if (!rows.length) return void toast('Nothing to re-order for that selection right now.', 'error');
-    const order = ['lunar', 'prh', 'other', ''];
     const groups = [...new Set(rows.map((r) => r.item.distributor ?? ''))]
-      .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      .sort(byDistributor(distributors.map((d) => d.key)))
       .map((key) => ({
         key,
         name: distributorName(key || null),
@@ -1691,7 +1711,7 @@ async function renderReorders(body) {
       }
       // Read the database again so the change covers the latest re-orders, not what this page loaded earlier.
       open = await loadReorders('open');
-      const rows = btn.matches('[data-ro-remove]') ? [open.get(Number(btn.dataset.roRemove))].filter(Boolean) : reorderRows(open, dist());
+      const rows = btn.matches('[data-ro-remove]') ? [open.get(Number(btn.dataset.roRemove))].filter(Boolean) : canReorder(reorderRows(open, dist()));
       if (!rows.length) {
         toast('Nothing is waiting to be re-ordered there any more.', 'error');
         return void drawList();
