@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mockup · Distributors per shop (admin)</title>
+  <link rel="stylesheet" href="../../../admin/base.css">
+  <link rel="stylesheet" href="../../../admin/admin.css">
+  <style>
+    /* Mockup chrome only: not product CSS. */
+    body:has(.mk-step:target) .mk-step:not(:target), body:has(.mk-step:target) .mk-hide-on-target { display: none; }
+    .mk-step { max-width: 760px; margin: 0 auto 56px; padding-top: 8px; }
+    .mk-label { display: inline-block; margin: 0 0 10px; padding: 2px 10px; border-radius: 999px; background: var(--brand-accent); color: var(--on-accent); font-weight: 700; font-size: .8rem; letter-spacing: .02em; }
+    .mk-step > h2.mk-title { margin: 0 0 4px; font-size: 1.25rem; }
+    .mk-step > p.mk-why { margin: 0 0 16px; color: var(--muted); }
+    .mk-dialog { width: min(560px, 100%); margin: 0 auto; border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); background: var(--surface); }
+    .mk-backdrop { padding: 28px 16px; background: rgb(0 0 0 / .35); border-radius: var(--radius); }
+    .mk-dist td:first-child { font-weight: 700; }
+    .mk-dist select { width: auto; min-width: 210px; }
+    .mk-soon { color: var(--muted); }
+    .mk-num { font-variant-numeric: tabular-nums; }
+    .admin-header { position: static; }
+    .mk-rank { list-style: none; margin: 0; padding: 0; max-width: 360px; border: var(--border); border-radius: var(--radius); background: var(--surface); }
+    .mk-rank li { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; font-weight: 700; }
+    .mk-rank li + li { border-top: var(--border); }
+    .mk-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  </style>
+</head>
+<body class="admin-wide">
+  <header class="admin-header">
+    <div class="container admin-header__bar">
+      <div class="brand"><span class="brand__name">Derby Comics · Staff</span></div>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+
+    <!-- 0 -->
+    <section class="mk-step" id="step-0">
+      <span class="mk-label">Step 0 · Master catalog</span>
+      <h2 class="mk-title">Pullwise Sets the Defaults Once, for Every Shop</h2>
+      <p class="mk-why">In the master catalog’s admin. Shops get these with the hourly copy and follow them until an owner overrides a setting.</p>
+      <section class="fold fold--compact fold--static">
+        <div class="fold__head"><h2>Distributors<span class="fold__note">Defaults for every shop</span></h2></div>
+        <div class="fold__body">
+          <div class="admin-table-wrap"><table class="admin-table mk-dist">
+            <thead><tr><th scope="col">Distributor</th><th scope="col">Default Order</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              <tr><td>PRH</td><td>1</td><td><label class="visually-hidden" for="c-prh">PRH status</label><select id="c-prh" class="select--small"><option selected>Active</option><option>Coming soon</option><option>Closed</option></select></td></tr>
+              <tr><td>Lunar</td><td>2</td><td><label class="visually-hidden" for="c-lunar">Lunar status</label><select id="c-lunar" class="select--small"><option selected>Active</option><option>Coming soon</option><option>Closed</option></select></td></tr>
+              <tr><td>Simon &amp; Schuster</td><td>—</td><td><label class="visually-hidden" for="c-ss">S&amp;S status</label><select id="c-ss" class="select--small"><option>Active</option><option selected>Coming soon</option><option>Closed</option></select></td></tr>
+            </tbody>
+          </table></div>
+          <h3 class="mt-16">Default Publisher Choices</h3>
+          <div class="admin-table-wrap"><table class="admin-table">
+            <thead><tr><th scope="col">Publisher</th><th scope="col">Issues from</th><th scope="col">Trades from</th></tr></thead>
+            <tbody>
+              <tr><td>DC</td><td>Lunar</td><td>Same as issues</td></tr>
+              <tr><td>Titan Comics</td><td>Lunar</td><td>Same as issues</td></tr>
+            </tbody>
+          </table></div>
+          <p class="admin-hint mt-8">Setting a distributor to Closed stops its import and asks every shop what to do with its titles.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- 1 -->
+    <section class="mk-step" id="step-1">
+      <span class="mk-label">Step 1 · Shop Settings</span>
+      <h2 class="mk-title">The Owner Says Which Distributors the Shop Orders from</h2>
+      <p class="mk-why">A new fold in Shop Settings. Everything starts on the Pullwise default; the owner changes only what differs. Here the shop buys DC trades from PRH.</p>
+      <section class="fold fold--compact fold--static">
+        <div class="fold__head"><h2>Distributors<span class="fold__note">Who you order from, and what customers see for the rest</span></h2></div>
+        <div class="fold__body">
+          <p class="admin-hint">Titles from a distributor you don’t order from can’t be added to pull lists or followed. A title more than one distributor carries stays orderable if you use any of them.</p>
+          <div class="admin-table-wrap"><table class="admin-table mk-dist">
+            <thead><tr><th scope="col">Distributor</th><th scope="col">Titles</th><th scope="col">Your Shop</th></tr></thead>
+            <tbody>
+              <tr><td>PRH</td><td class="mk-num">4,812</td><td><label class="visually-hidden" for="d-prh">PRH</label><select id="d-prh" class="select--small"><option selected>Default: we order from them</option><option>Show, ask in store</option><option>Don’t show</option></select></td></tr>
+              <tr><td>Lunar</td><td class="mk-num">3,290</td><td><label class="visually-hidden" for="d-lunar">Lunar</label><select id="d-lunar" class="select--small"><option selected>Default: we order from them</option><option>Show, ask in store</option><option>Don’t show</option></select></td></tr>
+              <tr><td>Simon &amp; Schuster</td><td class="mk-soon">Coming soon</td><td class="mk-soon">Not available yet</td></tr>
+            </tbody>
+          </table></div>
+          <h3 class="mt-16">When More Than One Carries a Book</h3>
+          <p class="admin-hint">Books go to the first distributor on this list that carries them, unless the publisher has its own choice below. <span class="card__meta">Pullwise default order</span></p>
+          <ol class="mk-rank">
+            <li><span>1. PRH</span><span><button class="btn btn--ghost btn--small" type="button" aria-label="Move PRH down">↓</button></span></li>
+            <li><span>2. Lunar</span><span><button class="btn btn--ghost btn--small" type="button" aria-label="Move Lunar up">↑</button></span></li>
+          </ol>
+          <h3 class="mt-16">Publisher Choices</h3>
+          <p class="admin-hint">Issues are titles in Comics; trades are titles in Trades and Omnibuses (collected editions and graphic novels). Every row starts on the Pullwise default; change one only if you buy that publisher elsewhere.</p>
+          <div class="admin-table-wrap"><table class="admin-table">
+            <thead><tr><th scope="col">Publisher</th><th scope="col">Issues from</th><th scope="col">Trades from</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+            <tbody>
+              <tr><td>DC <span class="card__meta">includes DC Black Label, DC Vertigo</span></td><td><label class="visually-hidden" for="p-dc">DC issues</label><select id="p-dc" class="select--small"><option selected>Default: Lunar</option><option>Lunar</option><option>PRH</option></select></td><td><label class="visually-hidden" for="p-dct">DC trades</label><select id="p-dct" class="select--small"><option>Default: same as issues</option><option>Lunar</option><option selected>PRH</option></select> <span class="pill pill--info">Changed</span></td><td><button class="btn btn--ghost btn--small" type="button">Use Default</button></td></tr>
+              <tr><td>Titan Comics</td><td><label class="visually-hidden" for="p-ti">Titan issues</label><select id="p-ti" class="select--small"><option selected>Default: Lunar</option><option>Lunar</option><option>PRH</option></select></td><td><label class="visually-hidden" for="p-tit">Titan trades</label><select id="p-tit" class="select--small"><option selected>Default: same as issues</option><option>Lunar</option><option>PRH</option></select></td><td></td></tr>
+            </tbody>
+          </table></div>
+          <div class="admin-actions"><button class="btn btn--add btn--small" type="button">Add a Publisher</button></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 2 -->
+    <section class="mk-step" id="step-2">
+      <span class="mk-label">Step 2 · Turning one off</span>
+      <h2 class="mk-title">Switching Lunar Off Asks What Customers Should See</h2>
+      <p class="mk-why">Picking anything other than “We order from them” opens this before it saves. The numbers are this shop’s own.</p>
+      <div class="mk-backdrop">
+        <div class="mk-dialog" role="dialog" aria-labelledby="d2-title">
+          <div class="dialog__head"><h2 id="d2-title">Stop Ordering from Lunar?</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
+          <div class="dialog__body">
+            <dl class="info-list">
+              <dt>Lunar titles</dt><dd class="mk-num">3,290</dd>
+              <dt>Also at PRH</dt><dd><span class="mk-num">412</span> stay orderable through PRH (mostly DC)</dd>
+              <dt>Lunar only</dt><dd><span class="mk-num">2,878</span> can no longer be added or followed</dd>
+              <dt>Already reserved</dt><dd><span class="mk-num">23</span> customers, <span class="mk-num">61</span> copies on Lunar-only titles</dd>
+            </dl>
+            <fieldset class="choice-list mt-16">
+              <legend>What should customers see for Lunar-only titles?</legend>
+              <label class="choice-list__option"><input type="radio" name="d2" checked> Show them, with “Ask in store” instead of the buttons</label>
+              <label class="choice-list__option"><input type="radio" name="d2"> Don’t show them on the website</label>
+            </fieldset>
+            <p class="admin-hint mt-8">Existing reservations stay on customers’ lists. You’ll get a list of them under Reservations → Can’t order, to call customers or order elsewhere.</p>
+            <div class="admin-actions"><button class="btn btn--primary" type="button">Stop Ordering from Lunar</button><button class="btn btn--ghost" type="button">Cancel</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="mk-step" id="step-3">
+      <span class="mk-label">Step 3 · Reservations</span>
+      <h2 class="mk-title">Staff See Who Is Affected</h2>
+      <p class="mk-why">A new “Can’t order” view under Reservations: titles customers had reserved that no distributor this shop uses carries. Nothing is removed automatically.</p>
+      <div class="mk-tabs">
+        <button class="admin-tab" type="button">To Order</button>
+        <button class="admin-tab" type="button">Past Orders</button>
+        <button class="admin-tab" type="button" aria-selected="true">Can’t order <span class="admin-nav__badge">23</span></button>
+      </div>
+      <div class="admin-table-wrap"><table class="admin-table">
+        <thead><tr><th scope="col">Title</th><th scope="col">Was from</th><th scope="col">Customers</th><th scope="col">Copies</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+          <tr><td>Starfall Rangers #4<br><span class="card__meta">Cover A · out Jan 14</span></td><td><span class="pill pill--off">Lunar</span></td><td class="mk-num">6</td><td class="mk-num">7</td><td class="nowrap"><button class="btn btn--small btn--ghost" type="button">Who Ordered</button></td></tr>
+          <tr><td>Moonlit Bureau #1<br><span class="card__meta">Cover B · out Jan 21</span></td><td><span class="pill pill--off">Lunar</span></td><td class="mk-num">4</td><td class="mk-num">4</td><td class="nowrap"><button class="btn btn--small btn--ghost" type="button">Who Ordered</button></td></tr>
+          <tr><td>Grave Garden Vol. 2 TP<br><span class="card__meta">out Feb 4</span></td><td><span class="pill pill--off">Lunar</span></td><td class="mk-num">2</td><td class="mk-num">2</td><td class="nowrap"><button class="btn btn--small btn--ghost" type="button">Who Ordered</button></td></tr>
+        </tbody>
+      </table></div>
+      <p class="admin-hint mt-8">Who ordered lets staff contact customers or mark copies ordered by hand if they get them another way.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="mk-step" id="step-4">
+      <span class="mk-label">Step 4 · Title Info</span>
+      <h2 class="mk-title">A Title Carries One Listing per Distributor</h2>
+      <p class="mk-why">Title Info → More shows every distributor that lists the book. Orders go to the publisher’s choice for the format (DC trades → Lunar here, the Pullwise default), else the first one in the shop’s order.</p>
+      <div class="mk-dialog" role="dialog" aria-labelledby="d4-title">
+        <div class="dialog__head"><h2 id="d4-title">Title Info</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
+        <div class="dialog__body">
+          <div class="title-info">
+            <div class="title-info__media"><span class="thumb thumb--lg thumb--none" role="img" aria-label="No cover"></span></div>
+            <div class="title-info__main">
+              <p class="title-info__pills"><span class="pill pill--pre_order">Pre-order</span></p>
+              <h3 class="title-info__title">Night Sentinel Vol. 2 TP</h3>
+              <p class="card__meta">DC Comics · $19.99 retail</p>
+              <dl class="info-list"><dt>Order cutoff</dt><dd>Monday, January 5, 2027</dd><dt>Out</dt><dd>Wednesday, January 28, 2027</dd></dl>
+            </div>
+          </div>
+          <h3 class="mt-16">Distributors</h3>
+          <div class="admin-table-wrap"><table class="admin-table">
+            <thead><tr><th scope="col">Distributor</th><th scope="col">Code</th><th scope="col">Orders</th></tr></thead>
+            <tbody>
+              <tr><td>Lunar</td><td><code>1125DC0412</code></td><td><span class="pill pill--done">Orders go here</span> <span class="card__meta">DC trades → Lunar</span></td></tr>
+              <tr><td>PRH</td><td><code>9781799512345</code></td><td>Fallback if Lunar stops listing it</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="mk-step" id="step-5">
+      <span class="mk-label">Step 5 · A distributor closes</span>
+      <h2 class="mk-title">When a Distributor Goes Out of Business, Every Owner Is Asked</h2>
+      <p class="mk-why">We mark Lunar closed once, for every shop. Each owner sees the banner at the top of the admin and this dialog. Until they answer, Lunar-only titles show with “Ask in store”, so nothing disappears overnight.</p>
+      <p class="admin-notice" role="status">Lunar Distribution has closed. Choose what happens to its titles in Shop Settings → Distributors.</p>
+      <div class="mk-backdrop">
+        <div class="mk-dialog" role="dialog" aria-labelledby="d5-title">
+          <div class="dialog__head"><h2 id="d5-title">Lunar Distribution Has Closed</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
+          <div class="dialog__body">
+            <p class="admin-hint">Its daily import has stopped and Lunar is gone from Place Order. <strong>412</strong> of its titles are also at PRH and now order through PRH. As other distributors pick up the rest, they become orderable again by themselves.</p>
+            <fieldset class="choice-list">
+              <legend>Until then, what should customers see for the other 2,878?</legend>
+              <label class="choice-list__option"><input type="radio" name="d5" checked> Show them, with “Ask in store” <span class="card__meta">for now</span></label>
+              <label class="choice-list__option"><input type="radio" name="d5"> Don’t show them on the website</label>
+            </fieldset>
+            <p class="admin-hint mt-8"><strong>23</strong> customers have <strong>61</strong> copies reserved on them. See Reservations → Can’t order.</p>
+            <div class="admin-actions"><button class="btn btn--primary" type="button">Save</button><button class="btn btn--ghost" type="button">Ask Me Later</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>

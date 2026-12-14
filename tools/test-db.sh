@@ -9,7 +9,10 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BIN=${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}
+# Ubuntu keeps versions side by side; a Mac has Homebrew's on the PATH, and its Postgres only starts with a locale set.
+BIN=${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)}
+BIN=${BIN:-$(dirname "$(command -v initdb || echo /usr/bin/initdb)")}
+export LC_ALL=${LC_ALL:-C}
 PORT=${PORT:-54331}
 DIR=$(mktemp -d /var/tmp/pullwise-db-test.XXXXXX)
 RUN=()
@@ -26,7 +29,7 @@ db -f "$ROOT/supabase/tests/stubs.sql" >/dev/null
 echo "Applying migrations…"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   # pg_cron and pg_net are stubbed, not installed.
-  sed -E 's/^create extension if not exists (pg_cron|pg_net)\b.*;$/-- (stubbed) &/I' "$f" | db -f - >/dev/null 2>"$DIR/err" || {
+  sed -E 's/^create extension if not exists (pg_cron|pg_net)([^a-z_].*)?;$/-- (stubbed) &/I' "$f" | db -f - >/dev/null 2>"$DIR/err" || {
     echo "Migration failed: $(basename "$f")"; cat "$DIR/err"; exit 1; }
 done
 db -f "$ROOT/supabase/seed.sql" >/dev/null

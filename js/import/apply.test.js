@@ -2,13 +2,16 @@
 // (items_upc_idx allows each UPC once): it keeps its stored UPC and everything else still refreshes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { planImport, applyImport, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
+import { parseSheet } from './distributors.js';
+import { planImport, applyImport, recordListings, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
 
 /** Just enough of the Supabase client for planImport and applyImport, over rows in memory. */
 function fakeClient(rows) {
   const upserts = [];
   const inserts = [];
   const updates = [];
+  const listings = [];
+  const rpcs = [];
   const from = (table) => ({
     select() {
       const filters = [];
@@ -20,10 +23,11 @@ function fakeClient(rows) {
       return query;
     },
     insert: async (batch) => (inserts.push(...batch), { data: null, error: null }),
-    upsert: async (batch) => (upserts.push(...batch), { data: null, error: null }),
+    upsert: async (batch, opts) => (table === 'item_listings' ? listings.push({ batch, opts }) : upserts.push(...batch), { data: null, error: null }),
     update: (patch) => ({ eq: async (_k, id) => (updates.push({ id, ...patch }), { data: null, error: null }) }),
   });
-  return { from, upserts, inserts, updates };
+  const rpc = async (name, args) => (rpcs.push({ name, args }), { data: args.p_rows.length, error: null });
+  return { from, rpc, upserts, inserts, updates, listings, rpcs };
 }
 
 const stored = () => [
@@ -219,7 +223,8 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   ];
   const plan = await planImport(fakeClient(rows), { distributor: 'lunar', items: lunarSheet });
   assert.deepEqual(plan.takeovers.map((i) => i.sku), ['0726DC0265', '0726DC0300']);
-  assert.deepEqual(plan.duplicates.map((i) => i.sku), ['0726IM0001'], 'a non-DC title stays with PRH');
+  assert.deepEqual(plan.listings.map((i) => i.sku), ['0726IM0001'], 'a non-DC title stays with PRH, and Lunar lists it too');
+  assert.deepEqual(plan.duplicates, []);
   assert.equal('upc' in plan.takeovers[1], false, "a UPC another title holds isn't taken over");
 
   const sb = fakeClient(rows);
@@ -239,10 +244,219 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.equal(takesOver('lunar', { publisher: 'DCW' }, { distributor: 'prh', publisher: 'DCW' }), false);
 }
 
-// A new title whose UPC another title holds is left out, and named for Import → Left Out.
-plan = await planImport(fakeClient(stored()), { distributor: 'prh', items: [sheet('NEW', '100', { issue_number: '1' }), { sku: 'BOOK', isbn: '978', title: 'Book' }] });
+// A book another distributor already brought in becomes a second listing on that title, not a duplicate.
+{
+  const rows = [
+    { id: 7, distributor: 'lunar', sku: 'L7', upc: null, isbn: '9781111111111', title: 'Ms. Marvel TP', publisher: 'Marvel', cover_url: 'c' },
+    { id: 8, distributor: 'prh', sku: 'P8', upc: '555', isbn: null, title: 'X-Men United #10', publisher: 'Marvel', cover_url: 'c' },
+    { id: 9, distributor: 'prh', sku: '9782222222222', upc: null, isbn: '9782222222222', title: 'DC Book', publisher: 'DC', cover_url: 'c' },
+    { id: 20, distributor: 'lunar', sku: 'L20', upc: '700', isbn: null, title: 'Other lunar', publisher: 'Marvel', cover_url: 'c' },
+    { id: 21, distributor: 'prh', sku: 'P21', upc: null, isbn: '9783333333333', title: 'Other prh', publisher: 'Marvel', cover_url: 'c' },
+  ];
+  const today = '2026-12-12';
+  const prh = (extra) => ({ sku: '9781111111111', isbn: '9781111111111', title: 'Ms. Marvel', publisher: 'Marvel', price: 24.99, release_date: '2027-01-05', foc_date: '2026-12-20', ...extra });
+  let plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [prh()] });
+  assert.equal(plan.listings.length, 1);
+  assert.equal(plan.listings[0].existingTitle.id, 7);
+  assert.equal(plan.duplicates.length, 0);
+  assert.equal(plan.fresh.length, 0);
+
+  let sb = fakeClient(rows);
+  let r = await applyImport(sb, { distributor: 'prh', items: [prh()], skipped: [] }, { today, fetchRemote: async () => { throw new Error('no covers for listings'); } });
+  assert.equal(sb.listings.length, 1);
+  assert.deepEqual(sb.listings[0].opts, { onConflict: 'distributor,stock_code' });
+  assert.deepEqual(sb.listings[0].batch, [{ item_id: 7, distributor: 'prh', stock_code: '9781111111111', price_usd: 24.99, foc_date: '2026-12-20', on_sale_date: '2027-01-05', last_seen_on: today }]);
+  assert.equal(sb.inserts.length + sb.upserts.length + sb.updates.length, 0, 'items are never written for a listing');
+  assert.equal(r.listed, 1);
+  assert.equal(r.added, 0);
+  assert.equal(r.duplicates, 0);
+  assert.deepEqual(r.listedTitles, ['9781111111111 Ms. Marvel (on LUNAR title)']);
+
+  // A title staff added by hand (distributor 'other') reads as that, not as "OTHER title".
+  {
+    const byHand = rows.map((r) => (r.id === 7 ? { ...r, distributor: 'other' } : r));
+    const rh = await applyImport(fakeClient(byHand), { distributor: 'prh', items: [prh()], skipped: [] }, { today, fetchRemote: async () => null });
+    assert.deepEqual(rh.listedTitles, ['9781111111111 Ms. Marvel (on a title added by hand)']);
+  }
+
+  // A second sheet row with the same ISBN is not inserted as a new title.
+  plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [prh(), prh({ sku: 'COPY' })] });
+  assert.deepEqual([plan.listings.length, plan.fresh.length, plan.duplicates.map((i) => i.sku)], [1, 0, ['COPY']]);
+
+  // The same distributor's own title holding the UPC (X-Men variants) stays a duplicate, whichever code it holds.
+  plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [{ sku: 'XV', upc: '555', title: 'X-Men United #10 variant', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.map((i) => i.sku)], [0, ['XV']]);
+  sb = fakeClient(rows);
+  await applyImport(sb, { distributor: 'prh', items: [{ sku: 'XV', upc: '555', title: 'X-Men United #10 variant', publisher: 'Marvel' }], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(sb.listings.length, 0);
+  // UPC on another distributor's title but ISBN on a same-distributor one: still a duplicate.
+  plan = await planImport(fakeClient(rows), { distributor: 'prh', items: [{ sku: 'MIX', upc: '700', isbn: '9783333333333', title: 'Mixed', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.length], [0, 1]);
+  // Both on other-distributor stored titles: the UPC's holder is preferred.
+  plan = await planImport(fakeClient([...rows, { id: 30, distributor: 'lunar', sku: 'L30', isbn: '9784444444444', title: 'ISBN holder', cover_url: 'c' }]), { distributor: 'prh', items: [{ sku: 'TWO', upc: '700', isbn: '9784444444444', title: 'Two', publisher: 'Marvel' }] });
+  assert.deepEqual(plan.listings.map((i) => i.existingTitle.id), [20]);
+
+  // Lunar DC row whose ISBN is on a stored PRH DC title is a takeover.
+  plan = await planImport(fakeClient(rows), { distributor: 'lunar', items: [{ sku: 'DCL', isbn: '9782222222222', title: 'DC Book', publisher: 'DC' }] });
+  assert.deepEqual([plan.takeovers.length, plan.listings.length, plan.duplicates.length], [1, 0, 0]);
+
+  // A generic sheet (distributor 'other') never adds a listing: its codes are made up. It stays a duplicate.
+  plan = await planImport(fakeClient(rows), { distributor: 'other', items: [{ sku: 'GEN1', upc: '700', title: 'Other lunar', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.length], [0, 1]);
+  sb = fakeClient(rows);
+  r = await applyImport(sb, { distributor: 'other', items: [{ sku: 'GEN1', upc: '700', title: 'Other lunar', publisher: 'Marvel' }], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.deepEqual([sb.listings.length, r.listed, r.duplicates], [0, 0, 1]);
+  // A Lunar row whose UPC is on a stored 'other' title is still a listing on it.
+  plan = await planImport(fakeClient([...rows, { id: 40, distributor: 'other', sku: 'O40', upc: '800', title: 'Sheet title', publisher: 'Marvel', cover_url: 'c' }]), { distributor: 'lunar', items: [{ sku: 'L800', upc: '800', title: 'Sheet title', publisher: 'Marvel' }] });
+  assert.deepEqual([plan.listings.length, plan.duplicates.length], [1, 0]);
+
+  // A row without a date is upserted without that key, so the stored one isn't blanked.
+  sb = fakeClient(rows);
+  r = await applyImport(sb, { distributor: 'prh', items: [prh(), prh({ sku: '9783333333330', isbn: undefined, upc: '700', foc_date: undefined, price: undefined })], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(r.listed, 2);
+  const [withDate, without] = sb.listings.flatMap((l) => l.batch).sort((a) => (a.foc_date ? -1 : 1));
+  assert.equal(withDate.foc_date, '2026-12-20');
+  assert.equal('foc_date' in without, false);
+  assert.equal('price_usd' in without, false);
+  assert.equal(without.on_sale_date, '2027-01-05');
+
+  // Full title, order date and status come along when the parser has them.
+  sb = fakeClient(rows);
+  await applyImport(sb, { distributor: 'prh', items: [prh({ full_title: 'Ms. Marvel TP', initial_order_date: '2026-12-01', sales_status_code: 'ACT' })], skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(sb.listings[0].batch[0].full_title, 'Ms. Marvel TP');
+  assert.equal(sb.listings[0].batch[0].initial_order_date, '2026-12-01');
+  assert.equal(sb.listings[0].batch[0].sales_status_code, 'ACT');
+
+  // A blank price or cutoff cell (null, not undefined) is a sheet that doesn't know: the stored listing keeps its values.
+  {
+    const head = ['ProductCode', 'Title', 'RetailCost', 'Publisher', 'Description', 'FinalOrderCutoff', 'InstoreDate', 'UPC', 'ISBN', 'Writer', 'Artist', 'CoverArtist', 'Mature', 'Adult'];
+    const sheetRows = parseSheet([head, ['0127MV001', 'MS MARVEL TP', '', 'Marvel', '', '', '2027-01-20', '', '9781111111111', '', '', '', '', '']], { today: '2026-12-12' });
+    assert.equal(sheetRows.items[0].price ?? null, null);
+    // The sheet's distributor is Lunar, so make the stored title PRH's.
+    const prhRows = rows.map((r) => (r.id === 7 ? { ...r, distributor: 'prh' } : r));
+    const sb3 = fakeClient(prhRows);
+    const r3 = await applyImport(sb3, sheetRows, { today, fetchRemote: async () => null });
+    assert.equal(r3.listed, 1);
+    const row = sb3.listings[0].batch[0];
+    for (const k of ['price_usd', 'foc_date', 'initial_order_date', 'sales_status_code']) assert.equal(k in row, false, `${k} not sent`);
+    assert.equal(row.full_title, 'MS MARVEL TP', "the sheet's own wording comes along now that parsers send it");
+    assert.equal(row.on_sale_date, '2027-01-20');
+  }
+
+  // Two stored titles sharing an ISBN: the answer doesn't depend on the order the database returns them.
+  for (const order of [[1, 2], [2, 1]]) {
+    const pair = [
+      { id: 1, distributor: 'lunar', sku: 'A1', isbn: '9785555555555', title: 'A', publisher: 'Marvel', cover_url: 'c' },
+      { id: 2, distributor: 'prh', sku: 'B2', isbn: '9785555555555', title: 'B', publisher: 'Marvel', cover_url: 'c' },
+    ];
+    const ordered = order.map((id) => pair.find((r) => r.id === id));
+    const row = { sku: 'N1', isbn: '9785555555555', title: 'N', publisher: 'Marvel' };
+    let p = await planImport(fakeClient(ordered), { distributor: 'prh', items: [row] });
+    assert.deepEqual([p.listings.length, p.duplicates.length], [0, 1], `same distributor holds it (${order})`);
+    p = await planImport(fakeClient(ordered), { distributor: 'lunar', items: [row] });
+    assert.deepEqual([p.listings.length, p.duplicates.length], [0, 1], `same distributor holds it (${order})`);
+    p = await planImport(fakeClient(ordered.map((r) => ({ ...r, distributor: r.id === 1 ? 'lunar' : 'funko' }))), { distributor: 'prh', items: [row] });
+    assert.deepEqual(p.listings.map((i) => i.existingTitle.id), [1], `lowest id wins (${order})`);
+  }
+
+  // A listing downloads no cover, even for a row that has one in its sheet.
+  {
+    let fetched = 0;
+    const sb4 = fakeClient(rows);
+    const r4 = await applyImport(sb4, { distributor: 'prh', items: [prh({ cover: { url: 'https://img.test/c.jpg' } })], skipped: [] }, { today, fetchRemote: async () => (fetched++, null) });
+    assert.equal(r4.listed, 1);
+    assert.deepEqual([fetched, r4.coverErrors.length, r4.coversMissing], [0, 0, 0]);
+  }
+
+  // Listings are written in batches of 100.
+  const lunarTitles = Array.from({ length: 250 }, (_, n) => ({ id: 100 + n, distributor: 'lunar', sku: `LU${n}`, upc: `9${n}`, title: `T${n}`, publisher: 'Marvel', cover_url: 'c' }));
+  sb = fakeClient(lunarTitles);
+  r = await applyImport(sb, { distributor: 'prh', items: lunarTitles.map((t, n) => ({ sku: `PR${n}`, upc: t.upc, title: t.title, publisher: 'Marvel' })), skipped: [] }, { today, fetchRemote: async () => null });
+  assert.equal(r.listed, 250);
+  assert.deepEqual(sb.listings.map((l) => l.batch.length), [100, 100, 50]);
+}
+
+// recordListings sends the sheet's facts to record_listings, 500 at a time.
+{
+  const sb = fakeClient([]);
+  const n = await recordListings(sb, 'lunar', Array.from({ length: 1200 }, (_, i) => ({ sku: `L${i}` })), '2026-12-12');
+  assert.equal(n, 1200);
+  assert.equal(sb.rpcs.length, 3);
+  assert.deepEqual(sb.rpcs[0].args.p_distributor, 'lunar');
+  assert.deepEqual(sb.rpcs[0].args.p_on, '2026-12-12');
+  assert.deepEqual(sb.rpcs.map((c) => c.args.p_rows.length), [500, 500, 200]);
+  const one = fakeClient([]);
+  await recordListings(one, 'lunar', [{ sku: 'L1', full_title: 'X #1', price: 3 }], '2026-12-12');
+  assert.deepEqual(one.rpcs[0].args.p_rows, [{ stock_code: 'L1', full_title: 'X #1' }]);
+  const failing = { rpc: async () => ({ data: null, error: { message: 'boom' } }) };
+  await assert.rejects(() => recordListings(failing, 'lunar', [{ sku: 'L1' }], '2026-12-12'), /boom/);
+}
+
+// A new title whose UPC another title under the same distributor holds is left out, and named for Import → Left Out.
+plan = await planImport(fakeClient(stored()), { distributor: 'lunar', items: [sheet('NEW', '100', { issue_number: '1' }), { sku: 'BOOK', isbn: '978', title: 'Book' }] });
 assert.equal(plan.duplicates.length, 1);
 assert.deepEqual(duplicateTitle(plan.duplicates[0]), { sku: 'NEW', title: 'NEW #1', on: 'Christmas Special #1 CVR A', code: 'UPC 100' });
 assert.equal(duplicateTitle({ sku: 'B', title: 'Book', isbn: '978', existingTitle: { title: 'Book (Hardcover)', isbn: '978' } }).code, 'ISBN 978');
+
+// COMET facts: a stored title that already has one and a sheet that has none is unchanged; one that lacks it and a
+// sheet that has it is refreshed, with the fact in the write. Listing-only fields never reach an items write.
+{
+  const have = () => [{ id: 5, distributor: 'lunar', sku: 'P1', title: 'P1', cover_url: 'c', page_count: 32, adult: false, max_issue: 4, series_type: 'Limited Series', initial_order_date: null }];
+  const same = await withoutUnchanged(fakeClient(have()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1' }] });
+  assert.equal(same.unchanged, 1);
+  assert.equal(same.items.length, 0, 'no page_count in the sheet: nothing to change');
+  const equal = await withoutUnchanged(fakeClient(have()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1', page_count: 32, adult: false, max_issue: 4, series_type: 'Limited Series', full_title: 'P1 #1 (OF 4)', initial_order_date: '2026-10-22' }] });
+  assert.equal(equal.unchanged, 1, 'listing-only fields and equal facts are not changes');
+  const differs = await withoutUnchanged(fakeClient(have()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1', page_count: 40 }] });
+  assert.equal(differs.unchanged, 0);
+  const lacking = () => [{ id: 5, distributor: 'lunar', sku: 'P1', title: 'P1', cover_url: 'c', page_count: null }];
+  const need = await withoutUnchanged(fakeClient(lacking()), { distributor: 'lunar', items: [{ sku: 'P1', title: 'P1', page_count: 32 }] });
+  assert.equal(need.unchanged, 0);
+  const sbF = fakeClient(lacking());
+  await applyImport(sbF, { distributor: 'lunar', skipped: [], items: [{ sku: 'P1', title: 'P1', page_count: 32, full_title: 'P1 #1', initial_order_date: '2026-10-22', sales_status_code: 'IP' }] }, { today: '2026-11-06' });
+  assert.equal(sbF.upserts.length, 1);
+  assert.equal(sbF.upserts[0].page_count, 32);
+  const sbN = fakeClient([]);
+  await applyImport(sbN, { distributor: 'lunar', skipped: [], items: [{ sku: 'N1', title: 'N1', page_count: 32, adult: false, full_title: 'N1 #1', initial_order_date: '2026-10-22', sales_status_code: 'IP' }] }, { today: '2026-11-06' });
+  assert.equal(sbN.inserts[0].page_count, 32);
+  assert.equal(sbN.inserts[0].media_rating, null, 'a new title with no value gets NULL');
+  const writes = [...sbF.upserts, ...sbF.updates, ...sbN.inserts];
+  for (const w of writes) for (const k of ['full_title', 'initial_order_date', 'sales_status_code']) assert.equal(k in w, false, `items write has no ${k}`);
+}
+
+// Wording that differs only in case, spacing or dash spacing is not a change for publisher_name, imprint_name, media_rating.
+{
+  const have = [{ id: 5, distributor: 'lunar', sku: 'W1', title: 'W1', cover_url: 'c', publisher_name: 'DC Comics', imprint_name: 'Vertigo', media_rating: 'MG-Middle Grade' }];
+  const run = (item) => withoutUnchanged(fakeClient(have), { distributor: 'lunar', items: [{ sku: 'W1', title: 'W1', ...item }] });
+  assert.equal((await run({ publisher_name: 'DC COMICS', imprint_name: ' vertigo ', media_rating: 'MG - MIDDLE GRADE' })).unchanged, 1);
+  assert.equal((await run({ publisher_name: 'DC Entertainment' })).unchanged, 0, 'a really different name is a change');
+  assert.equal((await run({ title: 'w1' })).unchanged, 0, 'other fields still compare exactly');
+  const lacking = [{ ...have[0], publisher_name: null }];
+  assert.equal((await withoutUnchanged(fakeClient(lacking), { distributor: 'lunar', items: [{ sku: 'W1', title: 'W1', publisher_name: 'DC Comics' }] })).unchanged, 0, 'a stored null against a value is a change');
+  const sbW = fakeClient(have);
+  await applyImport(sbW, { distributor: 'lunar', skipped: [], items: [{ sku: 'W1', title: 'W1', publisher_name: 'DC Entertainment' }] }, { today: '2026-11-06' });
+  assert.equal(sbW.upserts[0].publisher_name, 'DC Entertainment', 'stored as written');
+}
+
+// A blank Description or creator cell on a Lunar row means "no value", not "clear it": the hourly PRH update may have
+// filled them on a title PRH also lists, and a Lunar import must not wipe them again. A real value still updates.
+{
+  const head = ['ProductCode', 'Title', 'RetailCost', 'Publisher', 'Description', 'FinalOrderCutoff', 'InstoreDate', 'UPC', 'ISBN', 'Writer', 'Artist', 'CoverArtist', 'Mature', 'Adult'];
+  const stored = [{ id: 9, distributor: 'lunar', sku: 'BL1', title: 'BLANK TEST', issue_number: null, variant: null, publisher: null, price: null, foc_date: null, release_date: null, upc: null, isbn: null, mature: false, cover_url: 'c', description: 'Kept text', creators: 'Ann Artist' }];
+  const sheet = (desc, w, a) => parseSheet([head, ['BL1', 'BLANK TEST', '', '', desc, '', '', '', '', w, a, '', '', '']], { today: '2026-12-12' });
+  const blank = sheet('', '', '');
+  assert.equal(blank.items[0].description, undefined);
+  assert.equal(blank.items[0].creators, undefined);
+  const r = await withoutUnchanged(fakeClient(stored), blank);
+  assert.equal(r.unchanged, 1, 'a blank description and creators leave the stored title unchanged');
+  const sbB = fakeClient(stored);
+  await applyImport(sbB, { ...blank, skipped: [] }, { today: '2026-12-12' });
+  for (const w of [...sbB.upserts, ...sbB.updates]) for (const k of ['description', 'creators']) assert.equal(k in w, false, `${k} not written`);
+  const real = await withoutUnchanged(fakeClient(stored), sheet('<p>New text</p>', 'Joe Writer', 'Ann Artist'));
+  assert.equal(real.items.some((i) => !i.coverOnly), true, 'a real description still updates the title');
+  const sbN = fakeClient([]);
+  await applyImport(sbN, { ...blank, skipped: [] }, { today: '2026-12-12' });
+  assert.deepEqual([sbN.inserts[0].description, sbN.inserts[0].creators], [null, null], 'a new title with blank cells stores null');
+}
 
 console.log('import apply tests passed');

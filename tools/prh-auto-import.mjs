@@ -50,7 +50,8 @@ export async function fetchRecords(ranges, key, fetchJson) {
 /** The line for Import → Recent Runs. */
 export function summary(r) {
   const parts = [`${r.added} added`, `${r.updated} refreshed`, `${r.unchanged ?? 0} unchanged`, `${r.skipped} skipped`];
-  if (r.duplicates) parts.push(`${r.duplicates} already in from another sheet`);
+  if (r.listed) parts.push(`${r.listed} listed on another distributor's title`);
+  if (r.duplicates) parts.push(`${r.duplicates} left out (UPC or ISBN already on another title)`);
   if (r.upcClashes?.length) parts.push(`${r.upcClashes.length} kept their UPC (the sheet's is on another title)`);
   if (r.covers) parts.push(`${r.covers} covers`);
   if (r.coversMissing) parts.push(`${r.coversMissing} without a cover yet`);
@@ -96,12 +97,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       return { status: res.status, body: res.status === 200 ? await res.json() : (await res.body?.cancel(), null) };
     });
-    const { withoutUnchanged, planImport, applyImport } = await import('../js/import/apply.js');
-    const parsed = await withoutUnchanged(sb, parsePrhApi(records, { exclusions: await exclusions(sb) }));
+    const { withoutUnchanged, planImport, applyImport, recordListings } = await import('../js/import/apply.js');
+    const everything = parsePrhApi(records, { exclusions: await exclusions(sb) }); // the full list, for the listings
+    const parsed = await withoutUnchanged(sb, everything);
     console.log(`${records.length} PRH titles on sale ${today} to ${plusDays(today, WEEKS * 7 - 1)}: ${parsed.items.length} to import, ${parsed.unchanged} unchanged, ${parsed.skipped.length} skipped`);
     if (dryRun) {
       const plan = await planImport(sb, parsed);
-      console.log(`Dry run: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${plan.duplicates.length} already in from another sheet.`);
+      console.log(`Dry run: ${plan.fresh.length} new, ${plan.known.filter((i) => !i.coverOnly).length} to refresh, ${plan.duplicates.length} left out (UPC or ISBN already on another title)${plan.listings.length ? `, ${plan.listings.length} to list on another distributor's title` : ''}.`);
       process.exit(0);
     }
     const result = await applyImport(sb, parsed, {
@@ -112,15 +114,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       putMedia: r2PutMedia(shop),
       onProgress: () => {},
     });
-    const { duplicateTitles, ...counts } = result;
+    // Every parsed record (not just what changed) tells the catalog what PRH listed today; a failure fails the run.
+    // (Held back until Left Out is saved: the titles are in even if this fails.)
+    const listError = await recordListings(sb, 'prh', everything.items, today).then(() => null, (err) => err);
+    const { duplicateTitles, listedTitles, ...counts } = result;
+    listedTitles.slice(0, 20).forEach((t) => console.log(`  listed: ${t}`));
     const message = summary({ ...counts, unchanged: parsed.unchanged });
     console.log(`✓ ${message}`);
     result.coverErrors.slice(0, 20).forEach((e) => console.log(`  cover: ${e}`));
-    // Import → Left Out: what this run skipped, and what was already in from another sheet.
+    // Import → Left Out: what this run skipped, and the duplicates left out (UPC or ISBN already on another title).
     const leftOutList = leftOutRows(parsed, duplicateTitles);
     const leftOut = await saveLeftOut(sb, 'prh', leftOutList);
     if (leftOut != null) console.log(`  ${leftOut} titles listed in Import → Left Out`);
     await emailLeftOut(sb, { mail: leftOutEmail({ source: 'prh', date: today, summary: message, rows: leftOutList }), sentBy: 'Automatic PRH import' });
+    if (listError) throw listError;
     await logRun(sb, { job: 'prh_import', title: 'Automatic PRH import', ok: true, message, detail: { ...counts, coverErrors: counts.coverErrors.slice(0, 50) } });
   } catch (err) {
     const message = scrub(err.message);

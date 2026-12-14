@@ -6,11 +6,12 @@
 //
 // Secrets: CRON_SECRET; PRH_API_KEY (set on the catalog only; without it this does nothing, so every other shop
 // skips it). What changes on a title is in rules.js; which titles are looked up, and how often, in
-// public.prh_sync_batch() (20270220000000_prh_sync.sql).
+// public.prh_sync_titles() (20270430000000_prh_sync_listings.sql; the older prh_sync_batch in
+// 20270220000000_prh_sync.sql stays, PRH's own titles only). A title another distributor owns that PRH also lists gets PRH's dates and price on its PRH listing instead of on the title.
 // Deploy with:  supabase functions deploy prh-sync --no-verify-jwt   (supabase/config.toml has it)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { lookup, changes, summary } from './rules.js';
+import { lookup, changes, splitPatch, summary } from './rules.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -26,7 +27,7 @@ Deno.serve(async (req) => {
   const key = Deno.env.get('PRH_API_KEY');
   if (!key) return json(200, { skipped: 'no PRH_API_KEY' });
 
-  const { data: items, error } = await db.rpc('prh_sync_batch', { p_limit: BATCH });
+  const { data: items, error } = await db.rpc('prh_sync_titles', { p_limit: BATCH });
   if (error) return json(500, { error: error.message });
 
   const started = Date.now();
@@ -49,8 +50,20 @@ Deno.serve(async (req) => {
         else {
           const patch = changes(item, found.record, found.content);
           if (Object.keys(patch).length) {
-            const { error: e } = await db.from('items').update(patch).eq('id', item.id);
-            if (e) throw new Error(e.message);
+            const { item: itemPatch, listing } = splitPatch(patch, item.title_is_prh);
+            if (Object.keys(itemPatch).length) {
+              let q = db.from('items').update(itemPatch).eq('id', item.id);
+              if (item.title_is_prh) q = q.eq('distributor', 'prh'); // not if Lunar took the title over meanwhile
+              const { error: e } = await q;
+              if (e) throw new Error(e.message);
+            }
+            if (Object.keys(listing).length) {
+              // A title can have two PRH listings: only the one looked up (by its code) is written.
+              const { error: e } = await db.from('item_listings').update(listing)
+                .eq('item_id', item.id).eq('distributor', 'prh').eq('stock_code', item.isbn ?? item.upc)
+                .is('withdrawn_on', null);
+              if (e) throw new Error(e.message);
+            }
             totals.updated++;
             if (patch.description) totals.descriptions++;
           }

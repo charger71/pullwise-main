@@ -1,0 +1,59 @@
+-- TAKE THE LISTING TRIGGERS OUT (distributor listings, step 1).
+-- Not a migration: nothing runs this folder, so no deploy touches it. Use it only if a listing trigger is breaking
+-- something in the shops (titles will not save, an import stops, an order cannot be marked sent).
+--
+-- WHAT IT DOES
+--   Drops three triggers and nothing else: no table, column, function or row is removed.
+--     items_mirror_listing               on public.items                  (20270428000000_item_listings.sql)
+--     order_submission_lines_stock_code  on public.order_submission_lines (20270429000000_sent_line_codes.sql)
+--     catalog_sync_state_restart         on public.catalog_sync_state     (20270501000000_catalog_apply_listings.sql)
+--   Safe to run twice (drop trigger if exists).
+--
+-- WHAT KEEPS WORKING
+--   Ordering, the storefront and exports (they still read items.distributor and items.sku), title saves, the
+--   importers, and the hourly catalog copy to the shops. Listings that exist stay and keep being copied. Importers and
+--   the PRH update still write the listings they record themselves; those are functions, not these triggers: they keep
+--   writing listings for titles that have one, and an importer still adds a second distributor's listing to a title.
+--   A NEW title's own listing waits for the refill (below).
+-- WHAT STOPS
+--   - A title saved, added or imported no longer gets a listing, and a changed price or date no longer reaches its
+--     listing.
+--   - An order line marked sent no longer records the title's code (its stock_code stays null).
+--   - A restore from backup no longer clears orphaned listings, restarts the listings copy or refills listings.
+--     WARNING: a Replace restore with tools/restore.mjs while the triggers are out leaves listings whose title is
+--     gone, and a new title could inherit one. Before the refill, clean them up:
+--       delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
+--
+-- item_listings_touch (on item_listings) is NOT dropped on purpose: it only runs when a listing is written, so it
+-- cannot stop a title, import or order, and shops rely on the updated_at it keeps (the catalog copy follows it).
+--
+-- HOW TO SHIP IT
+--   Copy this file into supabase/migrations/ under the next free 14-digit version (newer than the newest file there),
+--   for example 20270601000000_listing_triggers_off.sql, and merge. The deploy runs it on the canary first, then
+--   every shop. It must pass tools/check-migrations.js (it does: it touches no pages, faqs or settings).
+--
+-- HOW TO GO BACK (once the bug is fixed)
+--   Merge a new migration, under a newer version, with these three statements, then the cleanup, the refill and the catch-up:
+--
+--     create trigger items_mirror_listing after insert or update of distributor, sku, price, retail_price, foc_date, release_date on public.items
+--       for each row execute function public.items_mirror_listing();
+--     create trigger order_submission_lines_stock_code before insert on public.order_submission_lines
+--       for each row execute function public.order_submission_lines_stock_code();
+--     create trigger catalog_sync_state_restart before update of cursor_at on public.catalog_sync_state
+--       for each row when (new.cursor_at is null) execute function public.catalog_sync_state_restart();
+--     delete from public.item_listings l where not exists (select 1 from public.items i where i.id = l.item_id);
+--     select public.fill_item_listings();
+--     update public.item_listings l set price_usd = i.retail_price, foc_date = i.foc_date, on_sale_date = i.release_date
+--       from public.items i
+--       where i.id = l.item_id and i.distributor = l.distributor and i.sku = l.stock_code
+--         and (l.price_usd, l.foc_date, l.on_sale_date) is distinct from (i.retail_price, i.foc_date, i.release_date);
+--
+--   (Fix the function the trigger runs in that same migration, with create or replace function.)
+--   The refill gives every title with a distributor and code the listing it missed. The last statement brings listings
+--   that already existed up to their title's price and dates: without it they would stay behind, because the imports
+--   leave unchanged titles alone. Codes on order lines marked sent while the trigger was out do NOT come back (they stay
+--   null).
+
+drop trigger if exists items_mirror_listing on public.items;
+drop trigger if exists order_submission_lines_stock_code on public.order_submission_lines;
+drop trigger if exists catalog_sync_state_restart on public.catalog_sync_state;

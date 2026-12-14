@@ -42,6 +42,9 @@ assert.equal(summary([
 assert.equal(summary([{ sheet: 'FOC Nov 23', added: 3, updated: 0, unchanged: 10, skipped: 1, switched: 2 }]),
   'Lunar, 1 of 1 sheets: 3 added, 0 refreshed, 10 unchanged, 1 skipped, 2 DC titles switched from PRH');
 
+assert.equal(summary([{ sheet: 'FOC Nov 23', added: 3, updated: 0, unchanged: 10, skipped: 1, listed: 4 }, { sheet: 'FOC Nov 30', added: 0, updated: 0, unchanged: 0, skipped: 0, listed: 1 }]),
+  "Lunar, 2 of 2 sheets: 3 added, 0 refreshed, 10 unchanged, 1 skipped, 5 listed on another distributor's title");
+
 // Many sheets not out yet (most of a year far out): a count, not every name
 assert.equal(summary([{ sheet: 'FOC Nov 23', added: 1, updated: 0, unchanged: 0, skipped: 0 }, ...['A', 'B', 'C', 'D'].map((sheet) => ({ sheet, missing: true }))]),
   'Lunar, 1 of 5 sheets: 1 added, 0 refreshed, 0 unchanged, 0 skipped. not out yet: 4 sheets');

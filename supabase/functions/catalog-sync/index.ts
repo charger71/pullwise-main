@@ -1,5 +1,5 @@
-// Master catalog sync: copies new and changed titles, and the Series and Artists lists, from the catalog project
-// into this shop.
+// Master catalog sync: copies new and changed titles, the Series and Artists lists, and each title's distributor
+// listings, from the catalog project into this shop.
 //
 //   POST  x-cron-secret: <CRON_SECRET>      the hourly tick (public.catalog_sync_tick)
 //         body { "manual": true }            Titles → Sync now (public.staff_catalog_sync_now)
@@ -7,11 +7,13 @@
 // Secrets: CRON_SECRET; CATALOG_URL and CATALOG_ANON_KEY (set for every shop except the catalog itself; without them
 // this does nothing, except record the mistake for Sync now). Reads the catalog's public titles and lists with its anon key, so it can
 // never change the catalog. The rules for what changes in the shop are in public.catalog_apply() (titles) and
-// catalog_apply_series / _series_merges / _artists / _artist_renames (20270204000000_catalog_sync_lists.sql).
+// catalog_apply_series / _series_merges / _artists / _artist_renames (20270204000000_catalog_sync_lists.sql) and
+// catalog_apply_listings (20270501000000_catalog_apply_listings.sql). The listings are read again from the start once
+// a week, so a listing passed over (hidden title, failed copy, distributor not registered yet) comes back then.
 // Deploy with:  supabase functions deploy catalog-sync --no-verify-jwt   (supabase/config.toml has it)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { runSync, summaryAll, STREAMS, LISTS } from './sync.js';
+import { runSync, runLists, summaryAll, STREAMS } from './sync.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -65,24 +67,12 @@ Deno.serve(async (req) => {
       saveCursor: ({ at, id }: { at: string; id: number }) => saveState({ cursor_at: at, cursor_id: id }),
     });
     const cursors = { ...(state.list_cursors ?? {}) };
-    const lists: Record<string, Awaited<ReturnType<typeof runSync>> | null> = {};
-    for (const name of LISTS) {
-      const left = BUDGET_MS - (Date.now() - started);
-      if (left <= 0) {
-        lists[name] = null;
-        continue;
-      }
-      const stream = STREAMS[name as keyof typeof STREAMS];
-      lists[name] = await runSync({ catalogUrl, cursor: cursors[name] ?? null, budgetMs: left, stream }, {
-        now: () => Date.now(),
-        fetchPage,
-        apply: applyWith(stream.rpc),
-        saveCursor: async (c: { at: string; id: string }) => {
-          cursors[name] = c;
-          await saveState({ list_cursors: cursors });
-        },
-      });
-    }
+    const lists = await runLists({ catalogUrl, cursors, titlesDone: totals.done, startedAt: started, budgetMs: BUDGET_MS }, {
+      now: () => Date.now(),
+      fetchPage,
+      apply: applyWith,
+      saveCursors: (c: Record<string, unknown>) => saveState({ list_cursors: c }),
+    });
     const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0);
     await db.from('catalog_sync_state').update({
       last_run_at: now, last_ok_at: now, last_error: totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? null,

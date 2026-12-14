@@ -67,3 +67,27 @@ assert.deepEqual(week.skipped.map((s) => s.reason), ['Incentive / ratio variant'
 assert.equal(week.items.some((i) => i.title.includes('Murder')), false, 'prose PRH also distributes is left out');
 
 console.log('prh api tests passed');
+
+// COMET facts from the API record
+{
+  const f = prhApiItem({
+    isbnStr: '75960621436500421', title: 'SPIDER-MAN #4', format: { code: 'CB' }, pages: 32, mediaRatingDesc: 'Rated T+', saleStatus: 'IP',
+    publisher: { description: 'Marvel' }, imprint: { description: 'Marvel Universe' }, seriesFrequency: { code: 'LM' },
+  }, null);
+  assert.equal(f.publisher, 'Marvel');
+  assert.equal(f.publisher_name, 'Marvel');
+  assert.equal(f.imprint_name, 'Marvel Universe');
+  assert.equal(f.series_type, 'Limited Series');
+  assert.equal(f.sales_status_code, 'IP');
+  assert.equal(f.page_count, 32);
+  assert.equal(f.media_rating, 'Rated T+');
+  assert.equal(f.primary_format_type, 'CB');
+  assert.equal(f.full_title, 'SPIDER-MAN #4');
+  const bare = prhApiItem({ title: 'X #1', format: { code: 'CB' }, pages: 0 }, null);
+  for (const k of ['publisher_name', 'page_count', 'media_rating', 'sales_status_code', 'series_frequency']) assert.equal(k in bare, false, k);
+  const book = prhApiItem({ title: 'Saga Vol 1', format: { code: 'TR' }, seriesFrequency: { code: 'MO' } }, null);
+  assert.equal('series_type' in book, false, 'series facts are for comics only');
+  assert.equal(book.primary_format_type, 'TR');
+}
+assert.equal(prhApiItem({ title: "BATMAN #1 previously FOC'd on 9/1/26" }, null).full_title, prhApiItem({ title: 'BATMAN #1' }, null).full_title);
+console.log('prh api comet facts ok');

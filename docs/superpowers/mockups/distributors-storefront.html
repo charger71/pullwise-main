@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mockup · Ask in store (storefront)</title>
+  <link rel="stylesheet" href="../../../css/site.css">
+  <style>
+    /* Mockup chrome only: not product CSS. */
+    body:has(.mk-step:target) .mk-step:not(:target), body:has(.mk-step:target) .mk-hide-on-target { display: none; }
+    .mk-wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+    .mk-label { display: inline-block; margin: 0 0 10px; padding: 2px 10px; border-radius: 999px; background: var(--accent, #f5b301); color: var(--on-accent, #111); font-weight: 700; font-size: .8rem; }
+    .mk-why { margin: 0 0 18px; opacity: .8; }
+    .mk-grid { display: grid; gap: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mk-ask { display: block; padding: 10px 12px; border: 1px dashed currentColor; border-radius: 8px; text-align: center; font-weight: 700; opacity: .85; }
+    .mk-ask small { display: block; font-weight: 400; opacity: .8; }
+    .mk-cap { margin: 8px 0 0; font-size: .85rem; opacity: .75; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="mk-wrap mk-step" id="step-6">
+    <span class="mk-label">Step 6 · What customers see</span>
+    <h1>Pre-Orders</h1>
+    <p class="mk-why">Three cards on the same page, for a shop that has turned Lunar off and chose “Show, ask in store”.</p>
+    <div class="mk-grid">
+      <div>
+        <article class="card">
+          <div class="card__media"><span class="cover cover--placeholder" aria-hidden="true">Image coming soon</span></div>
+          <div class="card__body">
+            <div class="card__info">
+              <div class="card__badges"><span class="badge badge--pre_order"><span aria-hidden="true">⏳</span> Pre-Order</span></div>
+              <h3 class="card__title"><button class="card__title-open" type="button">Night Sentinel Vol. 2 TP</button></h3>
+              <p class="card__meta">DC Comics · Out Jan 28 · $19.99</p>
+              <p class="foc"><span aria-hidden="true">⏱</span> Add by Mon, Jan 5</p>
+            </div>
+            <div class="card__actions"><div class="card__foot"><button class="btn btn--primary" type="button">Add to Pull List</button></div><button class="follow-open" type="button">+ Follow<span class="follow-open__more"> series / artist</span></button></div>
+          </div>
+        </article>
+        <p class="mk-cap">Lunar and PRH both carry it: orderable through PRH</p>
+      </div>
+      <div>
+        <article class="card">
+          <div class="card__media"><span class="cover cover--placeholder" aria-hidden="true">Image coming soon</span></div>
+          <div class="card__body">
+            <div class="card__info">
+              <div class="card__badges"><span class="badge badge--pre_order"><span aria-hidden="true">⏳</span> Pre-Order</span></div>
+              <h3 class="card__title"><button class="card__title-open" type="button">Starfall Rangers #4</button></h3>
+              <p class="card__variant">Cover A</p>
+              <p class="card__meta">Indie Press · Out Jan 14 · $3.99</p>
+            </div>
+            <div class="card__actions"><span class="mk-ask">Ask in store<small>We don’t order this online</small></span></div>
+          </div>
+        </article>
+        <p class="mk-cap">Lunar only, shop chose “Show, ask in store”</p>
+      </div>
+      <div>
+        <article class="card">
+          <div class="card__media"><span class="cover cover--placeholder" aria-hidden="true">Image coming soon</span></div>
+          <div class="card__body">
+            <div class="card__info">
+              <div class="card__badges"><span class="badge badge--pre_order"><span aria-hidden="true">⏳</span> Pre-Order</span></div>
+              <h3 class="card__title"><button class="card__title-open" type="button">Mirror Pact #12</button></h3>
+              <p class="card__meta">Marvel · Out Jan 21 · $4.99</p>
+              <p class="foc"><span aria-hidden="true">⏱</span> Add by Mon, Dec 29</p>
+            </div>
+            <div class="card__actions"><div class="card__foot"><button class="btn btn--primary" type="button">Add to Pull List</button></div><button class="follow-open" type="button">+ Follow<span class="follow-open__more"> series / artist</span></button></div>
+          </div>
+        </article>
+        <p class="mk-cap">PRH title: unchanged</p>
+      </div>
+    </div>
+    <p class="mk-why" style="margin-top:24px">With “Don’t show”, the middle card is simply left out of browsing, search and New This Wednesday.</p>
+  </main>
+</body>
+</html>
