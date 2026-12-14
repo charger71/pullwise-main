@@ -162,3 +162,14 @@ export const savedText = (moved) => (moved ? `Saved. ${moved.toLocaleString('en-
  * back, or a server in between gave up waiting (a timeout, a lost connection), and the save may have gone through.
  */
 export const refusedSave = (err) => /^(?!08)(?=.*\d)([0-9A-Z]{5}|PGRST\d+)$/.test(err?.code ?? '');
+
+/**
+ * What to do when a menu that saves at once changes. Arrow keys and typing change a closed menu one option at a time, so only
+ * a pick (a pointer, or the open menu) is saved straight away; anything else waits until the person is done.
+ * @param {{ value: string, saved: string, picked: boolean }} menu
+ * @returns {'save'|'hold'|'drop'}  drop: it is back on what is saved
+ */
+export const menuChange = ({ value, saved, picked }) => (value === saved ? 'drop' : picked ? 'save' : 'hold');
+
+/** What a key does to a change that waits: Enter saves it, Escape puts it back. Keys in an open menu are the menu's own. */
+export const menuKey = (key, { held, open }) => (held && !open && { Enter: 'save', Escape: 'drop' }[key]) || null;

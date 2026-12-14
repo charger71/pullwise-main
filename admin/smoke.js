@@ -114,6 +114,7 @@ const OPEN_MORE = {
     await new Promise((r) => setTimeout(r, 200));
     const menu = el.querySelector('[data-ctl="mode:prh"]');
     stage.hidden = false; // the dialog only opens while its tab shows
+    menu.dispatchEvent(new Event('pointerdown')); // picked with a pointer: a change made with keys waits
     menu.value = 'hide';
     menu.dispatchEvent(new Event('change'));
     await new Promise((r) => setTimeout(r, 200));

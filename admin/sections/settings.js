@@ -11,7 +11,7 @@ import { $, $$, esc, must, toast, setStatus, settingsField, formReaders, solidIc
 import { imageField } from '../images.js';
 import { capField, trustRowFrom, settingChange, DAY_FIELDS } from '../trust.js';
 import { holidayEditor } from '../holiday-hours.js';
-import { mountDistributors } from './settings-distributors.js';
+import { mountDistributors, changeWaiting } from './settings-distributors.js';
 import { LAYOUTS, layoutOf } from '../../js/layouts.js';
 import { setShopCloseDay, knownCloseDay, knownCloseTime } from '../../js/dates.js';
 
@@ -30,7 +30,7 @@ const TRUST_LOG_SHOW = 8;
 
 let dirty = false;
 let previewFaces; // <style> with the font preview's @font-face rules
-export const hasUnsavedChanges = () => dirty;
+export const hasUnsavedChanges = () => dirty || changeWaiting();
 
 export async function mount(el, { sb }) {
   dirty = false;
@@ -211,7 +211,7 @@ export async function mount(el, { sb }) {
     look: 'The logo, colors and fonts of the website. Text colors are checked so they stay readable. Press Save settings when you’re done.',
     online: 'Links to the shop’s social media, Google Analytics, live chat and any extra code for the footer. Press Save settings when you’re done.',
     stock: 'How pre-orders and stock work for customers, and the discount pull list customers get. Press Save settings when you’re done.',
-    distributors: 'Which distributors the shop orders from, what customers see for titles from the others, and where each publisher’s books come from. Each change saves as soon as you make it.',
+    distributors: 'Which distributors the shop orders from, what customers see for titles from the others, and where each publisher’s books come from. Each change saves as soon as you make it; a menu changed with the keyboard saves when you press Enter or leave it.',
     trust: 'Keeps the shop from ordering books for customers who don’t pick up, and for fake accounts. Customers never see any of this. Press Save settings when you’re done.',
   });
   setupTrustPane(form);

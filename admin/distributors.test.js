@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, changeText, distributorName, loadDistributors, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, storeOrderChoices } from './distributors.js';
+import { arrangeDistributors, changeText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -163,6 +163,23 @@ const used = (list) => keys(list.filter((d) => d.used));
   for (const code of ['P0001', '42501', '57014', '40P01', 'PGRST202']) assert.equal(refusedSave({ code }), true, code);
   // No answer from it: the save may have gone through
   for (const code of [undefined, null, '', '504', '08006', 'EPIPE', 'ECONNRESET']) assert.equal(refusedSave({ code }), false, String(code));
+}
+
+// A menu that saves at once: a pick from the open menu saves; keys on the closed one, passing options on the way, wait.
+{
+  assert.equal(menuChange({ value: 'prh', saved: 'default', picked: true }), 'save');
+  assert.equal(menuChange({ value: 'prh', saved: 'default', picked: false }), 'hold', 'by keys, or no telling how');
+  assert.equal(menuChange({ value: 'default', saved: 'default', picked: false }), 'drop', 'back on what is saved');
+  assert.equal(menuChange({ value: 'default', saved: 'default', picked: true }), 'drop');
+  assert.equal(menuChange({ value: '', saved: '', picked: true }), 'drop', 'the default mode is an empty value');
+
+  assert.equal(menuKey('Enter', { held: true, open: false }), 'save');
+  assert.equal(menuKey('Escape', { held: true, open: false }), 'drop');
+  for (const key of ['ArrowDown', 'Tab', 'p', ' ']) assert.equal(menuKey(key, { held: true, open: false }), null, key);
+  for (const key of ['Enter', 'Escape']) {
+    assert.equal(menuKey(key, { held: false, open: false }), null, `${key} with nothing waiting`);
+    assert.equal(menuKey(key, { held: true, open: true }), null, `${key} belongs to the open menu`);
+  }
 }
 
 console.log('distributors tests passed');

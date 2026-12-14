@@ -1,12 +1,16 @@
 // Shop Settings → Distributors: which distributors the shop orders from, in what order, and which publisher's books come from
-// which. Every control saves on its own (supabase/migrations/20270513000000_distributor_settings.sql); what is on screen is
+// which. Every control saves on its own, a menu changed with keys once the person is done with it (supabase/migrations/20270513000000_distributor_settings.sql); what is on screen is
 // always drawn from distributor_settings(), never from what was just picked. Owners only, as all of Shop Settings is.
 
 import { $, $$, esc, must, toast, setStatus, openDialog, friendlyError, fmtDateTime, uid, solidIcon } from '../lib.js';
-import { MODE_LABELS, modeOptions, publisherOptions, changeText, offSummary, savedText, refusedSave } from '../distributors.js';
+import { MODE_LABELS, menuChange, menuKey, modeOptions, publisherOptions, changeText, offSummary, savedText, refusedSave } from '../distributors.js';
 
 const LOG_PAGE = 50;
 let lastSave = Promise.resolve(); // leaving the screen and coming back mid-save waits for it, or the old settings would show
+let held = null; // { menu, finish }: the menu changed with keys and not saved yet. One at most: the next control used saves it first
+/** Is a change waiting? Shop Settings then asks before the screen is left. */
+export const changeWaiting = () => !!held?.menu.isConnected;
+const CAN_TELL_OPEN = CSS.supports('selector(:open)');
 const FORMATS = [['issues', 'Issues From'], ['trades', 'Trades From']];
 
 /** What customers get with this choice in a distributor's menu ('' is the default). A closed one is never ordered from. */
@@ -65,6 +69,7 @@ export function mountDistributors(pane, { sb }) {
   ];
 
   function draw() {
+    held = null;
     if (!s.enabled) {
       box.innerHTML = '<p>Distributor choices aren’t turned on for this shop yet. Contact Pullwise to turn them on.</p>';
       return;
@@ -130,7 +135,7 @@ export function mountDistributors(pane, { sb }) {
     const id = uid('dist-add');
     return `<div class="field mt-16"><label for="${id}">Add a Publisher</label><div class="dist-add">
         <select id="${id}" data-ctl="add"><option value="">Pick a publisher</option>${publishers.filter((p) => !shown.has(p.key)).map((p) => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select>
-        <button class="btn btn--add" type="button" data-add>${solidIcon('add', 18)} Add</button></div></div>`;
+        <button class="btn btn--add" type="button" data-add data-ctl="add-go">${solidIcon('add', 18)} Add</button></div></div>`;
   }
 
   // ---- Focus, waiting and errors --------------------------------------------------------------------------------------
@@ -158,10 +163,10 @@ export function mountDistributors(pane, { sb }) {
   // ---- Saving ---------------------------------------------------------------------------------------------------------
   /**
    * Save one change (`calls`: [function, arguments] pairs, one after another) and draw what the database says is saved.
-   * `ctls`: where focus goes after, the first one that is still there.
+   * `ctls`: where focus goes after, the first one that is still there; `next`: the control staff had moved on to, if any.
    */
-  const save = (ctls, calls) => (lastSave = saveNow(ctls, calls).catch((err) => console.error(err)));
-  async function saveNow(ctls, calls) {
+  const save = (ctls, calls, next) => (lastSave = saveNow(ctls, calls, next).catch((err) => console.error(err)));
+  async function saveNow(ctls, calls, next) {
     wait('Saving…');
     let moved = 0;
     let done = 0;
@@ -177,7 +182,8 @@ export function mountDistributors(pane, { sb }) {
     }
     draw();
     setStatus(status, savedText(moved), 'ok');
-    focusOn(ctls);
+    focusOn([next, ...ctls]);
+    if (!pane.offsetParent) toast(`Distributors: ${savedText(moved)}`); // on another tab or screen by now
   }
   /** Read the settings again whatever went wrong: a refusal can mean they changed, and after a timeout only this tells. */
   async function saveFailed(ctls, err, some) {
@@ -191,7 +197,7 @@ export function mountDistributors(pane, { sb }) {
     showError(ctls, 'No answer came back, so your change may or may not have been saved. This is what’s saved now. If your change isn’t here, wait a few seconds and check again.', { checkAgain: true });
   }
 
-  async function changeMode(d, choice) {
+  async function changeMode(d, choice, next) {
     const ctls = [`mode:${d.key}`];
     const effect = effectOf(d, choice);
     if (effect !== 'order' && effect !== d.mode) {
@@ -204,23 +210,87 @@ export function mountDistributors(pane, { sb }) {
       }
       setStatus(status, '');
       const picked = pane.offsetParent ? await askOff(d, effect, preview, s.distributors) : null; // left the tab: nothing is asked or changed
+      next = null; // the question took focus; it goes back to the menu
       if (!picked || picked === d.mode) {
         draw();
+        if (!pane.offsetParent) toast(`Distributors: ${d.name} was not changed.`, 'error');
         return focusOn(ctls);
       }
       if (picked !== effect) choice = picked;
     }
-    save(ctls, [['set_shop_distributor', { p_distributor: d.key, p_mode: choice || null }]]);
+    save(ctls, [['set_shop_distributor', { p_distributor: d.key, p_mode: choice || null }]], next);
   }
 
-  function changePublisher(p, ctls, formats, choice) {
+  function changePublisher(p, ctls, formats, choice, next) {
     added.set(p.key, { key: p.key, name: p.name, spellings: p.spellings, ...NO_CHOICE }); // back on the default, its row stays
-    save(ctls, formats.map((format) => ['set_shop_publisher_choice', { p_publisher: p.key, p_format: format, p_choice: choice }]));
+    save(ctls, formats.map((format) => ['set_shop_publisher_choice', { p_publisher: p.key, p_format: format, p_choice: choice }]), next);
+  }
+
+  /**
+   * Save a menu's changes with `choose(value, next)`: a pick at once, a change made with keys on the closed menu when Enter is
+   * pressed or the menu is left. Escape puts the saved value back. Where the browser can't say if the menu is open, it waits.
+   */
+  function wireMenu(ctl, choose) {
+    const menu = control(ctl);
+    if (!menu) return;
+    const saved = menu.value;
+    let picked = false; // the last thing done to the menu was a pointer or opening it, not a key on the closed menu
+    let maybeOpen = false; // only for a browser that can't tell
+    const isOpen = () => (CAN_TELL_OPEN ? menu.matches(':open') : maybeOpen);
+    const finish = (next) => {
+      held = null;
+      choose(menu.value, next);
+    };
+    const putBack = () => {
+      held = null;
+      menu.value = saved;
+      setStatus(status, 'Back to what’s saved. Nothing was changed.');
+    };
+    menu.addEventListener('pointerdown', () => (picked = maybeOpen = true));
+    menu.addEventListener('wheel', () => (picked = false), { passive: true }); // turns a closed menu in some browsers
+    menu.addEventListener('keydown', (e) => {
+      const does = menuKey(e.key, { held: held?.menu === menu, open: isOpen() });
+      if (does) {
+        e.preventDefault();
+        return does === 'save' ? finish() : putBack();
+      }
+      picked = CAN_TELL_OPEN && isOpen();
+      maybeOpen = e.key === ' ' || e.key === 'F4' || (e.altKey && e.key.startsWith('Arrow')) || (maybeOpen && !['Enter', 'Escape'].includes(e.key));
+      if (CAN_TELL_OPEN) setTimeout(() => (picked ||= isOpen())); // this key opened it
+    });
+    menu.addEventListener('change', () => {
+      maybeOpen = false;
+      const does = menuChange({ value: menu.value, saved, picked });
+      if (does === 'save') return finish();
+      if (does === 'drop') return held?.menu === menu ? putBack() : undefined;
+      held = { menu, finish };
+      setStatus(status, `“${menu.selectedOptions[0].text}” isn’t saved yet. Press Enter or leave the menu to save it, or Escape to put back what was saved.`);
+    });
+    menu.addEventListener('blur', () => {
+      // A moment later, when it shows why: the window lost focus (still waiting), the screen was closed after asking
+      // (given up), or staff moved on (saved).
+      setTimeout(() => {
+        if (held?.menu !== menu || document.activeElement === menu) return;
+        if (!menu.isConnected) return void (held = null);
+        finish(movedTo());
+      });
+    });
+  }
+
+  const movedTo = () => (box.contains(document.activeElement) ? document.activeElement.dataset.ctl : null);
+  // Another control used before the blur above has finished: the waiting change goes first, and that control waits its turn.
+  for (const type of ['click', 'keydown', 'change']) {
+    box.addEventListener(type, (e) => {
+      if (!held || e.target === held.menu || !box.contains(held.menu)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      held.finish(movedTo());
+    }, { capture: true });
   }
 
   function wire() {
     const on = (ctl, event, fn) => control(ctl)?.addEventListener(event, fn);
-    for (const d of s.distributors) on(`mode:${d.key}`, 'change', (e) => changeMode(d, e.target.value));
+    for (const d of s.distributors) wireMenu(`mode:${d.key}`, (choice, next) => changeMode(d, choice, next));
     const order = used().map((d) => d.key);
     order.forEach((key, i) => [-1, 1].forEach((by) => on(`move:${key}:${by}`, 'click', () => {
       const keys = [...order];
@@ -229,7 +299,7 @@ export function mountDistributors(pane, { sb }) {
     })));
     on('order-default', 'click', () => save(['order-default', 'order'], [['set_shop_distributor_order', { p_keys: null }]]));
     for (const p of publisherRows()) {
-      for (const [format] of FORMATS) on(`${format}:${p.key}`, 'change', (e) => changePublisher(p, [`${format}:${p.key}`], [format], e.target.value));
+      for (const [format] of FORMATS) wireMenu(`${format}:${p.key}`, (choice, next) => changePublisher(p, [`${format}:${p.key}`], [format], choice, next));
       on(`default:${p.key}`, 'click', () => changePublisher(p, [`default:${p.key}`, `issues:${p.key}`, 'add'], FORMATS.map(([format]) => format).filter((format) => p[format].set), 'default'));
     }
     $('[data-add]', box).addEventListener('click', () => {
