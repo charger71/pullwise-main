@@ -419,12 +419,15 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.deepEqual([r.added, r.listed, r.moved, r.moveError], [1, 1, 0, 'boom']);
 }
 
-// With the rule on, a title the rule moved keeps its old code as a listing: a sheet with that code finds the title by it.
+// With the rule on, a title is found by any code stored for it, whatever distributor it is under now: one the rule moved it
+// off, or one the catalog added beside it.
 {
   const moved = { id: 50, distributor: 'prh', sku: 'P50', upc: null, isbn: null, title: 'Moved Book', publisher: 'Marvel', cover_url: 'c' };
   const rows = [moved, { id: 51, distributor: 'prh', sku: 'P51', upc: '510', title: 'Another Book', publisher: 'Marvel', cover_url: 'c' },
-    { id: 52, distributor: 'lunar', sku: 'NEWCODE', upc: null, title: 'Corrected Code', publisher: 'Marvel', cover_url: 'c' }];
-  const codes = [{ distributor: 'lunar', stock_code: 'L50', item: moved }, { distributor: 'lunar', stock_code: 'L52', item: rows[2] }, { distributor: 'prh', stock_code: 'L53', item: moved }];
+    { id: 52, distributor: 'lunar', sku: 'NEWCODE', upc: null, isbn: '978520', title: 'Corrected Code', publisher: 'Marvel', cover_url: 'c' },
+    { id: 54, distributor: null, sku: null, upc: null, title: 'No Distributor', publisher: 'Marvel', cover_url: 'c' }];
+  const codes = [{ distributor: 'lunar', stock_code: 'L50', item: moved }, { distributor: 'lunar', stock_code: 'L52', item: rows[2] }, { distributor: 'prh', stock_code: 'L53', item: moved },
+    { distributor: 'lunar', stock_code: 'NEWCODE', item: rows[2] }, { distributor: 'lunar', stock_code: 'L54', item: rows[3] }];
   const row = (extra) => ({ sku: 'L50', title: 'MOVED BOOK', publisher: 'Marvel', price: 9.99, ...extra });
   const planOf = async (items, rule = true) => {
     const p = await planImport(fakeClient(rows, { codes }), { distributor: 'lunar', items, rule });
@@ -434,7 +437,17 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.deepEqual(await planOf([row({ upc: '510' })]), [[['L50', 50]], [], []], "another title's UPC doesn't win over the code");
   assert.deepEqual(await planOf([row({ upc: '510' }), row({ sku: 'L51', upc: '510' })]), [[['L50', 50], ['L51', 51]], [], []], 'that UPC still finds its own title for the next row');
   assert.deepEqual(await planOf([row({ upc: '500' }), row({ sku: 'COPY', upc: '500' })]), [[['L50', 50]], [], ['COPY']], 'a second row with its UPC is a duplicate');
-  assert.deepEqual(await planOf([row({ sku: 'L52' }), row({ sku: 'L53' })]), [[], ['L52', 'L53'], []], "a title still under this distributor, or another distributor's code, isn't matched");
+  assert.deepEqual(await planOf([row({ sku: 'COPY', upc: '500' }), row({ upc: '500' })]), [[['L50', 50]], [], ['COPY']], 'in either order');
+  assert.deepEqual(await planOf([row({ sku: 'COPY', isbn: '978500' }), row({ isbn: '978500' })]), [[['L50', 50]], [], ['COPY']], 'in either order, by ISBN');
+  assert.deepEqual(await planOf([row({ sku: 'L51', upc: '510' }), row({ upc: '510' })]), [[['L51', 51], ['L50', 50]], [], []], "another title's UPC, in either order");
+  assert.deepEqual(await planOf([row({ sku: 'L52' })]), [[['L52', 52]], [], []], 'a second code of a title still under this distributor');
+  assert.deepEqual(await planOf([row({ sku: 'L52', isbn: '978520' })]), [[['L52', 52]], [], []], 'also when its ISBN is on that title');
+  assert.deepEqual(await planOf([row({ sku: 'L54' })]), [[['L54', 54]], [], []], 'a title with no distributor');
+  assert.deepEqual(await planOf([row({ sku: 'L53' })]), [[], ['L53'], []], "another distributor's code isn't matched");
+  {
+    const p = await planImport(fakeClient(rows, { codes }), { distributor: 'lunar', items: [row({ sku: 'NEWCODE' })], rule: true });
+    assert.deepEqual([p.known.length, p.listings.length], [1, 0], "a title's own code comes first");
+  }
   assert.deepEqual(await planOf([row()], false), [[], ['L50'], []], 'the rule off: as before');
   assert.deepEqual(await planOf([row({ upc: '510' })], false), [[['L50', 51]], [], []], 'the rule off: as before');
 
@@ -450,6 +463,11 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   assert.deepEqual(sb.listings.flatMap((l) => l.batch), [{ item_id: 50, distributor: 'lunar', stock_code: 'L50', price_usd: 9.99, last_seen_on: '2026-12-13' }]);
   assert.equal(sb.inserts.length + sb.upserts.length + sb.updates.length, 0, 'items are never written');
   assert.deepEqual([r.added, r.listed], [0, 1]);
+
+  // The titles are written by the time the lines are made, so a title with no distributor mustn't stop them.
+  sb = fakeClient(rows, { codes });
+  const none = await applyImport(sb, { distributor: 'lunar', items: [row({ sku: 'L54' })], skipped: [] }, { today: '2026-12-13', fetchRemote: async () => null, rule: true }).catch((err) => err);
+  assert.deepEqual(none.listedTitles, ['L54 MOVED BOOK (on a title with no distributor)']);
 }
 
 // recordListings sends the sheet's facts to record_listings, 500 at a time.

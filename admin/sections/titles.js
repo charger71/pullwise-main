@@ -639,7 +639,7 @@ async function edit(listEl, id) {
         <div class="field"><label for="e-upc">UPC</label><input id="e-upc" name="upc" inputmode="numeric" value="${esc(item.upc)}"></div>
         <div class="field"><label for="e-isbn">ISBN</label><input id="e-isbn" name="isbn" value="${esc(item.isbn)}"></div>
         <div class="field"><label for="e-sku">SKU</label><input id="e-sku" name="sku" autocapitalize="characters" spellcheck="false" value="${esc(item.sku)}"></div>
-        <p class="field__hint span-2">The distributor’s code for this title. Imports and the master catalog match titles by SKU, so if you change it, the next import adds a new title instead of updating this one.</p>
+        <p class="field__hint span-2">The distributor’s code for this title. Imports look for this code first, so if you change it, a sheet that still has the old one may add a new title instead of updating this one.</p>
         ${IS_CATALOG ? `<div class="field span-2">
           <div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-prh>Fill In from PRH</button><span class="admin-status" role="status" data-prh-status></span></div>
           <p class="field__hint">Looks the ISBN (or UPC) up at Penguin Random House and fills in the fields that are blank, and the cover if there isn’t one. Nothing you’ve typed is replaced.</p>

@@ -62,12 +62,12 @@ async function existingBySku(sb, distributor, skus) {
   return map;
 }
 
-/** Titles these codes are a listing on while the title itself is under another distributor, keyed by code. */
-async function listedElsewhere(sb, distributor, codes) {
+/** The title each of these codes is stored for as a listing, keyed by code, whatever distributor the title is under now. */
+async function titlesByListing(sb, distributor, codes) {
   const map = new Map();
   for (const batch of chunks(codes, 200)) {
     const rows = await must(sb.from('item_listings').select('stock_code,item:items(id,title,issue_number,variant,distributor,publisher)').eq('distributor', distributor).in('stock_code', batch));
-    rows.forEach((r) => r.item?.distributor && r.item.distributor !== distributor && map.set(r.stock_code, r.item));
+    rows.forEach((r) => r.item && map.set(r.stock_code, r.item));
   }
   return map;
 }
@@ -80,12 +80,14 @@ async function listedElsewhere(sb, distributor, codes) {
  * Whichever listing was imported first stays, except that Lunar takes over DC titles PRH listed first (takesOver):
  * those come back in `takeovers`, to be switched to Lunar's listing on the same row.
  * With `rule` (the shop's distributor rule is on) nothing is taken over: such a row is a listing like any other, and
- * the rule decides which distributor the title is ordered from. A title the rule moved keeps its old code as a listing, so
- * a row with that code is a listing on that title too, whatever its UPC and ISBN say.
+ * the rule decides which distributor the title is ordered from. A row whose code is already stored as a listing (the rule
+ * moved the title off it, or the catalog added a second code) is a listing on that title too, whatever distributor the
+ * title is under and whatever the row's UPC and ISBN say.
  * A row whose code is on a stored title under ANOTHER distributor is that distributor's book too: it comes back in
  * `listings` (with `existingTitle`), to be kept as a second listing on that title instead of a new title. A holder
  * that is another row of the same sheet, or a title under the same distributor (X-Men variants sharing a UPC), stays a duplicate.
  * A sheet with no distributor of its own (generic spreadsheets and Funko lists, distributor 'other') never makes listings: its rows stay duplicates.
+ * The exception, with `rule`: a code already stored as a listing, as above.
  * A title already stored whose sheet row now gives a UPC another title
  * holds (a mistake in the sheet, seen on Lunar) keeps its stored UPC and refreshes everything else: it comes back
  * without `upc` in `known`, and is listed in `upcClashes` for someone to check.
@@ -107,18 +109,22 @@ export async function planImport(sb, { distributor, items, rule = false }) {
       });
     }
   }
-  const byCode = rule ? await listedElsewhere(sb, distributor, unseen.map((i) => i.sku)) : new Map();
+  const byCode = rule ? await titlesByListing(sb, distributor, unseen.map((i) => i.sku)) : new Map();
+  // Before any row is placed, so the order of the sheet doesn't matter: another row with the UPC or ISBN of one matched by
+  // its code is a duplicate, unless a different title has that UPC or ISBN.
+  for (const i of unseen.filter((u) => byCode.has(u.sku))) {
+    for (const key of ['upc', 'isbn'].filter((f) => i[f]).map((f) => `${f}:${i[f]}`)) {
+      if (!stored.has(key) || stored.get(key).some((h) => h.id === byCode.get(i.sku).id)) taken.set(key, i);
+    }
+  }
   const fresh = [];
   const duplicates = [];
   const takeovers = [];
   const listings = [];
   for (const i of unseen) {
     const keys = ['upc', 'isbn'].filter((f) => i[f]).map((f) => `${f}:${i[f]}`);
-    const listedOn = byCode.get(i.sku);
-    if (listedOn) {
-      listings.push({ ...i, existingTitle: listedOn });
-      // A second row with the same UPC or ISBN is a duplicate, unless the code is really another title's.
-      keys.filter((k) => !taken.has(k) || taken.get(k).id === listedOn.id).forEach((k) => taken.set(k, i));
+    if (byCode.has(i.sku)) {
+      listings.push({ ...i, existingTitle: byCode.get(i.sku) });
       continue;
     }
     const holders = keys.map((k) => taken.get(k)).filter(Boolean);
@@ -321,6 +327,9 @@ export async function fillMissingCovers(sb, opts) {
   return { missing: rows.length, filled: saved, stillMissing: rows.length - saved - errors.length, errors };
 }
 
+/** Which title a listing went on, for the import's log lines. */
+const holderName = (distributor) => (!distributor ? 'a title with no distributor' : distributor === 'other' ? 'a title added by hand' : `${distributor.toUpperCase()} title`);
+
 const titleName = (t) => [t.title, t.issue_number && `#${t.issue_number}`, t.variant].filter(Boolean).join(' ');
 
 /**
@@ -480,7 +489,7 @@ export async function applyImport(sb, parsed, opts) {
     duplicates: duplicates.length,
     duplicateTitles: duplicates.map(duplicateTitle),
     listed: listings.length,
-    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${i.existingTitle.distributor === 'other' ? 'a title added by hand' : `${i.existingTitle.distributor.toUpperCase()} title`})`),
+    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${holderName(i.existingTitle.distributor)})`),
     switched: takeovers.length,
     switchedTitles: takeovers.map((i) => `${i.sku} ${titleName(i)} (was ${i.existingTitle.distributor.toUpperCase()})`),
     upcClashes: upcClashes.map(upcClashLine),
