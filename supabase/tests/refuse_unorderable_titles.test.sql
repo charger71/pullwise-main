@@ -175,4 +175,34 @@ begin
   assert (select status from public.reservations where id = v_line) = 'open', 'and is open';
 end $$;
 
+-- All Covers: from a cover the shop can order, the ones it can't are left out and counted; from one it can't (staff said
+-- yes to the question), every cover is added.
+do $$
+declare
+  c public.customers := (select c from public.customers c where email = 'ann@example.com');
+  v_main bigint;
+  v_ask bigint;
+  v_hide bigint;
+  v_all jsonb;
+  n int;
+begin
+  insert into public.items (title, issue_number, publisher, status, foc_date, sku, distributor, order_state)
+  values ('ALLCOV', '1', 'Pub', 'pre_order', current_date + 40, 'COV-A', 'lunar', 'order') returning id into v_main;
+  insert into public.items (title, issue_number, publisher, variant, status, foc_date, sku, distributor, order_state)
+  values ('ALLCOV', '1', 'Pub', 'CVR B', 'pre_order', current_date + 40, 'COV-B', 'lunar', 'ask') returning id into v_ask;
+  insert into public.items (title, issue_number, publisher, variant, status, foc_date, sku, distributor, order_state)
+  values ('ALLCOV', '1', 'Pub', 'CVR C', 'pre_order', current_date + 40, 'COV-C', 'lunar', 'hide') returning id into v_hide;
+
+  v_all := public.staff_pull_list_add(c.id, v_main, 1, true);
+  assert v_all = '{"added": 1, "skipped": 0, "closed": 0, "unorderable": 2}'::jsonb, 'all covers from an order cover leaves the others out: ' || v_all::text;
+  select count(*) into n from public.reservations where item_id in (v_main, v_ask, v_hide);
+  assert n = 1 and exists (select 1 from public.reservations where item_id = v_main), 'only the order cover is on the list: ' || n;
+
+  delete from public.reservations where item_id = v_main;
+  v_all := public.staff_pull_list_add(c.id, v_ask, 1, true);
+  assert v_all = '{"added": 3, "skipped": 0, "closed": 0, "unorderable": 2}'::jsonb, 'all covers from an ask cover adds every cover: ' || v_all::text;
+  select count(*) into n from public.reservations where item_id in (v_main, v_ask, v_hide);
+  assert n = 3, 'all three are on the list: ' || n;
+end $$;
+
 rollback;

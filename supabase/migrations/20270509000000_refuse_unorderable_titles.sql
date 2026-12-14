@@ -1,7 +1,7 @@
 -- Distributor rule, step 2b: no customer path adds a title the shop can't order (items.order_state 'ask' or 'hide').
 -- Copies a customer already holds stay: they can lower the quantity or remove the line, not raise it. Staff can still
--- add any title (staff_pull_list_add reports how many it added that are not 'order'). With every title on 'order'
--- nothing changes. Follows are in the next migration.
+-- add any title they pick; All Covers from a cover the shop can order leaves out the ones it can't. With every title on
+-- 'order' nothing changes. Follows are in the next migration.
 
 -- Null when the shop can order the title. A missing order_state counts as 'order'.
 create or replace function public._order_state_problem(item public.items)
@@ -279,8 +279,9 @@ begin
 end;
 $$;
 
--- Staff can add a title the shop can't order; the result says how many such titles it added, so the screen can have
--- asked first.
+-- Staff can add a title the shop can't order: the screen asks first (admin/unorderable.js). All Covers from a cover the shop
+-- can order leaves out the other covers it can't; from one it can't, staff said yes to the question, so every cover is added.
+-- "unorderable" counts the covers the shop can't order either way: those left out, or those added.
 create or replace function public.staff_pull_list_add(p_customer bigint, p_item_id bigint, p_quantity integer default 1, p_all_covers boolean default false)
 returns jsonb
 language plpgsql
@@ -332,6 +333,12 @@ begin
       v_skip := v_skip + 1;
       continue;
     end if;
+    if coalesce(item.order_state, 'order') <> 'order' then
+      v_unorderable := v_unorderable + 1;
+      if coalesce(base.order_state, 'order') = 'order' then
+        continue; -- another cover of an issue whose picked cover can be ordered: left out
+      end if;
+    end if;
 
     v_order := public._pull_list_order(c);
     insert into public.reservations (order_id, item_id, quantity, source)
@@ -347,9 +354,6 @@ begin
     v_added := v_added + 1;
     if item.foc_date is not null and item.foc_date <= public.reservations_close_through() then
       v_closed := v_closed + 1;
-    end if;
-    if coalesce(item.order_state, 'order') <> 'order' then
-      v_unorderable := v_unorderable + 1;
     end if;
   end loop;
 

@@ -68,7 +68,7 @@ The design leaves these open. Task 1 adds them to the design document.
 | `supabase/migrations/20270508000000_hide_unorderable_titles.sql` | Read policies; `hide` left out of public lists |
 | `supabase/migrations/20270509000000_refuse_unorderable_titles.sql` | Refusals; staff add counts them |
 | `supabase/migrations/20270510000000_follows_skip_unorderable.sql` | Follows, follow preview, series state, follow notes |
-| `supabase/migrations/20270511000000_stock_alerts_wait.sql` | `push_notify_tick` ignores alerts on unorderable titles |
+| `supabase/migrations/20270511000000_stock_alerts_wait.sql` | `push_notify_tick` ignores alerts and cutoff reminders on unorderable titles |
 | `js/order-state.js` (new) | `orderable()`, `askNote()`, `lineNote()`, `followNote()` |
 | `js/data.js`, `worker/catalog-feed.js` | Leave out `hide`; read `order_state` |
 | `js/components.js`, `js/title-modal.js`, `css/site.css` | The note on cards and in details |
@@ -124,7 +124,7 @@ assert.equal(new URLSearchParams(itemsQuery(parseParams(new URLSearchParams()), 
 
 **Interfaces:**
 - Produces: `_order_state_problem(item items) returns text`, null when orderable; `staff_pull_list_add()` also returns
-  `unorderable` (how many of the titles it added are not `order`).
+  `unorderable` (how many of the covers are not `order`: left out when the picked cover is `order`, added when it isn't).
 
 - [ ] **Step 1: Write the failing test.** One customer, titles in each state, a trade that is out (`ask`), assert:
   - `_order_state_problem`: null for `order`; for `ask` exactly `We don't order ASK #1 online. Ask in store.`; for `hide` exactly
@@ -139,6 +139,8 @@ assert.equal(new URLSearchParams(itemsQuery(parseParams(new URLSearchParams()), 
     `We don't order ASK #1 online. Please remove it from your list and ask in store.` and saves no order;
   - `staff_pull_list_add` on `ask` and on `hide` adds it and returns `unorderable: 1`; on `order`, `unorderable: 0`;
     `staff_reorder` for a customer on the trade works;
+  - `staff_pull_list_add` with All Covers on an issue with one `order`, one `ask` and one `hide` cover: from the `order` cover it
+    adds 1 and returns `unorderable: 2`; from the `ask` cover it adds all three;
   - a line that `staff_set_line_status` puts back to `open` on an `ask` title works.
 - [ ] **Step 2:** Run it. Expected: FAIL, `_order_state_problem` does not exist.
 - [ ] **Step 3: Write the migration.**
@@ -148,7 +150,8 @@ assert.equal(new URLSearchParams(itemsQuery(parseParams(new URLSearchParams()), 
   - `_reorderable`: also needs `item.order_state = 'order'`.
   - `pull_list_add_variants`: raise for an unorderable starting cover; leave `hide` covers out of the loop.
   - `create_reservation_order`: for `hide`, the existing "no longer open" message; for `ask`, the message above.
-  - `staff_pull_list_add`: count `unorderable`.
+  - `staff_pull_list_add`: count `unorderable`. With All Covers, when the picked cover is `order`, leave out the other covers
+    that aren't; when it isn't (staff said yes to the question), add every cover.
 - [ ] **Step 4:** Run all SQL tests. Expected: all `ok`. Commit: `feat(db): refuse titles the shop can't order`.
 
 ### Task 3: Follows skip them and say so
@@ -294,7 +297,8 @@ assert.equal(seriesFollowFacts({ label: 'BONE', issues: 0, next: null, more: [] 
 - [ ] **Step 3: Alerts.** Failing SQL test: with only an alert on an in-stock `ask` title, `push_notify_tick()` queues no call;
   once the title is `order`, it queues one. Add `i.order_state = 'order'` to its alerts check, and
   `.eq('item.order_state', 'order')` to the `stock_alerts` query in `push-notify/index.ts`. Both are needed: the tick alone
-  would keep calling a function that finds nothing. Expected: `ok`.
+  would keep calling a function that finds nothing. Expected: `ok`. The same two places leave these titles out of the "last day
+  to change it" reminder: an `ask` line near its cutoff queues no call, and one call once it is `order`.
 - [ ] **Step 4:** Run `npm test` and all SQL tests, then commit: `feat: weekly email and alerts respect titles the shop can't order`.
 
 ### Task 7: Staff confirm before adding one
@@ -315,8 +319,9 @@ assert.equal(seriesFollowFacts({ label: 'BONE', issues: 0, next: null, more: [] 
   (customer or shelf). No means nothing is sent and the button works again. Add `order_state` to `ITEM_FIELDS`,
   `REORDER_ITEM` and any query whose item reaches `addToPullList`. Search results for these titles say "We don’t order
   this from a distributor you use." in their `.card__meta` line.
-- [ ] **Step 3:** All Covers' message adds "N we don’t order from a distributor you use" when `unorderable` is more than 0 and the
-  picked cover was orderable.
+- [ ] **Step 3:** All Covers from an orderable cover leaves out the covers the shop can't order, and its message says so when
+  `unorderable` is more than 0: "Added 1 title, left out 2 we don’t order from a distributor you use". From a cover the shop
+  can't order, a yes to the question adds every cover, and the message has no such part.
 - [ ] **Step 4:** Open `admin/smoke.html` (README, Admin smoke test). Expected: every screen loads. Run `npm test`, then commit: `feat(admin): confirm before adding a title the shop can't order`.
 
 ### Task 8: Prove it end to end
@@ -339,6 +344,17 @@ assert.equal(seriesFollowFacts({ label: 'BONE', issues: 0, next: null, more: [] 
 
 The settings themselves, the Can't Order tab, Title Info's table, the help articles and sample data. 2c's turn-off dialog must
 also say that "Don't show" takes shelf copies off the site (decision 2).
+
+Also for 2c:
+
+- Keep `items.updated_at` still when only `order_state` changes. The home page's newest shelves sort by it, so turning a
+  distributor off or on would reshuffle them.
+- Apply the rule to each copied batch of new titles, so a new title from a distributor that is off is never orderable while it
+  waits for the next hourly run.
+- Decide whether My Pull List's estimated total leaves out Ask in store lines.
+- The all-covers follow dialog counts main covers only, not every cover it would add.
+- The turn-off dialog should say that titles past their cutoff that both distributors list stay with the distributor they
+  moved to.
 
 ## Release (after review, by the owner)
 

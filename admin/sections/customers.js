@@ -1202,7 +1202,7 @@ async function addFromResult(el, c, e) {
   btn.disabled = false;
   if (error) return void toast(friendlyError(error), 'error');
   const { added, skipped, closed, unorderable } = data;
-  const left = allCovers && unorderable > 0 && orderable(item) ? `, ${unorderable} we don’t order from a distributor you use` : '';
+  const left = allCovers && unorderable > 0 && orderable(item) ? `, left out ${unorderable} we don’t order from a distributor you use` : '';
   toast(`Added ${added} ${added === 1 ? 'title' : 'titles'}${skipped ? ` (${skipped} already on the list)` : ''}${left}${closed ? ` — ${closed} past the order cutoff, check with the distributor order` : ''}`, closed ? 'error' : 'ok');
   loadOrders(el, c);
   loadLog(el, c);
