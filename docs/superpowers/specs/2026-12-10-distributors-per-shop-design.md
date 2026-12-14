@@ -1,9 +1,38 @@
 # Distributors per shop: who a shop orders from, and what happens when one closes
 
-Date: 2026-12-10 · Status: draft for approval
+Date: 2026-12-10 · Status: approved by the owner, amended 2026-12-13
 
 Mockups: [admin](../mockups/distributors-admin.html), [storefront](../mockups/distributors-storefront.html),
 screenshots in [mockups/distributors-shots/](../mockups/distributors-shots/).
+
+## Amendment, 2026-12-13
+
+Found while planning the first release of step 2 (`docs/superpowers/plans/2026-12-13-distributor-rule-step-2a.md`).
+Where the text below says otherwise, this section wins; the passages it contradicts have been corrected.
+
+1. **The chosen listing lives in the title's existing fields** (`distributor`, `sku`, `retail_price`, `foc_date`,
+   `release_date`), not in new columns beside them. Everything that reads a title's distributor, code, price or dates
+   is then right without being changed. What the title had before the rule is kept in `home_distributor` and
+   `home_sku`, for the per-shop switch.
+2. **Publishers are grouped by the functions the database already has** (`publisher_group`, `publisher_family`), not
+   a new synced table. "DC Black Label" already becomes `dc`. A new imprint that needs grouping takes a small migration.
+3. **The settings history uses the existing staff audit log**, not a new table (2c).
+4. **A title already sent stays wholly with its distributor until it arrives.** The design also said copies added
+   later would go to the new distributor, which would split one title over two order files.
+5. **A title already out takes only the new distributor and code** (for re-orders), not its dates or price.
+6. **A shop's hand-typed date or price stays until that same field changes in the catalog.** Today any change to the
+   title puts all of them back. This also makes it safe to have a shop re-read the whole catalog, which settles the
+   late-deploy point left open by step 1.
+7. **A listing the catalog moves to another title moves in shops too**, which settles the other open point.
+
+What the live catalog showed on 2026-12-13 (118 titles with two listings):
+
+- The first defaults move **four titles**, not none: three Titan books go from PRH to Lunar, and one DC comic entered
+  by hand under Other goes to Lunar.
+- The choice moves real dates. Where Lunar and PRH both list a book, PRH gives **no cutoff on 33** and an **earlier
+  cutoff on 67** (usually a week). A shop choosing PRH for DC trades will see those without a cutoff under "No cutoff".
+  The settings in 2c must say so.
+- PRH's order file needs no change: its code matches the listing's code on all 3,489 PRH titles and every shared book.
 
 ## Why
 
@@ -145,8 +174,8 @@ the publishers Lunar carries (DC above all), so a shop using both may want DC is
   missing row means "use the catalog default", and **Use default** deletes the row. A distributor with no row is treated as `order` if
   active (so existing shops keep working unchanged), and as `ask_in_store` if closed.
 - **Publisher key:** a normalized publisher name with imprints grouped under the parent, e.g. "DC Black Label" → `dc`.
-  Built from one mapping table kept in the master catalog (synced to shops) plus a normalizer function shared by the
-  importers and the database. `items.publisher_name` and `items.imprint_name` (stored from step 1) hold what the
+  Built by the functions the database already has (`publisher_group`, `publisher_family`), shared by the importers
+  and the database; a new imprint that needs grouping takes a small migration (amendment 2). `items.publisher_name` and `items.imprint_name` (stored from step 1) hold what the
   distributor sent: PRH names the publisher and the imprint separately, Lunar sends one name. Owners pick from the keys present in their catalog.
 
 ### The one rule: which listing a shop orders from
@@ -283,7 +312,8 @@ break or misbehave if left as it is.
 
 - **Speed.** The rule must not run per row in lists (storefront pages, Reservations, Place Order, the dashboard):
   that is the pattern that once timed out the dashboard (`20270321000000_counts_for_order_speed.sql`). Each shop's
-  title stores its chosen listing (distributor, code, dates, price, orderable, storefront treatment), refreshed by
+  title stores its chosen listing (distributor, code, dates, price, orderable, storefront treatment), in the title's
+  existing fields (amendment 1), refreshed by
   the hourly copy for changed titles and in full when the shop's settings or the catalog defaults change. Lists read
   the stored columns; `item_order_listing()` is what fills them and what the database checks call.
 - **Dates moving when a title switches listings.** The delay note (`20270427000000_delay_notes.sql`, #362) and the
@@ -291,8 +321,9 @@ break or misbehave if left as it is.
   `release_date` on the title. A switch (a setting change, a withdrawal, a closing) can move the title's dates. For a
   title not yet sent that is a real change for this shop (it will come when the new distributor ships it), so the
   triggers telling customers once, as today, is right. For a title already sent the dates must not move: the refresh
-  of the stored chosen listing skips titles with sent copies, which keep the listing they were sent under until
-  they arrive. A setting flipped by mistake and put back within the hour tells nobody, because the delay email
+  of the stored chosen listing never changes the distributor or code of a title with copies on order, and a title
+  already out takes only the new distributor and code, not its dates or price (amendment 5). Date and price changes
+  from the title's own distributor still reach it. A setting flipped by mistake and put back within the hour tells nobody, because the delay email
   already waits an hour.
 - **Order file codes.** Each file takes its code from the title today: Lunar's FOC edits CSV uses `sku`
   (`lunarCode()` in `admin/order-export.js`), PRH's cart paste uses the UPC or ISBN, the general CSV and the order
@@ -327,7 +358,7 @@ break or misbehave if left as it is.
   but the dialog says plainly that no Lunar or PRH title can then be reserved online, with the shop's numbers, and
   needs a second confirmation.
 - **History of changes** *(my call)*. Every change to a shop's distributor settings and to a catalog default is
-  recorded (who, when, what it was, what it became) in a new settings history table, and shown under the
+  recorded (who, when, what it was, what it became) in the existing staff audit log (amendment 3), and shown under the
   Distributors fold as "Last changed by … on …", with the full list one click away. Owners and Pullwise can see why
   orders moved.
 - **Turning it back off** *(my call)*. Each rollout step can be switched off, without a new migration except for step 1's
@@ -357,9 +388,11 @@ Marked *(my call)* where Claude decided and the owner hasn't yet confirmed.
   "no distributor" groups.
 - **Shops can hold their own listings** *(my call)*. A shop's own Import screen and Title edit write listings in the
   shop's database. The hourly copy upserts the catalog's listings by (`distributor`, `stock_code`) and never deletes or
-  overwrites a listing the catalog doesn't have, the same way `catalog_apply()` keeps a shop's own SKU today.
-- **Partly sent titles** *(my call)*. Copies already sent stay counted with the distributor they went to. Only copies
-  beyond that go to the newly chosen distributor. If the old distributor closed, the sent copies show in **Can't
+  overwrites a listing the catalog doesn't have, the same way `catalog_apply()` keeps a shop's own SKU today. A listing
+  the catalog moves to another title moves in shops too (amendment 7).
+- **Partly sent titles** *(my call)*. Copies already sent stay counted with the distributor they went to. The title stays wholly
+  with its distributor until it arrives, so one title never splits over two order files (amendment 4); only
+  re-orders take the new distributor and code (amendment 5). If the old distributor closed, the sent copies show in **Can't
   order** so staff can follow up.
 - **Staff can still add an unorderable title for a customer** *(my call)*, after a confirmation ("We don't order this
   from a distributor you use"), because "Ask in store" means the shop may get it another way. Such lines appear in
@@ -387,13 +420,21 @@ Three steps, each shippable on its own:
    their own list; sent lines get their code; titles gain the COMET facts the sheets already send. `distributors` is
    seeded in each shop by the migration. `catalog_apply()` still follows the catalog's distributor. Nothing changes
    for shops yet.
-2. **Defaults, shop overrides and the rule.** Master catalog Distributors screen, `distributors` and catalog defaults
-   synced to shops, `catalog_apply()` stops following the catalog's distributor,
-   Shop Settings fold, `item_order_listing()` and the stored chosen listing, the database check, follows, ordering,
-   re-orders, exports and their codes, the date triggers, the catalog feed and titles export, storefront, Can't
-   order, staff code search, distributors at shop setup, the impact preview and note for default changes, the
-   follows note, settings history and the per-shop "order like today" switch, help and demo. With the first defaults
-   and no overrides, every shop orders as today.
+2. **The rule, in four releases**, each shipped alone and given its own plan when the one before it is live. A shop
+   must not be able to turn a distributor off (2c) before the database and storefront respect it (2b). With the first
+   defaults and no overrides, every shop orders as today.
+   - **2a. Defaults, the rule, the hourly copy and the per-shop switch.** The catalog's ranks and publisher defaults,
+     a shop's own choices, `order_choices()` and `apply_order_choices()` after each hourly copy, `catalog_apply()`
+     matching titles by `catalog_id`, then UPC, then ISBN and copying listings by (`distributor`, `stock_code`). The
+     per-shop "order like today" switch starts off, and with it off `catalog_apply()` behaves as today. A shop notices
+     nothing; a few titles move when its switch goes on.
+   - **2b. Enforcement.** The database refuses titles the shop can't order (`_pull_list_problem()`); "Ask in store"
+     or hidden on the storefront, app, weekly email and catalog feed; follows skip them and say so.
+   - **2c. Settings.** Shop Settings → Distributors, the turn-off dialog, Can't Order, Title Info's table, distributor
+     lists in Place Order and Reservations, staff code search, titles export, settings history, distributors at shop
+     setup, help and demo. The owner can choose.
+   - **2d. The catalog's Distributors screen**, the reach of a default change and the note to affected shops.
+     Pullwise can change defaults.
 3. **Closing and moves.** The closed status, the banner and dialog, stopping the import; withdrawn listings (per
    sheet, apart from cancels); publisher moves and the note to affected shops.
 
