@@ -1528,7 +1528,9 @@ async function renderReorders(body) {
     if (!btn) return;
     const id = Number(btn.dataset.roAdd);
     const qty = Math.min(Math.max(Math.round(Number($(`#rq-${id}`, results).value)) || 1, 1), 100);
-    if (!confirmUnorderable(reorderFound.get(id) ?? {})) return; // nothing sent, the button stays usable
+    const item = reorderFound.get(id);
+    if (!item) return void toast('Search again, then add the title.', 'error'); // never guess that an unknown title can be ordered
+    if (!confirmUnorderable(item)) return; // nothing sent, the button stays usable
     btn.disabled = true;
     const { error } = await sb.rpc('staff_reorder', { p_item_id: id, p_quantity: qty, p_customer: reorderFor?.id ?? null, p_location: state.location ? Number(state.location) : null });
     btn.disabled = false;

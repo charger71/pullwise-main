@@ -1193,14 +1193,16 @@ async function addFromResult(el, c, e) {
   const allCovers = btn.dataset.addall != null;
   const itemId = Number(btn.dataset.add ?? btn.dataset.addall);
   const qty = Math.max(1, Math.round(Number($(`#aq-${itemId}`, el).value)) || 1);
+  const item = found.get(itemId);
+  if (!item) return void toast('Search again, then add the title.', 'error'); // never guess that an unknown title can be ordered
   if (allCovers && !confirm(`Add every open cover of this issue to ${c.name || 'this customer'}'s pull list, ${qty} ${qty === 1 ? 'copy' : 'copies'} each?`)) return;
-  if (!confirmUnorderable(found.get(itemId) ?? {})) return; // nothing sent, the button stays usable
+  if (!confirmUnorderable(item)) return; // nothing sent, the button stays usable
   btn.disabled = true;
   const { data, error } = await sb.rpc('staff_pull_list_add', { p_customer: c.id, p_item_id: itemId, p_quantity: qty, p_all_covers: allCovers });
   btn.disabled = false;
   if (error) return void toast(friendlyError(error), 'error');
   const { added, skipped, closed, unorderable } = data;
-  const left = allCovers && unorderable > 0 && orderable(found.get(itemId) ?? {}) ? `, ${unorderable} we don’t order from a distributor you use` : '';
+  const left = allCovers && unorderable > 0 && orderable(item) ? `, ${unorderable} we don’t order from a distributor you use` : '';
   toast(`Added ${added} ${added === 1 ? 'title' : 'titles'}${skipped ? ` (${skipped} already on the list)` : ''}${left}${closed ? ` — ${closed} past the order cutoff, check with the distributor order` : ''}`, closed ? 'error' : 'ok');
   loadOrders(el, c);
   loadLog(el, c);
