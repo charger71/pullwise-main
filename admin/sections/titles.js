@@ -343,7 +343,10 @@ async function syncNow(el, btn) {
     const st = await sb.from('catalog_sync_state').select('last_run_at,last_ok_at,last_error,last_inserted,last_updated').eq('id', 1).single().then((r) => r.data, () => null);
     if (st?.last_run_at && Date.parse(st.last_run_at) >= since) {
       done();
-      if (st.last_ok_at !== st.last_run_at) return toast(`The sync failed: ${st.last_error ?? 'no reason given'}`, 'error');
+      if (st.last_ok_at !== st.last_run_at) {
+        toast(`The sync failed: ${st.last_error ?? 'no reason given'}`, 'error');
+        return load(el); // titles may have been copied before it failed
+      }
       const n = (st.last_inserted ?? 0) + (st.last_updated ?? 0);
       toast(n ? `Synced: ${st.last_inserted ?? 0} new, ${st.last_updated ?? 0} updated.` : 'Synced: the titles were already up to date.');
       return load(el);

@@ -73,6 +73,7 @@ Deno.serve(async (req) => {
     };
     // The distributors first (one tiny page: a title under a new distributor needs it), then the titles (they are what
     // customers see), then the lists with whatever time is left.
+    // If the distributors fail, the titles stop too: one under a distributor not here yet fails its foreign key, and the cursor would move past it.
     const first = await runLists({ catalogUrl, cursors, titlesDone: false, startedAt: started, budgetMs: BUDGET_MS, names: FIRST }, listDeps);
     const totals = await runSync({ catalogUrl, cursor: { at: state.cursor_at, id: state.cursor_id }, budgetMs: BUDGET_MS }, {
       now: () => Date.now(),
@@ -92,7 +93,8 @@ Deno.serve(async (req) => {
       else moved = Number(data?.moved ?? 0);
     }
     const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0) + (ruleError ? 1 : 0);
-    const lastError = totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? (ruleError ? `Distributor choices: ${ruleError}` : null);
+    // The rule's failure first: it is what failed the run.
+    const lastError = ruleError ? `Distributor choices: ${ruleError}` : totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? null;
     await db.from('catalog_sync_state').update({
       last_run_at: now, ...(ruleError ? {} : { last_ok_at: now }), last_error: lastError,
       last_inserted: totals.inserted, last_updated: totals.updated,
