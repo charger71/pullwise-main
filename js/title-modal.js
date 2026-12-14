@@ -9,7 +9,7 @@ import { titleUrl, releaseIcs, releaseGoogleLink } from './ics.js';
 import { $, esc, badge, price, fmtDate, itemTitle, cover, CANCELED_BAR, cutoffPassed, shopToday, isPhone, focusBackOnClose, motionMs } from './site.js';
 import { prefersReducedMotion } from './util.js';
 import * as pull from './customer.js';
-import { orderable, askNote } from './order-state.js';
+import { orderable, asksInStore, askNote } from './order-state.js';
 import { buzzOnCross, haptic } from './app-device.js';
 import { enableReservations, seenItems, focLabel, reserveButton, variantsButton, followButton, creatorNames, collectorBadges, topBadge } from './components.js';
 
@@ -76,7 +76,7 @@ const paragraphs = (text) =>
 function details(item) {
   const open = item.status === 'pre_order' && !cutoffPassed(item);
   const canceled = item.status === 'canceled';
-  const ask = !orderable(item) && !canceled; // the note stands in for the cutoff, the buttons and the notices below
+  const ask = asksInStore(item); // the note stands in for the cutoff, the buttons and the notices below
   const people = creatorNames(item).slice(0, 10);
   const meta = [item.publisher, price(item.price), item.mature && 'Mature readers'].filter(Boolean);
   const when = item.release_date ? fmtDate(item.release_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';

@@ -9,7 +9,7 @@
 import { $, $$, esc, uid, must, toast, setStatus, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, debounce, customerFilter, titleFilter, formatPhone, solidIcon, findGuestMatches, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, mountEmailForm, addLocationFilter, openDialog, loadScript, toListTop } from '../lib.js';
 import { LINE_STATUS, LINE_STATUS_SHORT, lineStatusChoices } from '../../js/labels.js';
 import { todayIn, stampIn, holdUntil as holdDate, cutoffPassed } from '../../js/dates.js';
-import { seriesFollowFacts, alsoText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
+import { seriesFollowFacts, alsoText, askText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
 import { adminHash } from '../route.js';
 import { seenMessageId, seenTag } from './chat.js';
 import { followedSeries, discountFor, tiersFrom, totals } from '../../js/discount.js';
@@ -1334,6 +1334,8 @@ async function confirmSeriesFollow(sb, c, key, allCovers) {
   const also = alsoText(f);
   const issue = !f.loaded
     ? `<p class="empty">New issues will be added to ${list} automatically.</p>`
+    : !n && f.ask
+      ? '<p class="empty">We don’t order the open issues from a distributor you use. Any later issue you can order goes on their pull list.</p>'
     : !n
       ? `<p class="empty">No issue is open for ordering right now. The next one goes on ${list} as soon as it’s listed.</p>`
       : `<p class="follow-preview__lead">Goes on ${list} now</p>
@@ -1347,7 +1349,8 @@ async function confirmSeriesFollow(sb, c, key, allCovers) {
               ${also ? `<dt>Also added</dt><dd>${esc(also)}</dd>` : ''}
             </dl>
           </div>
-        </div>`;
+        </div>
+        ${f.ask ? `<p class="admin-hint mt-8">${askText(f)}</p>` : ''}`;
   const d = openDialog(`Follow ${f.name}?`, `${issue}
     <p class="admin-hint mt-8">Later issues are added automatically until each order cutoff. ${NEVER_ADDED}</p>
     <div class="admin-actions"><button class="btn btn--primary" type="button" data-go>Follow${allCovers ? ' All Covers' : ''}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);

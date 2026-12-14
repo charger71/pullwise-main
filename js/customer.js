@@ -299,7 +299,7 @@ export async function followSeries(key, quantity = 1, allCovers = false) {
   return data;
 }
 
-/** The next issue of a series open for ordering: { label, issues, next, more } (series_follow_preview), or null if it can't be loaded. */
+/** The next issue of a series open for ordering: { label, issues, next, more, ask } (series_follow_preview), or null if it can't be loaded. */
 export async function seriesFollowPreview(key) {
   try {
     const sb = await supabase();
@@ -307,6 +307,21 @@ export async function seriesFollowPreview(key) {
     return error ? null : data;
   } catch {
     return null;
+  }
+}
+
+/**
+ * The follows with open issues the shop can't order (my_follow_notes): follow id → 'all' or 'some' of them.
+ * Empty if it can't be loaded.
+ */
+export async function followNotes() {
+  if (!customer?.id) return new Map();
+  try {
+    const sb = await supabase();
+    const { data, error } = await sb.rpc('my_follow_notes');
+    return new Map(error ? [] : data.map((r) => [r.id, r.state]));
+  } catch {
+    return new Map();
   }
 }
 

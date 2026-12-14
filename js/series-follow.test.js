@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { seriesFollowFacts, alsoText, followKindText, followName } from './series-follow.js';
+import { seriesFollowFacts, alsoText, askText, followKindText, followName } from './series-follow.js';
 
 // Next open issue with its cover and cutoff: FOC Monday 2026-11-23 → order by Saturday 2026-11-21.
 const preview = {
@@ -37,6 +37,13 @@ assert.equal(failed.name, 'SPAWN');
 assert.equal(failed.loaded, false);
 assert.equal(failed.next, null);
 
+// Open issues the shop can't order; a database without the count (or no preview) counts as none.
+assert.equal(seriesFollowFacts({ label: 'BONE', issues: 0, next: null, more: [], ask: 2 }).ask, 2);
+assert.equal(seriesFollowFacts({ label: 'BONE', issues: 0, next: null, more: [] }).ask, 0);
+assert.equal(failed.ask, 0);
+assert.equal(askText({ ...f, ask: 0 }), '');
+assert.equal(askText({ ...f, ask: 1 }), '1 more open issue: ask in store.');
+assert.equal(askText({ ...f, ask: 3 }), '3 more open issues: ask in store.');
 
 // What each follow adds, and its name in messages: a cover artist on one series names the series.
 assert.equal(followKindText({ kind: 'series', all_covers: false }), 'Series · main cover');

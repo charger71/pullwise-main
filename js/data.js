@@ -467,6 +467,17 @@ export async function getSeriesEntry(key) {
   return row ? { key: row.key, label: row.title, publisher: row.publisher, cover_url: row.cover_url } : null;
 }
 
+/** Whether the shop can order a series: 'order', 'ask' or 'hide' (series_order_state). 'order' if it can't be loaded. */
+export async function getSeriesOrderState(key) {
+  if (DEMO) return 'order';
+  try {
+    const { data, error } = await (await supabase()).rpc('series_order_state', { p_key: key });
+    return error ? 'order' : (data ?? 'order');
+  } catch {
+    return 'order';
+  }
+}
+
 export async function searchSeries(q) {
   if (DEMO) return [];
   const sb = await supabase();
