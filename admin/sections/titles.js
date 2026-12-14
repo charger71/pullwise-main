@@ -4,6 +4,7 @@
 
 import { $, $$, esc, must, toast, isPhone, openDialog, debounce, customerFilter, fmtDate, STATUS_LABELS, setStatus, sortableTable, titleFilter, solidIcon, friendlyError, hintFold, fetchAll, fmtDateTime, formatPhone, itemName, withCustomers, downloadCsv, listLocations, toListTop } from '../lib.js';
 import { imageField, uploadImage } from '../images.js';
+import { orderingFields, saveTitle } from '../title-save.js';
 import { price } from '../../js/util.js';
 import { LINE_STATUS, ITEM_BADGES } from '../../js/labels.js';
 import { addDays, weekStart } from '../../js/dates.js';
@@ -681,8 +682,8 @@ async function edit(listEl, id) {
     const row = {
       title: text('title'), issue_number: text('issue_number'), variant: text('variant'), publisher: text('publisher'),
       status: f.get('status'), category_id: f.get('category_id') ? Number(f.get('category_id')) : null,
-      retail_price: f.get('retail_price') ? Number(f.get('retail_price')) : null, shop_price: f.get('shop_price') ? Number(f.get('shop_price')) : null, foc_date: f.get('foc_date') || null, release_date: f.get('release_date') || null,
-      creators: text('creators'), upc: text('upc'), isbn: text('isbn'), sku: text('sku'), description: text('description'),
+      ...orderingFields((k) => f.get(k)), shop_price: f.get('shop_price') ? Number(f.get('shop_price')) : null,
+      creators: text('creators'), upc: text('upc'), isbn: text('isbn'), description: text('description'),
       badges: f.getAll('badges'), staff_pick: f.has('staff_pick'), featured: f.has('featured'), hidden: f.has('hidden'), mature: f.has('mature'), cover_url: cover.get(), cover_thumb_url: cover.getThumb(),
     };
     if (!row.title) return setStatus(status, 'Please enter a title.', 'error');
@@ -692,9 +693,10 @@ async function edit(listEl, id) {
     submit.disabled = true;
     setStatus(status, 'Saving…');
     try {
-      if (id) await must(sb.from('items').update(row).eq('id', id));
-      else await must(sb.from('items').insert(row));
-      toast(id ? 'Title saved' : 'Title created');
+      const { saved, deleteError } = await saveTitle(sb, row, item);
+      if (!saved) return setStatus(status, 'Not saved: this title’s distributor code changed while it was open. Close it and open it again.', 'error');
+      if (deleteError) toast(`Title saved, but its old code (${item.sku}) couldn’t be removed: ${friendlyError(deleteError)}`, 'error');
+      else toast(id ? 'Title saved' : 'Title created');
       d.close();
       refresh(listEl);
     } catch (err) {
