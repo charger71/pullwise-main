@@ -189,6 +189,13 @@ npx wrangler secret put GITHUB_TOKEN --name pullwise-canary
 
 The repository is `GITHUB_REPO` in `wrangler.jsonc`. Without the secret the buttons say it isn't set up.
 
+**Daily jobs.** The main Worker uses the same token to start the nightly backup, both imports and the status report on
+time (`worker/daily-jobs.js`), so the token on `pullwise` must stay valid. Its expiry date is in GitHub → your picture →
+Settings → Developer settings → Fine-grained tokens. Before it expires, choose Regenerate token there and run both
+commands above again, pasting the new token only at their prompt. When it has expired, GitHub's own schedules still run
+the jobs, hours late, and the status report's **Daily jobs** line says so; the Worker's errors are in Cloudflare →
+Workers → pullwise → Logs.
+
 `tools/prh-probe.sh` checks a key and shows PRH's raw replies for a book and a comic.
 
 ## 1. Try it locally (optional, 2 minutes)
@@ -263,7 +270,7 @@ Secrets (`supabase secrets set NAME=value …`; never put these in code):
 Staff reports go out from the master catalog's own server, as **Pullwise Reports <reports@pullwise.shop>**: its
 `report-email` function sends them through Resend and records them in the catalog's Admin → Emails. The daily PRH and
 Lunar imports email what each run left out of the catalog (with a CSV) to the `LEFT_OUT_EMAIL` repository variable,
-and the **Daily status report** Action (`.github/workflows/status-report.yml`, 11:07 UTC, in by 8 a.m. Eastern) emails
+and the **Daily status report** Action (`.github/workflows/status-report.yml`, 11:35 UTC, in by 8 a.m. Eastern) emails
 one report on every shop in `shops.json` to `STATUS_EMAIL`: scheduled jobs, the catalog sync and any catalog titles a
 shop is missing, the nightly backup, emails sent and failed, and the catalog's daily imports, each marked OK, Check or
 Problem. Both variables default to don@getpullwise.com (Settings → Secrets and variables → Actions → Variables; several

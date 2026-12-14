@@ -4,15 +4,25 @@
 #
 # On Sundays (UTC) the shop's uploaded pictures are saved too, as .zip archives under weekly/ (kept 35 days).
 #
+# The site Worker starts it every day at 08:15 UTC (worker/daily-jobs.js), since GitHub's own schedule runs hours late.
+# That schedule stays as a fallback: it stops at once when the day's run has already succeeded (tools/daily-guard.mjs).
+#
 # Run by hand: Actions → Automatic backup → Run workflow (optionally one shop).
 # Needs SUPABASE_ACCESS_TOKEN, CLOUDFLARE_API_TOKEN (with R2 edit) and CLOUDFLARE_ACCOUNT_ID (already used by Deploy).
 name: Automatic backup
+# "(daily)" marks the day's own run; worker/daily-jobs.js and tools/daily-guard.mjs look for it.
+run-name: ${{ inputs.daily && 'Automatic backup (daily)' || 'Automatic backup' }}
 
 on:
   schedule:
-    - cron: '15 8 * * *' # 4:15 a.m. Eastern (3:15 in winter), before the 6:30 imports
+    - cron: '45 8 * * *' # only the fallback: the Worker starts this at 08:15 UTC
   workflow_dispatch:
     inputs:
+      daily:
+        description: The day's scheduled run (the Worker ticks this; leave it off)
+        required: false
+        type: boolean
+        default: false
       shop:
         description: Shop id from shops.json (blank = every shop)
         required: false
@@ -25,6 +35,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # whether today's run is already done
 
 concurrency:
   group: backup
@@ -41,9 +52,17 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Is today's run already done?
+        id: today
+        if: github.event_name == 'schedule' || inputs.daily
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/daily-guard.mjs backup.yml
       - name: Install the Supabase client
+        if: steps.today.outputs.skip != 'true'
         run: npm install --no-save --no-package-lock @supabase/supabase-js@2
       - name: Back up
+        if: steps.today.outputs.skip != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

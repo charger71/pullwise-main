@@ -143,7 +143,9 @@ jobs:
           SHOPS: ${{ needs.plan.outputs.shops }}
         run: |
           domains=$(node -e 'for (const s of JSON.parse(process.env.SHOPS)) for (const d of s.domains) console.log(`--domain=${d}`)')
-          $WRANGLER deploy --name pullwise $domains
+          # The cron that starts the daily jobs (worker/daily-jobs.js DAILY_CRON). Here and not in wrangler.jsonc, which the
+          # canary Worker shares, so only one Worker starts them.
+          $WRANGLER deploy --name pullwise --triggers '*/5 8-13 * * *' $domains
       - name: Check every site
         env:
           SHOPS: ${{ needs.plan.outputs.shops }}

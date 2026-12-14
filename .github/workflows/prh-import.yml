@@ -3,6 +3,9 @@
 # as Admin → Import. Shops copy them in on their hourly catalog-sync. Each run shows in the catalog's
 # Import → Recent Runs as "Automatic PRH import".
 #
+# The site Worker starts it every day at 10:30 UTC (worker/daily-jobs.js), since GitHub's own schedule runs hours late.
+# That schedule stays as a fallback: it stops at once when the day's run has already succeeded (tools/daily-guard.mjs).
+#
 # Run by hand: Actions → Automatic PRH import → Run workflow (tick "dry run" to only count, or "refresh covers" to
 # only swap PRH's "Cover Coming Soon" pictures for the real covers on every title, whatever its on-sale date).
 # Needs the PRH_API_KEY repository secret, plus SUPABASE_ACCESS_TOKEN, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
@@ -11,12 +14,19 @@
 # don@getpullwise.com; several addresses separated by commas), sent from the catalog's server as reports@pullwise.shop
 # (its report-email function, with the catalog's RESEND_API_KEY function secret).
 name: Automatic PRH import
+# "(daily)" marks the day's own run; worker/daily-jobs.js and tools/daily-guard.mjs look for it.
+run-name: ${{ inputs.daily && 'Automatic PRH import (daily)' || 'Automatic PRH import' }}
 
 on:
   schedule:
-    - cron: '30 10 * * *' # 6:30 a.m. Eastern (5:30 in winter)
+    - cron: '0 11 * * *' # only the fallback: the Worker starts this at 10:30 UTC
   workflow_dispatch:
     inputs:
+      daily:
+        description: The day's scheduled run (the Worker ticks this; leave it off)
+        required: false
+        type: boolean
+        default: false
       dry_run:
         description: Dry run (only count, change nothing)
         required: false
@@ -30,6 +40,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # whether today's run is already done
 
 concurrency:
   group: prh-import
@@ -46,9 +57,17 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Is today's run already done?
+        id: today
+        if: github.event_name == 'schedule' || inputs.daily
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/daily-guard.mjs prh-import.yml
       - name: Install the Supabase client
+        if: steps.today.outputs.skip != 'true'
         run: npm install --no-save --no-package-lock @supabase/supabase-js@2
       - name: Import
+        if: steps.today.outputs.skip != 'true'
         env:
           PRH_API_KEY: ${{ secrets.PRH_API_KEY }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
