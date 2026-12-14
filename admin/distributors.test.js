@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, distributorName, loadDistributors, storeOrderChoices } from './distributors.js';
+import { arrangeDistributors, changeText, distributorName, loadDistributors, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -92,6 +92,77 @@ const used = (list) => keys(list.filter((d) => d.used));
   assert.equal(got.enabled, true);
   assert.deepEqual(used(got.list), ['prh', 'other']);
   for (const table of ['distributors', 'shop_distributors', 'distributor_rule']) await assert.rejects(loadDistributors(client(table)), /Couldn’t reach the server/, table);
+}
+
+// A row of the settings' history in words. The rows are as 20270513000000_distributor_settings.sql writes them.
+{
+  const change = (key, label, changed) => changeText({ summary: [{ key, label, changed }] }, [LUNAR, PRH, SANDS]);
+  assert.deepEqual(MODE_LABELS, { order: 'We order from them', ask_in_store: 'Show, ask in store', hide: 'Don’t show' });
+  assert.deepEqual(change('lunar', 'Lunar', { mode: { from: 'default:order', to: 'ask_in_store' } }), ['Lunar: We order from them (default) → Show, ask in store']);
+  assert.deepEqual(change('lunar', 'Lunar', { mode: { from: 'hide', to: 'default:ask_in_store' } }), ['Lunar: Don’t show → Show, ask in store (default)']);
+  assert.deepEqual(change('order', 'Order', { rank: { from: 'default:prh,lunar', to: 'lunar,prh' } }), ['Order: PRH, Lunar (default) → Lunar, PRH']);
+  assert.deepEqual(change('order', 'Order', { rank: { from: 'sands', to: 'default:' } }), ['Order: Sands & Co → None (default)'], 'no distributor to order from');
+  assert.deepEqual(change('dc', 'DC', { trades: { from: 'default:lunar', to: 'prh' } }), ['DC trades: Lunar (default) → PRH']);
+  assert.deepEqual(change('dc', 'DC', { trades: { from: 'ranked', to: 'default:issues' } }), ['DC trades: First in the list → Same as issues (default)']);
+  assert.deepEqual(change('image', 'Image Comics', { issues: { from: 'default:ranked', to: 'lunar' } }), ['Image Comics issues: First in the list (default) → Lunar']);
+
+  // What this version doesn't know still reads as something.
+  assert.deepEqual(change('lunar', 'Lunar', { mode: { from: 'later', to: 'default:constructor' } }), ['Lunar: later → constructor (default)']);
+  assert.deepEqual(change('gone', null, { issues: { from: 'gone-co', to: 'prh' } }), ['gone issues: gone-co → PRH']);
+  assert.deepEqual(change('lunar', 'Lunar', { account_no: { from: null, to: 12 } }), ['Lunar account no: Not set → 12']);
+  assert.deepEqual(change('lunar', 'Lunar', { mode: null }), ['Lunar: Not set → Not set']);
+  assert.deepEqual(changeText({ summary: [{ key: 'lunar', label: 'Lunar' }, 'x', null] }), ['Lunar: changed', 'Settings changed', 'Settings changed']);
+  for (const row of [{}, { summary: null }, { summary: [] }, { summary: { a: 1 } }]) assert.deepEqual(changeText(row), ['Settings changed']);
+  assert.deepEqual(changeText({ summary: [{ key: 'prh', label: 'PRH', changed: { mode: { from: 'order', to: 'hide' } } }, { key: 'dc', label: 'DC', changed: { issues: { from: 'lunar', to: 'prh' }, trades: { from: 'lunar', to: 'prh' } } }] }),
+    ['PRH: We order from them → Don’t show', 'DC issues: lunar → prh', 'DC trades: lunar → prh'], 'one line per change; a key without a name is shown as it is');
+}
+
+// What turning a distributor off does, line by line
+{
+  const preview = { titles: 3290, also: [{ name: 'PRH', titles: 412 }], also_total: 412, only: 2878, customers: 23, copies: 61, store_copies: 12, last_one: false };
+  const lines = [
+    ['Lunar titles', '3,290'],
+    ['Also at PRH', '412 stay orderable through PRH'],
+    ['Lunar only', '2,878 can no longer be added or followed'],
+    ['Already reserved', '23 customers, 61 copies on Lunar-only titles'],
+    ['Store copies', '12 already entered won’t be ordered'],
+  ];
+  assert.deepEqual(offSummary(preview, 'Lunar'), lines);
+  assert.deepEqual(offSummary({ ...preview, customers: 0, copies: 0, store_copies: 0 }, 'Lunar'), lines.slice(0, 3), 'nothing reserved or entered');
+  assert.deepEqual(offSummary({ ...preview, titles: 1, also: [{ name: 'PRH', titles: 1 }], customers: 1, copies: 1, store_copies: 1 }, 'Lunar').map(([, text]) => text),
+    ['1', '1 stays orderable through PRH', '2,878 can no longer be added or followed', '1 customer, 1 copy on Lunar-only titles', '1 already entered won’t be ordered']);
+  assert.deepEqual(offSummary({ ...preview, also: [{ name: 'PRH', titles: 400 }, { name: 'Sands & Co', titles: 20 }] }, 'Lunar').slice(1, 3),
+    [['Also at PRH', '400 stay orderable through PRH'], ['Also at Sands & Co', '20 stay orderable through Sands & Co']]);
+  assert.deepEqual(offSummary({ ...preview, also: [], only: 0 }, 'Lunar')[1], ['Lunar only', '0 can no longer be added or followed']);
+  // Already off: nothing stops now
+  assert.deepEqual(offSummary(preview, 'Lunar', { alreadyOff: true })[2], ['Lunar only', '2,878 can’t be added or followed']);
+}
+
+// The Distributors tab's menus: [value, label], the default first. The saved choice is always one of them.
+{
+  const order = ['order', 'We order from them'], ask = ['ask_in_store', 'Show, ask in store'], hide = ['hide', 'Don’t show'];
+  assert.deepEqual(modeOptions({ status: 'active', set_mode: null }), [['', 'Default: We order from them'], order, ask, hide]);
+  assert.deepEqual(modeOptions({ status: 'closed', set_mode: 'hide' }), [['', 'Default: Show, ask in store'], ask, hide], 'a closed one can’t be ordered from');
+  assert.deepEqual(modeOptions({ status: 'closed', set_mode: 'order' }), [['', 'Default: Show, ask in store'], ['order', 'We order from them (closed)'], ask, hide], 'unless that is what is saved');
+
+  const dists = [{ key: 'prh', name: 'PRH', mode: 'order' }, { key: 'lunar', name: 'Lunar', mode: 'hide' }, { key: 'sands', name: 'Sands & Co', mode: 'order' }];
+  const rest = [['ranked', 'First in my list above'], ['prh', 'PRH'], ['sands', 'Sands & Co']];
+  assert.deepEqual(publisherOptions({ choice: 'prh', default: 'prh', set: false }, dists), [['default', 'Default: PRH'], ...rest]);
+  assert.deepEqual(publisherOptions({ choice: 'issues', default: 'issues', set: false }, dists), [['default', 'Default: Same as issues'], ...rest]);
+  assert.deepEqual(publisherOptions({ choice: 'ranked', default: 'ranked', set: true }, dists), [['default', 'Default: First in my list above'], ...rest]);
+  assert.deepEqual(publisherOptions({ choice: 'lunar', default: 'lunar', set: false }, dists), [['default', 'Default: Lunar (not used)'], ...rest]);
+  assert.deepEqual(publisherOptions({ choice: 'lunar', default: 'prh', set: true }, dists), [['default', 'Default: PRH'], ...rest, ['lunar', 'Lunar (not used)']]);
+}
+
+// After a save
+{
+  assert.equal(savedText(0), 'Saved.');
+  assert.equal(savedText(1), 'Saved. 1 title moved to another distributor.');
+  assert.equal(savedText(1412), 'Saved. 1,412 titles moved to another distributor.');
+  // The database answered, so nothing was saved
+  for (const code of ['P0001', '42501', '57014', '40P01', 'PGRST202']) assert.equal(refusedSave({ code }), true, code);
+  // No answer from it: the save may have gone through
+  for (const code of [undefined, null, '', '504', '08006', 'EPIPE', 'ECONNRESET']) assert.equal(refusedSave({ code }), false, String(code));
 }
 
 console.log('distributors tests passed');

@@ -192,6 +192,8 @@
 .menu-order__item.is-over { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
 .menu-order__grip { color: var(--muted); letter-spacing: -.2em; user-select: none; }
 .menu-order__item--fixed .menu-order__label { font-weight: 400; color: var(--muted); }
+.menu-order--ranked { max-width: 30rem; border: var(--border); border-radius: var(--radius); } /* numbered: the order itself matters */
+.menu-order--ranked .menu-order__item { padding-inline: var(--sp-12) var(--sp-8); }
 .faq-items { list-style: none; padding: 0; margin: 0 0 var(--sp-16); counter-reset: faq; }
 .faq-item { counter-increment: faq; position: relative; }
 .faq-item__num::before { content: 'Question ' counter(faq); font-weight: 700; color: inherit; opacity: .85; font-size: var(--fs-ui); white-space: nowrap; }
@@ -1530,6 +1532,20 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
   .hours-row .btn, .tier-row .btn, .holiday-row .btn, .settings-form [data-add-hours], .settings-form [data-add-tier], [data-add-holiday] { justify-content: center; }
   .settings-form [data-add-hours], .settings-form [data-add-tier], [data-add-holiday] { width: 100%; }
 }
+
+/* ---------- Shop Settings → Distributors ---------- */
+.dist-table select { max-width: 22rem; }
+.dist-table .pill { display: flex; width: fit-content; } /* under its menu */
+.dist-add { display: flex; gap: var(--sp-8); }
+.dist-add select { flex: 1 1 auto; min-width: 0; max-width: 22rem; }
+.dist-add .btn { flex: none; }
+.dist-error { max-width: 22rem; margin-top: var(--sp-6); } /* as wide as the menus, so a message doesn't move the columns */
+.dist-error > p { margin: 0 0 var(--sp-6); }
+.dist-last { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-14); margin-top: var(--sp-20); padding-top: var(--sp-12); border-top: var(--border); }
+.dist-off__actions { flex-wrap: wrap; margin-top: var(--sp-16); }
+/* Saving…, Saved: in view however far down the changed control is. */
+.dist-status { position: sticky; bottom: 0; z-index: var(--z-sticky); margin: 0; padding: var(--sp-12) 0; background: var(--paper); }
+.dist-status:empty { padding: 0; }
 
 /* ---------- Content sections on phones (Media, Pages, News, FAQ, Surveys, QR Codes, Series) ----------
    Mostly the shared pieces: `cards` lists, `form-grid--pairs`, `sticky-actions`, `hintFold`. What is here is what those

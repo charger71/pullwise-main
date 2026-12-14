@@ -76,7 +76,7 @@ const BY_LABEL = [
   [/^all series/i, 'layers'], [/^creatives/i, 'brush'], [/^add active series/i, 'plus'], [/^all( titles| news| qr codes| surveys)?$/i, 'grid'],
   [/^forwarding/i, 'forward'], [/^direct/i, 'target'],
   [/^foc /i, 'flag'], [/^out this week/i, 'bag'],
-  [/^shop/i, 'shop'], [/^logo/i, 'palette'], [/^online/i, 'globe'], [/^pre-orders/i, 'tag'], [/^pickups/i, 'shieldCheck'],
+  [/^shop/i, 'shop'], [/^logo/i, 'palette'], [/^online/i, 'globe'], [/^pre-orders/i, 'tag'], [/^distributors/i, 'box'], [/^pickups/i, 'shieldCheck'],
 ];
 
 /** A tab can name its icon (data-icon="pin"); otherwise it is matched by label. */

@@ -65,3 +65,100 @@ export function storeOrderChoices(list, cutoffs, { today, remembered }) {
   const dists = [...used.filter((d) => d.key !== 'other'), ...list.filter((d) => !d.used && ordering(d)), ...used.filter((d) => d.key === 'other')];
   return { dists, pick: dists.some((d) => d.key === remembered) ? remembered : used[0]?.key };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Shop Settings → Distributors: what the settings are called
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** What the shop does with a distributor's titles. */
+export const MODE_LABELS = { order: 'We order from them', ask_in_store: 'Show, ask in store', hide: 'Don’t show' };
+
+/**
+ * The menu of one distributor in distributor_settings(): [value, label] pairs, '' for the default. A closed one can't be
+ * ordered from, so that is only offered when it is what's saved.
+ */
+export function modeOptions({ status, set_mode }) {
+  const open = status === 'active';
+  return [
+    ['', `Default: ${MODE_LABELS[open ? 'order' : 'ask_in_store']}`],
+    ...Object.entries(MODE_LABELS).filter(([mode]) => mode !== 'order' || open || set_mode === 'order').map(([mode, label]) => [mode, mode === 'order' && !open ? `${label} (closed)` : label]),
+  ];
+}
+
+/**
+ * The menu of a publisher's issues or trades: [value, label] pairs, default first, then the order of preference and each
+ * distributor the shop orders from. A saved one it no longer orders from stays, marked, so the menu shows what is saved.
+ * @param {{ choice: string, default: string, set: boolean }} now  as in distributor_settings()
+ * @param {{ key: string, name: string, mode: string }[]} dists
+ */
+export function publisherOptions(now, dists) {
+  const used = dists.filter((d) => d.mode === 'order');
+  const label = (key) => {
+    if (key === 'ranked') return 'First in my list above';
+    if (key === 'issues') return 'Same as issues';
+    return `${dists.find((d) => d.key === key)?.name ?? key}${used.some((d) => d.key === key) ? '' : ' (not used)'}`;
+  };
+  const keys = ['ranked', ...used.map((d) => d.key)];
+  if (now.set && !keys.includes(now.choice)) keys.push(now.choice);
+  return [['default', `Default: ${label(now.default)}`], ...keys.map((key) => [key, label(key)])];
+}
+
+const DEFAULT = 'default:';
+/**
+ * A row of the settings' history (staff_audit, table distributor_settings) in words, one line per change. A value that wasn't
+ * set is logged as default: and what the default was then. Anything unknown is shown as it is.
+ * @param {{ summary: object[] }} row
+ * @param {{ key: string, name: string }[]} [dists]  for the names; a key that isn't in it is shown as it is
+ * @returns {string[]}
+ */
+export function changeText(row, dists = []) {
+  const name = (key) => dists.find((d) => d.key === key)?.name ?? key;
+  const WORDS = {
+    mode: (v) => (Object.hasOwn(MODE_LABELS, v) ? MODE_LABELS[v] : v),
+    rank: (v) => v.split(',').filter(Boolean).map(name).join(', ') || 'None',
+    issues: (v) => ({ ranked: 'First in the list', issues: 'Same as issues' })[v] ?? name(v),
+  };
+  WORDS.trades = WORDS.issues;
+  const say = (what, value) => {
+    if (value == null) return 'Not set';
+    const text = String(value);
+    const isDefault = text.startsWith(DEFAULT);
+    const bare = isDefault ? text.slice(DEFAULT.length) : text;
+    return `${Object.hasOwn(WORDS, what) ? WORDS[what](bare) : bare}${isDefault ? ' (default)' : ''}`;
+  };
+  const lines = (Array.isArray(row.summary) ? row.summary : []).flatMap((x) => {
+    const who = x?.label || x?.key || 'Settings';
+    const changes = Object.entries(x?.changed ?? {});
+    if (!changes.length) return [who === 'Settings' ? 'Settings changed' : `${who}: changed`];
+    return changes.map(([what, v]) => `${who}${what === 'mode' || what === 'rank' ? '' : ` ${what.replace(/_/g, ' ')}`}: ${say(what, v?.from)} → ${say(what, v?.to)}`);
+  });
+  return lines.length ? lines : ['Settings changed'];
+}
+
+/**
+ * What turning a distributor off does, as [label, text] lines, from distributor_off_preview().
+ * @param {object} preview
+ * @param {string} name
+ * @param {{ alreadyOff?: boolean }} [opts]  the shop doesn't order from them now: nothing stops, so it isn't "no longer"
+ * @returns {[string, string][]}
+ */
+export function offSummary(preview, name, { alreadyOff = false } = {}) {
+  const n = (v) => Number(v).toLocaleString('en-US');
+  const count = (v, one, many) => `${n(v)} ${v === 1 ? one : many}`;
+  return [
+    [`${name} titles`, n(preview.titles)],
+    ...preview.also.map((a) => [`Also at ${a.name}`, `${count(a.titles, 'stays', 'stay')} orderable through ${a.name}`]),
+    [`${name} only`, `${n(preview.only)} ${alreadyOff ? 'can’t' : 'can no longer'} be added or followed`],
+    ...(preview.copies ? [['Already reserved', `${count(preview.customers, 'customer', 'customers')}, ${count(preview.copies, 'copy', 'copies')} on ${name}-only titles`]] : []),
+    ...(preview.store_copies ? [['Store copies', `${n(preview.store_copies)} already entered won’t be ordered`]] : []),
+  ];
+}
+
+/** What the Distributors tab says after a save that moved this many titles. */
+export const savedText = (moved) => (moved ? `Saved. ${moved.toLocaleString('en-US')} ${moved === 1 ? 'title' : 'titles'} moved to another distributor.` : 'Saved.');
+
+/**
+ * Did the database itself turn a save down (a Postgres or PostgREST code), so nothing was saved? Otherwise no answer came
+ * back, or a server in between gave up waiting (a timeout, a lost connection), and the save may have gone through.
+ */
+export const refusedSave = (err) => /^(?!08)(?=.*\d)([0-9A-Z]{5}|PGRST\d+)$/.test(err?.code ?? '');

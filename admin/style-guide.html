@@ -590,6 +590,19 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             </div>
           </div>
           <div class="sg-item" data-code>
+            <h3>Choices That Save at Once (Distributors)</h3>
+            <p class="admin-hint">Shop Settings → Distributors. A list of settings where each row has one or two menus adds <code>dist-table</code> to its <code>cards</code> table (the menus stop at 22rem). The first option is the default and says what it is (“Default: Lunar”); a choice of the shop’s own gets a <code>pill pill--info</code> reading <strong>Changed</strong> under its menu, and its row a <strong>Use Default</strong> button. A saved choice that isn’t offered any more stays in its menu, marked: “Lunar (not used)”. Each menu has an <code>aria-label</code> naming its row. Picking saves at once: every control is disabled, a <code>role="status"</code> line (<code>dist-status</code>, which sticks to the bottom of the window) says “Saving…” and then “Saved.”, and the table is drawn again from what the server says is saved, with focus back on the same menu. If it isn’t saved the menu shows the saved value again and the reason is under it: an <code>admin-status--error</code> line with <code>role="alert"</code> in <code>dist-error</code>. When no answer came back, it says the change may have been saved and offers <strong>Check Again</strong>. Such a tab sits outside the screen’s form, whose Save button is hidden meanwhile.</p>
+            <div class="sg-demo sg-demo--flush">
+              <div class="admin-table-wrap"><table class="admin-table cards dist-table" data-sg-stack>
+                <thead><tr><th scope="col">Publisher</th><th scope="col">Issues From</th><th scope="col">Trades From</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                  <tr><td class="card-title"><strong>DC</strong> <span class="card__meta">includes DC Black Label, DC Vertigo</span></td><td class="card-wide card-label"><select aria-label="DC: issues from"><option>Default: Lunar</option><option>First in my list above</option><option>PRH</option><option>Lunar</option></select></td><td class="card-wide card-label"><select aria-label="DC: trades from"><option>Default: Lunar</option><option>First in my list above</option><option selected>PRH</option><option>Lunar</option></select> <span class="pill pill--info mt-4">Changed</span></td><td class="card-foot"><button class="btn btn--ghost btn--small" type="button" aria-label="Use Default for DC">Use Default</button></td></tr>
+                  <tr><td class="card-title"><strong>Titan Comics</strong></td><td class="card-wide card-label"><select aria-label="Titan Comics: issues from"><option>Default: Lunar</option><option>First in my list above</option><option>PRH</option><option>Lunar</option></select><div class="dist-error"><p class="admin-status admin-status--error">Not saved: That took too long. Try again, or narrow it down.</p></div></td><td class="card-wide card-label"><select aria-label="Titan Comics: trades from"><option>Default: Same as issues</option><option>First in my list above</option><option>PRH</option><option>Lunar</option></select></td><td class="card-foot"></td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </div>
+          <div class="sg-item" data-code>
             <h3>Distributor File (Place Order)</h3>
             <p class="admin-hint">Under the cutoff and distributor pickers of the tools panel, <code>.order-file</code> holds the file for one cutoff and one distributor (Lunar or PRH; any other choice says to pick one, or that the CSV and PDF cover it). A heading, an <code>admin-hint</code> saying exactly where the file goes and why (Lunar’s Upload FOC Edits page replaces quantities; PRH’s paste adds), then one primary button. What it built appears under the button: titles with no usable code first, as an <code>admin-status--error</code> line and a list (<code>.order-file__list</code>), then the batches as <code>ol.order-file__batches</code>, one row each with its range and copies, <code>btn--small</code> Copy and Download .xlsx (<code>.order-file__acts</code>), and a <code>pill--done</code> Copied once used. Titles that went down since the last order follow in a <code>cards</code> table of Sent and Now, to change by hand. Nothing to export is said in a plain <code>empty</code> line. The builders are pure functions in <code>admin/order-export.js</code>.</p>
             <div class="sg-demo">
@@ -724,6 +737,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
               <span class="pill pill--pull">Pull list</span>
               <span class="pill pill--info">Re-order</span>
               <span class="pill pill--warn" title="Not available from the distributors this shop orders from">Can’t order</span>
+              <span class="pill pill--info">Changed</span>
               <span class="pill pill--off">Guest order</span>
               <span class="pill pill--owner"><svg class="solid-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5zM5.5 19.5h13V21h-13z"/></svg> Owner</span>
               <span class="pill pill--staff"><svg class="solid-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg> Staff</span>
@@ -902,6 +916,15 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
               </ol>
             </div>
             <p class="admin-hint mt-8">A short list the staff put in order with ↑ and ↓ buttons that save at once (Pages → Main menu order). Each button is described by its row’s label; the first row’s ↑ and the last row’s ↓ are disabled. Rows are also <code>draggable</code>, with a <code>menu-order__grip</code> (⋮⋮): dropping one on another puts it there (the target shows <code>is-over</code>, the dragged row <code>is-dragging</code>). The drag is only a shortcut; the buttons stay for keyboards and phones. An item that must stay put uses <code>menu-order__item--fixed</code>, with no buttons.</p>
+            <h3 class="mt-24">Ranked List</h3>
+            <div class="sg-demo">
+              <ol class="menu-order menu-order--ranked">
+                <li class="menu-order__item"><span class="menu-order__label">1. PRH</span><span class="menu-order__move"><button class="btn btn--ghost btn--small" type="button" data-move="-1" aria-label="Move PRH up" disabled>↑</button><button class="btn btn--ghost btn--small" type="button" data-move="1" aria-label="Move PRH down">↓</button></span></li>
+                <li class="menu-order__item"><span class="menu-order__label">2. Lunar</span><span class="menu-order__move"><button class="btn btn--ghost btn--small" type="button" data-move="-1" aria-label="Move Lunar up">↑</button><button class="btn btn--ghost btn--small" type="button" data-move="1" aria-label="Move Lunar down" disabled>↓</button></span></li>
+              </ol>
+              <p class="card__meta mt-8">Default order</p>
+            </div>
+            <p class="admin-hint mt-8">The same list where first place means something (Shop Settings → Distributors): add <code>menu-order--ranked</code> for the frame, number the labels, and name the row in each button (“Move PRH down”). A move saves at once and focus stays on the moved row: on the same arrow, or on the other one at either end. Under it, “Default order”, or <strong>Use Default</strong> once the shop has its own. There is no dragging.</p>
           </div>
           <div class="sg-item" data-code>
             <h3>Activity Log</h3>
@@ -1091,6 +1114,19 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <p>A title whose distributor the shop doesn’t use (<code>items.order_state</code> is <code>ask</code> or <code>hide</code>) can still be added by staff, after a question. Every staff Add goes through <code>confirmUnorderable(item)</code> in <code>admin/unorderable.js</code> before anything is sent: Customers → Add and All Covers (only when the picked cover itself can’t be ordered), Titles → Add to a Pull List, and Ordering → Re-order (customer or shelf). It is the browser’s plain <code>confirm</code> asking “We don’t order this from a distributor you use.” then “Add it anyway?”; No sends nothing and leaves the button usable. A title with no <code>order_state</code> counts as orderable and never asks, so a query that feeds an Add must select <code>order_state</code>. Search results for such a title end their <code>card__meta</code> line with the same sentence, and All Covers from a cover the shop can order leaves out the covers it can’t: the toast says “Added 1 title, left out 2 we don’t order from a distributor you use”. From a cover the shop can’t order, a yes to the question adds every cover.</p>
             <div class="sg-demo">
               <ul class="cust-results"><li><span><strong>ABSOLUTE BATMAN #5</strong><br><span class="card__meta">DC · Out Jan 7 · FOC Dec 15 · We don’t order this from a distributor you use.</span></span><span class="cust-results__act"><button class="btn btn--add btn--small" type="button">Add</button></span></li></ul>
+            </div>
+            <h3>Confirm with Numbers: Stop Ordering from a Distributor</h3>
+            <p>Shop Settings → Distributors → any choice but “We order from them” asks first, with the shop’s own numbers in an <code>info-list</code> (lines that would say 0 reserved or 0 store copies are left out), the choice itself as a <code>choice-list</code> with the picked one chosen, and what happens to the rest as <code>admin-hint</code> lines. If nothing could be ordered afterwards, a <code>form-error</code> line says so and the red button stays disabled until <strong>I understand</strong> is ticked. ✕, Cancel and Escape change nothing and put the menu back.</p>
+            <div class="sg-demo">
+              <div class="sg-dialog">
+                <div class="dialog__head"><h2>Stop Ordering from Lunar?</h2><button class="dialog__close" type="button" aria-label="Close">×</button></div>
+                <div class="dialog__body">
+                  <dl class="info-list mt-0 mb-16"><dt>Lunar titles</dt><dd>3,290</dd><dt>Also at PRH</dt><dd>412 stay orderable through PRH</dd><dt>Lunar only</dt><dd>2,878 can no longer be added or followed</dd><dt>Already reserved</dt><dd>23 customers, 61 copies on Lunar-only titles</dd></dl>
+                  <fieldset class="choice-list"><legend>What should customers see for Lunar-only titles?</legend><label class="choice-list__option"><input type="radio" name="sg-off" checked> Show, ask in store</label><label class="choice-list__option"><input type="radio" name="sg-off" aria-describedby="sg-off-hint"> Don’t show</label><p class="field__hint mt-0" id="sg-off-hint">This also takes copies already on your shelf off the website.</p></fieldset>
+                  <p class="admin-hint mt-12">Existing reservations stay on customers’ lists.</p>
+                  <div class="admin-actions dist-off__actions"><button class="btn btn--primary" type="button">Stop Ordering from Lunar</button><button class="btn btn--ghost" type="button">Cancel</button></div>
+                </div>
+              </div>
             </div>
             <h3>Confirm with a Preview: Follow a Series</h3>
             <p>Customers → Follows → <strong>Follow</strong> on a series asks first, showing what goes on the customer’s pull list straight away: a <code>.follow-preview__lead</code> label, then <code>.follow-preview</code> with the next issue open for ordering (<code>.thumb</code> cover, or <code>thumb--none</code>), its <code>.follow-preview__title</code>, which covers, and an <code>info-list</code> with Order by, FOC and the other open issues (Also added). With no issue open, or if the preview can’t load, an <code>empty</code> box says so instead; when the issues that are open can’t be ordered, the box says that. Some open and some not: an <code>admin-hint</code> under the preview counts the rest (“2 more open issues can’t be ordered from a distributor you use.”). A hint says facsimiles and later printings are never added, and <code>admin-actions</code> end it with Follow first and Cancel. The shop and the app show the same facts in their own dialog (<code>js/follow-confirm.js</code>); the facts come from <code>js/series-follow.js</code>.</p>

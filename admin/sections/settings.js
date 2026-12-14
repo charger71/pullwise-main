@@ -1,6 +1,6 @@
 // Shop settings: everything customer pages read from the settings row — name,
 // contact, hours, socials, map, logo, colors and fonts, and the reservation rules — plus the pickup and new-account
-// rules (trust_settings, staff-only, so not on the public settings row).
+// rules (trust_settings, staff-only, so not on the public settings row). The Distributors tab is settings-distributors.js.
 
 import { SOCIAL_ICONS } from '../../js/social-icons.js';
 import { tiersFrom } from '../../js/discount.js';
@@ -11,6 +11,7 @@ import { $, $$, esc, must, toast, setStatus, settingsField, formReaders, solidIc
 import { imageField } from '../images.js';
 import { capField, trustRowFrom, settingChange, DAY_FIELDS } from '../trust.js';
 import { holidayEditor } from '../holiday-hours.js';
+import { mountDistributors } from './settings-distributors.js';
 import { LAYOUTS, layoutOf } from '../../js/layouts.js';
 import { setShopCloseDay, knownCloseDay, knownCloseTime } from '../../js/dates.js';
 
@@ -51,6 +52,7 @@ export async function mount(el, { sb }) {
       <button type="button" class="admin-tab" role="tab" data-tab="look">Logo, Colors &amp; Fonts</button>
       <button type="button" class="admin-tab" role="tab" data-tab="online">Online</button>
       <button type="button" class="admin-tab" role="tab" data-tab="stock">Pre-Orders &amp; Stock</button>
+      <button type="button" class="admin-tab" role="tab" data-tab="distributors">Distributors</button>
       <button type="button" class="admin-tab" role="tab" data-tab="trust">Pickups &amp; Accounts</button>
     </div>
     <form class="admin-form settings-form" novalidate>
@@ -169,7 +171,8 @@ export async function mount(el, { sb }) {
         <button class="btn btn--primary" type="submit">Save Settings</button>
         <span class="admin-status" role="status"></span>
       </div>
-    </form>`;
+    </form>
+    <div data-tabpane="distributors"></div>`; // outside the form: each change there saves at once
 
   const form = $('form', el);
   const hoursBox = $('[data-hours]', el);
@@ -197,11 +200,18 @@ export async function mount(el, { sb }) {
   appIcon?.set(s.app_icon_url);
   const appShots = APP_ENABLED ? $$('[data-app-shot]', el).map((box, i) => imageField(box, { folder: 'brand', label: `Screenshot ${i + 1}`, exact: [1080, 2340] })) : [];
   appShots.forEach((f, i) => f.set(s.app_screenshots?.[i]));
-  setupTabs(el, 'admin-settings-tab', 'shop', undefined, {
-    shop: 'The shop’s name, contact details, address, opening and holiday hours and map, as customers see them on the website. The Admin Notice at the top is for staff only. Press Save settings when you’re done; it saves every tab.',
+  let distributorsOpened = false;
+  setupTabs(el, 'admin-settings-tab', 'shop', (tab) => {
+    form.hidden = tab === 'distributors'; // and Save Settings with it
+    if (tab !== 'distributors' || distributorsOpened) return;
+    distributorsOpened = true;
+    mountDistributors($('[data-tabpane="distributors"]', el), { sb });
+  }, {
+    shop: 'The shop’s name, contact details, address, opening and holiday hours and map, as customers see them on the website. The Admin Notice at the top is for staff only. Press Save settings when you’re done; it saves every tab except Distributors, which saves each change as you make it.',
     look: 'The logo, colors and fonts of the website. Text colors are checked so they stay readable. Press Save settings when you’re done.',
     online: 'Links to the shop’s social media, Google Analytics, live chat and any extra code for the footer. Press Save settings when you’re done.',
     stock: 'How pre-orders and stock work for customers, and the discount pull list customers get. Press Save settings when you’re done.',
+    distributors: 'Which distributors the shop orders from, what customers see for titles from the others, and where each publisher’s books come from. Each change saves as soon as you make it.',
     trust: 'Keeps the shop from ordering books for customers who don’t pick up, and for fake accounts. Customers never see any of this. Press Save settings when you’re done.',
   });
   setupTrustPane(form);
