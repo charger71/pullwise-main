@@ -26,7 +26,8 @@ const ACTIONS = ['preview', 'on', 'off'];
 /** The share of titles whose chosen listing may still be unmarked as the catalog's (titles since hidden in the catalog stay so). */
 const UNFINISHED_OVER = 0.01;
 
-// Every query this tool sends lives here, so tests (and supabase/tests) run the same text.
+// Every query this tool sends lives here, so the tests run the same text: supabase/tests/order_rule.test.sql runs them on
+// a test database (`node tools/order-rule.mjs --sql preview|ready|enabled` prints one).
 
 /**
  * What turning the rule on would move, one row per title (locked ones too, flagged). A title is found by the listing it
@@ -59,6 +60,9 @@ export const ENABLED_SQL = 'select enabled from public.distributor_rule where id
 export const SET_ON_SQL = 'select public.set_order_rule(true)';
 export const SET_OFF_SQL = 'select public.set_order_rule(false)';
 
+/** One printable line: line breaks and control characters become spaces, and nothing can start with "::" (a workflow command in Actions logs). */
+export const clean = (text) => String(text ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim().replace(/^(\s*)(::)/, '$1» $2');
+
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const NOT_FINISHED = "This shop hasn't finished copying the catalog's distributor listings; try again after the next hourly update.";
 
@@ -82,11 +86,12 @@ async function readSwitch(sql, ref) {
  * @param action  preview | on | off
  * @param deps    { sql(ref, query) → rows, log(message), shops? (the parsed shops.json; read from disk when left out) }
  */
-export async function orderRule({ shop, action }, { sql, log, shops }) {
-  if (!ACTIONS.includes(action)) throw new Error(`Unknown action “${action}”: use ${ACTIONS.join(', ')}.`);
+export async function orderRule({ shop, action }, { sql, log: rawLog, shops }) {
+  const log = (m) => rawLog(clean(m));
+  if (!ACTIONS.includes(action)) throw new Error(clean(`Unknown action “${action}”: use ${ACTIONS.join(', ')}.`));
   const list = (shops ?? JSON.parse(fs.readFileSync(path.join(ROOT, 'shops.json'), 'utf8'))).shops;
   const entry = list.find((s) => s.id === shop);
-  if (!entry) throw new Error(`Unknown shop “${shop}”.`);
+  if (!entry) throw new Error(clean(`Unknown shop “${shop}”.`));
   if (entry.catalog) throw new Error('The master catalog never uses the distributor rule.');
   const ref = entry.projectRef;
 
@@ -95,13 +100,14 @@ export async function orderRule({ shop, action }, { sql, log, shops }) {
     const moving = rows.filter((r) => !r.locked);
     const stay = rows.length - moving.length;
     const hidden = moving.filter((r) => r.hidden).length;
-    const leftover = moving.filter((r) => !r.hidden && r.leftover).length;
+    const leftover = moving.filter((r) => r.leftover).length;
+    const leftoverHidden = moving.filter((r) => r.leftover && r.hidden).length;
     for (const r of moving.filter((x) => !x.hidden)) {
       log(`${r.title}: ${r.from_name} ${r.from_code} → ${r.to_name} ${r.to_code}${r.leftover ? ' (check this code: no distributor\'s file lists it)' : ''}`);
     }
     log(`${plural(moving.length, 'title would move', 'titles would move')}.${stay ? ` ${stay} more ${stay === 1 ? 'is' : 'are'} already ordered and would stay.` : ''}`);
     if (hidden) log(`${hidden} of these ${hidden === 1 ? 'is' : 'are'} hidden from customers and not named here.`);
-    if (leftover) log(`${leftover} of these ${leftover === 1 ? 'has a code that no distributor\'s file lists' : 'have a code that no distributor\'s file lists'}: check ${leftover === 1 ? 'it' : 'them'} before switching on.`);
+    if (leftover) log(`${leftover} of these ${leftover === 1 ? 'has a code that no distributor\'s file lists' : 'have a code that no distributor\'s file lists'}${leftoverHidden ? ` (${leftoverHidden} ${leftoverHidden === 1 ? 'is' : 'are'} hidden)` : ''}: check ${leftover === 1 ? 'it' : 'them'} before switching on.`);
     const copy = await copyState(sql, ref);
     if (!copy.ok) log(copy.text);
     return;
@@ -111,37 +117,56 @@ export async function orderRule({ shop, action }, { sql, log, shops }) {
     const copy = await copyState(sql, ref);
     if (!copy.ok) throw new Error(copy.text);
   }
-  const [r] = await sql(ref, action === 'on' ? SET_ON_SQL : SET_OFF_SQL);
+  let r;
+  try {
+    [r] = await sql(ref, action === 'on' ? SET_ON_SQL : SET_OFF_SQL);
+  } catch (err) {
+    // The answer can be lost after the database committed (a gateway timeout), so look at the switch before reporting.
+    let held = null;
+    try { held = await readSwitch(sql, ref); } catch { /* reported below */ }
+    const now = held === undefined ? 'has no row' : held ? 'is on' : 'is off';
+    throw new Error(clean(held === null
+      ? `The request failed (${err.message}) while turning the rule ${action} for ${shop}, and the switch could not be read afterwards: the change may or may not have gone through. Run preview, or the same action again, to find out.`
+      : `The request failed (${err.message}) while turning the rule ${action} for ${shop}. The switch ${now} now.`));
+  }
   const moved = Number(Object.values(r ?? {})[0] ?? 0);
   const enabled = await readSwitch(sql, ref);
-  if (enabled !== (action === 'on')) throw new Error(`The distributor rule isn't ${action} for ${shop} after asking for it: its switch holds ${enabled === undefined ? 'no row' : enabled ? 'on' : 'off'}.`);
+  if (enabled !== (action === 'on')) throw new Error(clean(`The distributor rule isn't ${action} for ${shop} after asking for it: its switch holds ${enabled === undefined ? 'no row' : enabled ? 'on' : 'off'}.`));
   log(`The distributor rule is ${action} for ${shop}. ${plural(moved, 'title moved', 'titles moved')}.`);
 }
 
 // --- Real dependencies -------------------------------------------------------------------------------------------
 
 /** Runs SQL on a project through the Management API. A failure is reported by its status only: the body can hold row data. */
-function realSql(token) {
+export function realSql(token, fetchImpl = fetch) {
   return async (ref, query) => {
-    const res = await fetch(`${API}/projects/${ref}/database/query`, {
+    const res = await fetchImpl(`${API}/projects/${ref}/database/query`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ query }),
     });
     if (!res.ok) throw new Error(`The database refused the request (HTTP ${res.status}).`);
-    return res.json();
+    const rows = await res.json().catch(() => null);
+    if (!Array.isArray(rows)) throw new Error('The database sent an answer that could not be read.');
+    return rows;
   };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const [shop, action, ...rest] = process.argv.slice(2);
+    if (shop === '--sql') { // for supabase/tests/order_rule.test.sql: one of the queries, as text
+      const q = { preview: PREVIEW_SQL, ready: READY_SQL, enabled: ENABLED_SQL }[action];
+      if (!q) throw new Error('--sql preview|ready|enabled');
+      process.stdout.write(q);
+      process.exit(0);
+    }
     if (!shop || !action || rest.length) throw new Error('Usage: node tools/order-rule.mjs <shop-id> preview|on|off');
     const token = process.env.SUPABASE_ACCESS_TOKEN;
     if (!token) throw new Error('Set SUPABASE_ACCESS_TOKEN');
     await orderRule({ shop, action }, { sql: realSql(token), log: (m) => console.log(m) });
   } catch (err) {
-    console.error(`✗ ${err.message}`);
+    console.error(`✗ ${clean(err.message)}`);
     process.exit(1);
   }
 }

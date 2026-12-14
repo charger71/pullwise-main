@@ -4,7 +4,7 @@
 //   - its scheduled database jobs (the Dashboard's System Health: staff_health), and the weekly pull list email;
 //   - the catalog sync: when it last worked, how many catalog changes it hasn't copied yet, and any upcoming catalog
 //     titles the shop doesn't have at all (a restored shop whose sync skipped some, as popscomics502 did);
-//   - whether the shop orders by the distributor rule (on or off; left out where the table isn't there yet);
+//   - whether the shop orders by the distributor rule (on or off; left out where the table isn't there yet, a Check line if it can't be read);
 //   - the nightly backup;
 //   - emails sent and failed in the last 24 hours;
 //   - on the master catalog, the daily PRH and Lunar imports and how many titles each left out;
@@ -92,7 +92,8 @@ export function shopRows(d, now) {
     else if (now - new Date(s.last_ok_at) > 3 * HOUR) add('warn', 'Catalog sync', `Last worked ${ago(s.last_ok_at, now)} (it runs every hour)`);
     else add(d.behind > 0 && now - new Date(s.last_ok_at) > 2 * HOUR ? 'warn' : 'ok', 'Catalog sync', `Worked ${ago(s.last_ok_at, now)}${d.behind ? `; ${plural(d.behind, 'catalog change')} to copy on the next run` : '; up to date'}`);
     // Whether the shop orders by the distributor rule; left out where the table isn't there yet.
-    if (typeof d.rule === 'boolean') add('info', 'Distributor rule', d.rule ? 'on' : 'off');
+    if (d.ruleProblem) add('warn', 'Distributor rule', d.ruleProblem);
+    else if (typeof d.rule === 'boolean') add('info', 'Distributor rule', d.rule ? 'on' : 'off');
     if (d.missing > 0) add('warn', 'Catalog titles', `${plural(d.missing, 'upcoming catalog title')} not in this shop (Titles → Sync now, or a full re-sync)`);
   }
 
@@ -198,10 +199,18 @@ const one = async (q) => {
   return data?.[0] ?? null;
 };
 
-/** The distributor rule's switch: true or false, or null where the table doesn't exist yet (a shop deploys after the demo shop), so its report goes on. */
+/**
+ * The distributor rule's switch: true or false, or null where the table doesn't exist yet (a shop deploys after the demo
+ * shop). Any other trouble throws a short reason (never the error's own text, which can hold row data).
+ */
 export async function readRule(sb) {
   const { data, error } = await sb.from('distributor_rule').select('enabled').eq('id', 1).limit(1);
-  return error || typeof data?.[0]?.enabled !== 'boolean' ? null : data[0].enabled;
+  if (error) {
+    if (error.code === 'PGRST205' || error.code === '42P01') return null;
+    throw new Error(`Couldn’t read the switch${error.code ? ` (${error.code})` : ''}`);
+  }
+  if (typeof data?.[0]?.enabled !== 'boolean') throw new Error('The switch row is missing');
+  return data[0].enabled;
 }
 
 /** What shopRows needs for one shop. `catalogTitles` is the catalog's [{ id, updated_at, upcoming }]. */
@@ -234,7 +243,7 @@ export async function gatherShop(sb, shop, catalogTitles, now) {
     d.leftOut = {};
     for (const source of ['prh', 'lunar']) d.leftOut[source] = await count(sb.from('import_left_out').select('sku', { count: 'exact', head: true }).eq('source', source));
   } else {
-    d.rule = await readRule(sb);
+    try { d.rule = await readRule(sb); } catch (err) { d.rule = null; d.ruleProblem = err.message; }
     d.sync = await one(sb.from('catalog_sync_state').select('last_run_at,last_ok_at,last_error,cursor_at').eq('id', 1).limit(1));
     const cursor = d.sync?.cursor_at ? new Date(d.sync.cursor_at) : null;
     d.behind = catalogTitles.filter((t) => !cursor || new Date(t.updated_at) > cursor).length;

@@ -89,7 +89,15 @@ const ruleDb = (result) => ({ from: (t) => { assert.equal(t, 'distributor_rule')
 assert.equal(await readRule(ruleDb({ data: [{ enabled: true }], error: null })), true);
 assert.equal(await readRule(ruleDb({ data: [{ enabled: false }], error: null })), false);
 assert.equal(await readRule(ruleDb({ data: null, error: { code: 'PGRST205', message: 'Could not find the table' } })), null);
-assert.equal(await readRule(ruleDb({ data: [], error: null })), null);
+assert.equal(await readRule(ruleDb({ data: null, error: { code: '42P01', message: 'relation does not exist' } })), null);
+// Any other trouble is not "no table yet": it throws a short reason, never the raw error.
+await assert.rejects(readRule(ruleDb({ data: null, error: { code: '57014', message: 'timeout on row (secret@example.com)' } })), (e) => /57014/.test(e.message) && !/secret/.test(e.message));
+await assert.rejects(readRule(ruleDb({ data: null, error: { message: 'fetch failed: customer@example.com' } })), (e) => !/customer/.test(e.message));
+await assert.rejects(readRule(ruleDb({ data: [], error: null })), /missing/i);
+// The report keeps the shop's other lines and warns.
+rows = shopRows({ ...healthy, rule: null, ruleProblem: 'Couldn’t read the switch (57014)' }, now);
+assert.deepEqual(label(rows, 'Distributor rule'), { level: 'warn', label: 'Distributor rule', text: 'Couldn’t read the switch (57014)' });
+assert.ok(label(rows, 'Nightly backup'));
 
 // The email: subject counts, worst shops first, every shop's lines, escaped HTML.
 const reports = [

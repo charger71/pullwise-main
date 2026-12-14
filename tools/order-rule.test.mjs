@@ -1,6 +1,6 @@
 // node tools/order-rule.test.mjs
 import assert from 'node:assert/strict';
-import { orderRule, PREVIEW_SQL, READY_SQL, ENABLED_SQL, SET_ON_SQL, SET_OFF_SQL } from './order-rule.mjs';
+import { orderRule, realSql, PREVIEW_SQL, READY_SQL, ENABLED_SQL, SET_ON_SQL, SET_OFF_SQL } from './order-rule.mjs';
 
 const shops = { shops: [
   { id: 'catalog', projectRef: 'refcatalog', catalog: true },
@@ -74,14 +74,16 @@ for (const [args, re] of [
     row('Secret Plan #2', 'prh', 'SECRETCODE', 'lunar', 'HIDDENCODE', { hidden: true }),
     row('Quiet #3', 'prh', 'c', 'lunar', 'd', { hidden: true }),
     row('Stale #4', 'lunar', 'e', 'prh', 'f', { leftover: true }),
+    row('Hidden Stale #5', 'lunar', 'HSECRET', 'prh', 'HSECRET2', { leftover: true, hidden: true }),
   ] });
   await orderRule({ shop: 'derby', action: 'preview' }, { sql: f.sql, log: f.log, shops });
   const out = f.logs.join('\n');
   assert.doesNotMatch(out, /Secret Plan|SECRETCODE|HIDDENCODE|Quiet #3/);
-  assert.match(out, /4 titles would move\./);
-  assert.match(out, /2 of these are hidden from customers and not named here\./);
+  assert.match(out, /5 titles would move\./);
+  assert.doesNotMatch(out, /Hidden Stale|HSECRET/);
+  assert.match(out, /3 of these are hidden from customers and not named here\./);
   assert.match(out, /^Stale #4: Lunar e → PRH f \(check this code: no distributor's file lists it\)$/m);
-  assert.match(out, /1 of these has a code that no distributor's file lists/);
+  assert.match(out, /2 of these have a code that no distributor's file lists \(1 is hidden\): check them before switching on\./);
   assert.match(out, /^Visible #1: PRH a → Lunar b$/m);
 }
 
@@ -146,6 +148,41 @@ for (const ready of [{ total: 200, unmarked: 3 }, { total: 0, unmarked: 0 }]) {
 {
   const f = fake({ fail: /set_order_rule\(true\)/ });
   await rejects(orderRule({ shop: 'derby', action: 'on' }, { sql: f.sql, log: f.log, shops }), /Supabase API: 400/);
+}
+
+// A request that throws may still have committed: read the switch back and say what it holds; the run still fails.
+{
+  const f = fake({ fail: /set_order_rule\(true\)/, rule: true });
+  await rejects(orderRule({ shop: 'derby', action: 'on' }, { sql: f.sql, log: f.log, shops }), (e) => /request failed/.test(e.message) && /switch is on/.test(e.message) && !/refused/i.test(e.message));
+  const g = fake({ fail: /set_order_rule\(false\)/, rule: true });
+  await rejects(orderRule({ shop: 'derby', action: 'off' }, { sql: g.sql, log: g.log, shops }), /switch is on/);
+  const h = fake({ fail: /set_order_rule|distributor_rule/ });
+  await rejects(orderRule({ shop: 'derby', action: 'on' }, { sql: h.sql, log: h.log, shops }), /may or may not have gone through.*preview.*again/s);
+}
+
+// Nothing printed can run as a workflow command or break a line; the shop id in a refusal included.
+{
+  const f = fake({ preview: [row('::error::Bad\nTitle\u0007 #1', 'prh', '::set-output', 'lunar', 'x\r\ny')] });
+  await orderRule({ shop: 'derby', action: 'preview' }, { sql: f.sql, log: f.log, shops });
+  for (const m of f.logs) for (const line of m.split('\n')) assert.doesNotMatch(line, /^\s*::/);
+  const out = f.logs.join('\n');
+  assert.doesNotMatch(out, /[\u0000-\u0009\u000b-\u001f\u007f]/);
+  assert.match(out, /Bad Title/);
+  const g = fake();
+  await rejects(orderRule({ shop: '::error::x\ny', action: 'on' }, { sql: g.sql, log: g.log, shops }), (e) => !/\n/.test(e.message) && !/^\s*::/.test(e.message));
+}
+
+// realSql: a failure is its status alone; a bad answer has a fixed message.
+{
+  const reply = (status, body) => async () => ({ ok: status < 400, status, text: async () => body, json: async () => JSON.parse(body) });
+  await rejects(realSql('t', reply(400, '{"message":"duplicate key (sku)=(SECRET-123)"}'))('ref', 'select 1'), (e) => /HTTP 400/.test(e.message) && !/SECRET|duplicate/.test(e.message));
+  await rejects(realSql('t', reply(200, 'not json SECRET-123'))('ref', 'select 1'), (e) => e.message === 'The database sent an answer that could not be read.');
+  await rejects(realSql('t', reply(200, '{"a":1}'))('ref', 'select 1'), (e) => e.message === 'The database sent an answer that could not be read.');
+  assert.deepEqual(await realSql('t', reply(200, '[{"a":1}]'))('ref', 'select 1'), [{ a: 1 }]);
+  let seen;
+  await realSql('tok', async (url, init) => { seen = { url, init }; return reply(201, '[]')(); })('abc', 'select 2');
+  assert.equal(seen.url, 'https://api.supabase.com/v1/projects/abc/database/query');
+  assert.equal(JSON.parse(seen.init.body).query, 'select 2');
 }
 
 // The queries read, and the switch queries are the two documented calls.

@@ -166,7 +166,7 @@ Edge Functions (deploy with `supabase functions deploy <name>`):
 | `admin/` | Staff admin: `admin.js` (sign-in, routing), `lib.js` (shared helpers), `editor.js` (the rich text editor), `images.js` (pictures and uploads), `filters.js` (safe `.or()` search filters), `backup.js` (backup/restore/customer export logic), `sections/*.js`, `pull-list-pdf.js` and `order-sheet-pdf.js` (printable PDFs, built in the browser) |
 | `worker/` | The site Worker: serves every shop, generates `js/config.js` per domain and writes page titles, icons and the home banner into the HTML (`shop-page.js`, with tests), stores R2 images (`media.js`) and serves owners their nightly backups (`backups.js`) |
 | `shops.json` | Every shop: id, domains, Supabase URL, anon key (public), project ref |
-| `tools/` | `add-shop.mjs` (`npm run add-shop`: set up a new shop end to end), `deploy-plan.mjs` and `smoke-site.mjs` (the deploy workflow), `check-migrations.js`, `test-migrations.sh`, `restore.mjs` (backup file → SQL, for the terminal), `backup-shops.mjs` (the nightly automatic backup), `stamp-version.js` |
+| `tools/` | `add-shop.mjs` (`npm run add-shop`: set up a new shop end to end), `deploy-plan.mjs` and `smoke-site.mjs` (the deploy workflow), `check-migrations.js`, `test-migrations.sh`, `restore.mjs` (backup file → SQL, for the terminal), `backup-shops.mjs` (the nightly automatic backup), `order-rule.mjs` (preview, turn on and turn off a shop's distributor rule), `stamp-version.js` |
 | `js/import/apply.js` | Import database logic shared by the CLI and admin |
 | `js/catalog.js` | Filter/search listing shared by Pre-Orders and New Arrivals |
 | `js/pages/*.js` | Per-page scripts |
@@ -314,6 +314,10 @@ though it still can for things the catalog doesn't carry.
   the catalog sync and any upcoming catalog titles a shop is missing, the nightly backup, emails sent and failed in
   the last 24 hours, and the catalog's daily imports. A shop that can't be read is a Problem of its own; a report that
   can't be built at all still sends an email saying so. Can be run by hand, with a dry run that only prints it.
+- **Distributor rule** (`.github/workflows/order-rule.yml`, run by hand, `tools/order-rule.mjs`): pick a shop and `preview`
+  (the titles that would move to another distributor or code, nothing written), `on` (refused until the shop has finished
+  copying the catalog's distributor listings) or `off`. It never runs on the master catalog, and its log names titles and
+  codes only. The daily status report shows each shop's switch.
 - **Staff report emails** (`supabase/functions/report-email`, catalog): the left-out lists and the status report are
   sent from the catalog's own server as "Pullwise Reports <reports@pullwise.shop>" (the catalog's `RESEND_API_KEY`
   function secret; `REPORT_FROM` changes the sender), and recorded in its Admin → Emails. Only a caller holding the
