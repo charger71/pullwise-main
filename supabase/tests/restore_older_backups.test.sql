@@ -34,6 +34,15 @@ begin
   assert (select updated_at from public.distributors where key = 'sns') is not null, 'updated_at defaults';
   assert (select default_rank from public.distributors where key = 'sns') is null, 'default_rank stays null';
 
+  -- A listing from before from_catalog existed, and one that has it.
+  perform public.restore_stage_put('item_listings', 0, jsonb_build_array(jsonb_build_object('id', 9301, 'item_id', 9202, 'distributor', 'prh',
+    'stock_code', 'P9301', 'price_usd', 4.99, 'updated_at', '2027-01-01T00:00:00Z')));
+  perform public.restore_stage_put('item_listings', 1, jsonb_build_array(jsonb_build_object('id', 9302, 'item_id', 9202, 'distributor', 'prh',
+    'stock_code', 'P9302', 'from_catalog', true, 'updated_at', '2027-01-01T00:00:00Z')));
+  perform public.restore_apply_all(array['item_listings'], false);
+  assert (select not from_catalog and price_usd = 4.99 from public.item_listings where id = 9301), 'a listing without from_catalog restores, unmarked';
+  assert (select from_catalog from public.item_listings where id = 9302), 'a listing with from_catalog keeps it';
+
   -- A full row restores every value, including an explicit null where a default exists (settings.country).
   select to_jsonb(x) || '{"country": null, "city": "Restoreville"}' into v_row from public.settings x limit 1;
   if v_row is null then
