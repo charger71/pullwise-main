@@ -462,4 +462,33 @@ begin
   assert public.set_order_rule(true) = 1, 'already on: the choices are still applied';
 end $$;
 
+-- A title of the shop's own that leaves its home distributor remembers the code it has now: staff may have corrected the code
+-- since it was first moved.
+select pg_temp.title('Wrong Code', 'Image Comics', 'comics', 'lunar', 'L-WRONG', false);
+select pg_temp.listing('Wrong Code', 'prh', 'P-WRONG');
+do $$
+declare
+  v_id bigint := (pg_temp.item('Wrong Code')).id;
+begin
+  insert into public.shop_publisher_choices values ('image', 'issues', 'prh');
+  perform public.apply_order_choices(array[v_id]);
+  assert pg_temp.holds('Wrong Code') = 'prh P-WRONG 5.99 21 47', 'own title: moved to PRH: ' || pg_temp.holds('Wrong Code');
+  assert (pg_temp.item('Wrong Code')).home_distributor = 'lunar' and (pg_temp.item('Wrong Code')).home_sku = 'L-WRONG', 'own title: home is lunar WRONG';
+  update public.shop_publisher_choices set distributor = 'lunar';
+  perform public.apply_order_choices(array[v_id]);
+  assert (pg_temp.item('Wrong Code')).distributor = 'lunar' and (pg_temp.item('Wrong Code')).sku = 'L-WRONG', 'own title: back with Lunar';
+  update public.items set sku = 'L-RIGHT' where id = v_id;
+  if not exists (select 1 from public.item_listings where item_id = v_id and stock_code = 'L-RIGHT') then
+    perform pg_temp.listing('Wrong Code', 'lunar', 'L-RIGHT');
+  end if;
+  update public.shop_publisher_choices set distributor = 'prh';
+  perform public.apply_order_choices(array[v_id]);
+  assert (pg_temp.item('Wrong Code')).distributor = 'prh', 'own title: moved to PRH again';
+  assert (pg_temp.item('Wrong Code')).home_distributor = 'lunar' and (pg_temp.item('Wrong Code')).home_sku = 'L-RIGHT',
+    'own title: home is the corrected code: ' || coalesce((pg_temp.item('Wrong Code')).home_sku, '-');
+  perform public.set_order_rule(false);
+  assert (pg_temp.item('Wrong Code')).distributor = 'lunar' and (pg_temp.item('Wrong Code')).sku = 'L-RIGHT', 'own title: off puts it back on RIGHT';
+  delete from public.shop_publisher_choices;
+end $$;
+
 rollback;

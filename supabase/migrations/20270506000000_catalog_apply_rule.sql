@@ -132,7 +132,8 @@ begin
           v_keep := found;
         end if;
         -- The date the status follows is the one the title keeps: its own, unless its listing is about to bring the row's.
-        if v_apart or (v_keep and v_listed is not distinct from r.release_date) then v_release := v_own; end if;
+        -- A row without a date brings none, so a title keeping its own date follows that.
+        if v_apart or (v_keep and (r.release_date is null or v_listed is not distinct from r.release_date)) then v_release := v_own; end if;
       end if;
 
       -- The status a first import gives (js/import/apply.js initialStatus).

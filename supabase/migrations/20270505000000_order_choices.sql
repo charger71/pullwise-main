@@ -147,8 +147,11 @@ begin
       and not exists (select 1 from public.item_listings l where l.item_id = i.id and l.distributor <> 'other')
   ), moved as (
     update public.items i
+    -- Home is the pair first seen. A title of the shop's own that leaves its home distributor records the pair it has now,
+    -- as staff may have corrected the code since; a catalog title's home belongs to the catalog's row.
     set home_distributor = case when i.home_distributor is null then i.distributor else i.home_distributor end,
-        home_sku = case when i.home_distributor is null then i.sku else i.home_sku end,
+        home_sku = case when i.home_distributor is null or (i.catalog_id is null and i.distributor = i.home_distributor)
+                        then i.sku else i.home_sku end,
         distributor = m.distributor,
         sku = m.stock_code,
         retail_price = case when m.upcoming then coalesce(l.price_usd, i.retail_price) else i.retail_price end,

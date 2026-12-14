@@ -432,6 +432,20 @@ begin
   assert (pg_temp.item(83)).release_date = public.shop_today() - 50, 'and its listing then brings the date';
 end $$;
 
+-- Back from Canceled with no release date on the row: the title keeps its own, and so does its status.
+do $$
+declare
+  row_86 jsonb := pg_temp.trow(86, 'lunar', 'L86');
+begin
+  perform pg_temp.titles(row_86);
+  perform pg_temp.listings(pg_temp.lrow(86, 'lunar', 'L86'));
+  update public.items set release_date = public.shop_today() - 60 where catalog_id = 86;
+  perform pg_temp.titles(row_86 || '{"status": "canceled"}');
+  perform pg_temp.titles(row_86 || '{"release_date": null}');
+  assert (pg_temp.item(86)).release_date = public.shop_today() - 60, 'a row without a date: the title keeps its own date';
+  assert (pg_temp.item(86)).status = 'available', 'back from Canceled with no date on the row: still released, not pre-order: ' || (pg_temp.item(86)).status;
+end $$;
+
 -- Under Other with a code, and with a code but no distributor, when the row names a real distributor.
 do $$
 declare
