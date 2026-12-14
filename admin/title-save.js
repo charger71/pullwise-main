@@ -10,10 +10,10 @@ export function orderingFields(get) {
   return { sku: text('sku'), retail_price: retail === null ? null : Number(retail), foc_date: text('foc_date'), release_date: text('release_date') };
 }
 
-/** The form's `row` without the ordering fields that still say what the form was filled with from `item`. */
+/** The form's `row` without the ordering fields that still say what is stored on `item`. */
 export function changedRow(row, item) {
-  const opened = orderingFields((k) => (k === 'retail_price' ? item.retail_price ?? item.price : item[k]));
-  return Object.fromEntries(Object.entries(row).filter(([k, v]) => !(k in opened) || v !== opened[k]));
+  const stored = orderingFields((k) => item[k]);
+  return Object.fromEntries(Object.entries(row).filter(([k, v]) => !(k in stored) || v !== stored[k]));
 }
 
 /**
@@ -30,12 +30,20 @@ export async function saveTitle(sb, row, item) {
   }
   const patch = changedRow(row, item);
   const newCode = 'sku' in patch;
-  if (newCode) {
-    const now = await must(sb.from('items').select('distributor,sku').eq('id', item.id).single());
-    if (now.distributor !== item.distributor || now.sku !== item.sku) return { saved: false };
+  const update = sb.from('items').update(patch).eq('id', item.id);
+  if (!newCode) {
+    await must(update);
+    return { saved: true };
   }
-  await must(sb.from('items').update(patch).eq('id', item.id));
-  if (newCode && item.distributor && item.sku) {
+  // Only while the title still has the distributor and code it opened with, checked by the update itself.
+  const still = (q, k) => (item[k] == null ? q.is(k, null) : q.eq(k, item[k]));
+  const rows = await must(still(still(update, 'distributor'), 'sku').select('id'));
+  if (!rows.length) {
+    const there = await must(sb.from('items').select('id').eq('id', item.id));
+    if (!there.length) throw new Error('That title was deleted while it was open.');
+    return { saved: false };
+  }
+  if (item.distributor && item.sku) {
     try {
       await must(sb.from('item_listings').delete()
         .eq('item_id', item.id).eq('distributor', item.distributor).eq('stock_code', item.sku)

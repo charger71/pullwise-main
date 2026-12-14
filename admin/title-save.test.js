@@ -23,20 +23,27 @@ assert.deepEqual(changedRow(form(), blank), form(), 'filling blank fields in (as
 assert.equal('retail_price' in changedRow(form({ retail_price: '0.00' }), { ...item, retail_price: 0 }), false);
 assert.equal(changedRow(form({ retail_price: '' }), { ...item, retail_price: 0 }).retail_price, null);
 assert.equal('sku' in changedRow(form({ sku: ' 0127DC001 ' }), item), false);
-// The form shows the price when there's no retail price.
-assert.equal('retail_price' in changedRow(form({ retail_price: '5' }), { ...item, retail_price: null, price: 5 }), false);
+// With a shop price and no retail price, the form shows the shop price as retail. Clearing only the shop price sends that
+// retail price, so the title still has one.
+assert.deepEqual(changedRow({ ...form({ retail_price: '5' }), shop_price: null }, { ...item, retail_price: null, shop_price: 5, price: 5 }),
+  { title: 'Batman!', hidden: false, shop_price: null, retail_price: 5 });
 
-/** Records each call as [table, action, filters, patch]. `stored` is the title as the database has it now. */
+/** Records each call as [table, action, filters, patch]. `stored` is the title as the database has it now (null: deleted). */
 function fakeClient({ stored = item, fail = {} } = {}) {
   const calls = [];
   const start = (table, action, patch) => {
     const filters = [];
+    let asked = action === 'select';
     calls.push([table, action, filters, patch]);
     const q = {
       eq: (k, v) => (filters.push(['eq', k, v]), q),
       is: (k, v) => (filters.push(['is', k, v]), q),
-      single: () => q,
-      then: (ok) => ok(fail[action] ? { data: null, error: { message: fail[action] } } : { data: action === 'select' ? stored : null, error: null }),
+      select: () => ((asked = true), q),
+      then: (ok) => {
+        if (fail[action]) return ok({ data: null, error: { message: fail[action] } });
+        const hit = stored && filters.every(([, k, v]) => stored[k] === v);
+        return ok({ data: action === 'select' || asked ? (hit ? [{ id: stored.id }] : []) : null, error: null });
+      },
     };
     return q;
   };
@@ -53,40 +60,48 @@ assert.deepEqual(sb.calls, [['items', 'update', [['eq', 'id', 7]], { title: 'Bat
 for (const [typed, sent] of [['0127DC002', '0127DC002'], ['', null]]) {
   sb = fakeClient();
   assert.deepEqual(await saveTitle(sb, form({ sku: typed }), item), { saved: true });
-  assert.deepEqual(actions(sb), ['items select', 'items update', 'item_listings delete']);
-  assert.equal(sb.calls[1][3].sku, sent);
-  assert.deepEqual(sb.calls[2][2], [
+  assert.deepEqual(actions(sb), ['items update', 'item_listings delete']);
+  assert.deepEqual(sb.calls[0][2], [['eq', 'id', 7], ['eq', 'distributor', 'lunar'], ['eq', 'sku', '0127DC001']], 'checked in the same request');
+  assert.equal(sb.calls[0][3].sku, sent);
+  assert.deepEqual(sb.calls[1][2], [
     ['eq', 'item_id', 7], ['eq', 'distributor', 'lunar'], ['eq', 'stock_code', '0127DC001'],
     ['eq', 'from_catalog', false], ['is', 'last_seen_on', null], ['is', 'full_title', null],
   ]);
 }
 
-// The rule moved the title while it was open: nothing is written.
-for (const stored of [{ distributor: 'prh', sku: '0127DC001' }, { distributor: 'lunar', sku: '9781799500000' }]) {
+// The rule moved the title while it was open: the update finds no row, so nothing is written or deleted.
+for (const stored of [{ id: 7, distributor: 'prh', sku: '0127DC001' }, { id: 7, distributor: 'lunar', sku: '9781799500000' }, { id: 7, distributor: 'lunar', sku: null }]) {
   sb = fakeClient({ stored });
   assert.deepEqual(await saveTitle(sb, form({ sku: '0127DC002' }), item), { saved: false });
-  assert.deepEqual(actions(sb), ['items select']);
+  assert.deepEqual(actions(sb), ['items update', 'items select']);
 }
 
+// Deleted while it was open: that is what it says.
+sb = fakeClient({ stored: null });
+await assert.rejects(() => saveTitle(sb, form({ sku: '0127DC002' }), item), /^Error: That title was deleted while it was open\.$/);
+assert.equal(actions(sb).includes('item_listings delete'), false);
+
 // A title without a code had no listing to remove.
-sb = fakeClient({ stored: { distributor: null, sku: null } });
+sb = fakeClient({ stored: blank });
 assert.deepEqual(await saveTitle(sb, form(), blank), { saved: true });
-assert.deepEqual(actions(sb), ['items select', 'items update']);
+assert.deepEqual(actions(sb), ['items update']);
+assert.deepEqual(sb.calls[0][2], [['eq', 'id', 8], ['is', 'distributor', null], ['is', 'sku', null]]);
+// Given a code meanwhile.
+sb = fakeClient({ stored: { ...blank, distributor: 'lunar', sku: 'X' } });
+assert.deepEqual(await saveTitle(sb, form(), blank), { saved: false });
 
 // A new title is inserted whole.
 sb = fakeClient();
 assert.deepEqual(await saveTitle(sb, { ...form(), distributor: 'other' }, { status: 'pre_order', distributor: 'other' }), { saved: true });
 assert.deepEqual(sb.calls, [['items', 'insert', [], { ...form(), distributor: 'other' }]]);
 
-// A failed delete doesn't undo the save; a failed read or update is a failed save, and deletes nothing.
+// A failed delete doesn't undo the save; a failed update is a failed save, and deletes nothing.
 sb = fakeClient({ fail: { delete: 'boom' } });
 const left = await saveTitle(sb, form({ sku: '0127DC002' }), item);
 assert.equal(left.saved, true);
 assert.equal(left.deleteError.raw, 'boom');
-for (const action of ['select', 'update']) {
-  sb = fakeClient({ fail: { [action]: 'boom' } });
-  await assert.rejects(() => saveTitle(sb, form({ sku: '0127DC002' }), item));
-  assert.equal(actions(sb).includes('item_listings delete'), false);
-}
+sb = fakeClient({ fail: { update: 'boom' } });
+await assert.rejects(() => saveTitle(sb, form({ sku: '0127DC002' }), item));
+assert.deepEqual(actions(sb), ['items update']);
 
 console.log('title save tests passed');

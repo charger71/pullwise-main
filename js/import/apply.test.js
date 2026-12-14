@@ -6,19 +6,22 @@ import { parseSheet } from './distributors.js';
 import { planImport, applyImport, recordListings, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
 
 /** Just enough of the Supabase client for planImport and applyImport, over rows in memory. */
-function fakeClient(rows, { ruleError = null } = {}) {
+function fakeClient(rows, { ruleError = null, codes = [] } = {}) {
   const upserts = [];
   const inserts = [];
   const updates = [];
   const listings = [];
   const rpcs = [];
+  const reads = [];
+  const tables = { items: rows, item_listings: codes };
   const from = (table) => ({
     select() {
+      reads.push(table);
       const filters = [];
       const query = {
         eq: (k, v) => (filters.push((r) => r[k] === v), query),
         in: (k, vs) => (filters.push((r) => vs.includes(r[k])), query),
-        then: (ok) => ok({ data: table === 'items' ? rows.filter((r) => filters.every((f) => f(r))) : [], error: null }),
+        then: (ok) => ok({ data: (tables[table] ?? []).filter((r) => filters.every((f) => f(r))), error: null }),
       };
       return query;
     },
@@ -32,7 +35,7 @@ function fakeClient(rows, { ruleError = null } = {}) {
     rpcs.writesBefore = inserts.length + upserts.length + updates.length + listings.length;
     return ruleError ? { data: null, error: { message: ruleError } } : { data: { moved: 2 }, error: null };
   };
-  return { from, rpc, upserts, inserts, updates, listings, rpcs };
+  return { from, rpc, upserts, inserts, updates, listings, rpcs, reads };
 }
 
 const stored = () => [
@@ -414,6 +417,39 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   sb = fakeClient(rows, { ruleError: 'boom' });
   r = await applyImport(sb, parsed, { ...opts, rule: true });
   assert.deepEqual([r.added, r.listed, r.moved, r.moveError], [1, 1, 0, 'boom']);
+}
+
+// With the rule on, a title the rule moved keeps its old code as a listing: a sheet with that code finds the title by it.
+{
+  const moved = { id: 50, distributor: 'prh', sku: 'P50', upc: null, isbn: null, title: 'Moved Book', publisher: 'Marvel', cover_url: 'c' };
+  const rows = [moved, { id: 51, distributor: 'prh', sku: 'P51', upc: '510', title: 'Another Book', publisher: 'Marvel', cover_url: 'c' },
+    { id: 52, distributor: 'lunar', sku: 'NEWCODE', upc: null, title: 'Corrected Code', publisher: 'Marvel', cover_url: 'c' }];
+  const codes = [{ distributor: 'lunar', stock_code: 'L50', item: moved }, { distributor: 'lunar', stock_code: 'L52', item: rows[2] }, { distributor: 'prh', stock_code: 'L53', item: moved }];
+  const row = (extra) => ({ sku: 'L50', title: 'MOVED BOOK', publisher: 'Marvel', price: 9.99, ...extra });
+  const planOf = async (items, rule = true) => {
+    const p = await planImport(fakeClient(rows, { codes }), { distributor: 'lunar', items, rule });
+    return [p.listings.map((i) => [i.sku, i.existingTitle.id]), p.fresh.map((i) => i.sku), p.duplicates.map((i) => i.sku)];
+  };
+  assert.deepEqual(await planOf([row()]), [[['L50', 50]], [], []], 'no UPC or ISBN: found by its code');
+  assert.deepEqual(await planOf([row({ upc: '510' })]), [[['L50', 50]], [], []], "another title's UPC doesn't win over the code");
+  assert.deepEqual(await planOf([row({ upc: '510' }), row({ sku: 'L51', upc: '510' })]), [[['L50', 50], ['L51', 51]], [], []], 'that UPC still finds its own title for the next row');
+  assert.deepEqual(await planOf([row({ upc: '500' }), row({ sku: 'COPY', upc: '500' })]), [[['L50', 50]], [], ['COPY']], 'a second row with its UPC is a duplicate');
+  assert.deepEqual(await planOf([row({ sku: 'L52' }), row({ sku: 'L53' })]), [[], ['L52', 'L53'], []], "a title still under this distributor, or another distributor's code, isn't matched");
+  assert.deepEqual(await planOf([row()], false), [[], ['L50'], []], 'the rule off: as before');
+  assert.deepEqual(await planOf([row({ upc: '510' })], false), [[['L50', 51]], [], []], 'the rule off: as before');
+
+  let sb = fakeClient(rows, { codes });
+  await planImport(sb, { distributor: 'lunar', items: [row()] });
+  assert.equal(sb.reads.includes('item_listings'), false, 'the rule off: no extra request');
+  sb = fakeClient(rows, { codes });
+  await planImport(sb, { distributor: 'lunar', items: Array.from({ length: 450 }, (_, n) => row({ sku: `N${n}` })), rule: true });
+  assert.equal(sb.reads.filter((t) => t === 'item_listings').length, 3, '200 codes a request');
+
+  sb = fakeClient(rows, { codes });
+  const r = await applyImport(sb, { distributor: 'lunar', items: [row()], skipped: [] }, { today: '2026-12-13', fetchRemote: async () => null, rule: true });
+  assert.deepEqual(sb.listings.flatMap((l) => l.batch), [{ item_id: 50, distributor: 'lunar', stock_code: 'L50', price_usd: 9.99, last_seen_on: '2026-12-13' }]);
+  assert.equal(sb.inserts.length + sb.upserts.length + sb.updates.length, 0, 'items are never written');
+  assert.deepEqual([r.added, r.listed], [0, 1]);
 }
 
 // recordListings sends the sheet's facts to record_listings, 500 at a time.
