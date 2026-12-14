@@ -5,7 +5,7 @@ every night, and by hand from the admin whenever you want one.
 
 ## Automatic nightly backups
 
-Every night at about 4 a.m. Eastern, the **Automatic backup** GitHub workflow (`.github/workflows/backup.yml` →
+Every night at 08:15 UTC (3:15 a.m. Eastern, 4:15 in summer), started by the site Worker (`worker/daily-jobs.js`), the **Automatic backup** GitHub workflow (`.github/workflows/backup.yml` →
 `tools/backup-shops.mjs`) backs up **every shop in shops.json**: the same file as Download backup below, read with the
 shop's service key. Files go to the **private** R2 bucket `pullwise-backups` (bound to the Worker as `BACKUPS` in
 `wrangler.jsonc`; the Deploy workflow creates it if it's missing; it has no public address, unlike the media bucket):

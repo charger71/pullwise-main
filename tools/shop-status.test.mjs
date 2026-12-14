@@ -1,6 +1,6 @@
 // node tools/shop-status.test.mjs
 import assert from 'node:assert/strict';
-import { shopRows, shopLevel, statusEmail, ago, failureEmail, readRule } from './shop-status.mjs';
+import { shopRows, shopLevel, statusEmail, ago, failureEmail, readRule, dailyJobsRow } from './shop-status.mjs';
 
 const now = Date.parse('2026-11-20T13:00:00Z');
 const hoursAgo = (h) => new Date(now - h * 3600000).toISOString();
@@ -76,6 +76,17 @@ assert.equal(label(rows, 'Automatic PRH import').text, 'Ran 2 hours ago: PRH, ne
 assert.equal(label(rows, 'Automatic Lunar import').level, 'bad');
 assert.equal(label(shopRows({ ...catalog, imports: { prh_import: { ok: true, created_at: hoursAgo(60), message: 'x' } } }, now), 'Automatic PRH import').level, 'warn');
 assert.equal(label(shopRows({ ...catalog, imports: {} }, now), 'Automatic Lunar import').text, 'Has not run yet');
+
+// The catalog's Daily jobs line: a late or missing start is a Problem; a short wait for the job before it isn't.
+const start = (name, at, started) => ({ name, at, due: Date.parse(`2026-11-20T${at}:00Z`), started });
+const onTime = [start('Backup', '08:15', '2026-11-20T08:15:04Z'), start('Lunar import', '10:45', '2026-11-20T11:15:04Z')];
+assert.deepEqual(dailyJobsRow(onTime, now), { level: 'ok', label: 'Daily jobs', text: 'All started on time' });
+const lateRow = dailyJobsRow([start('Backup', '08:15', '2026-11-20T23:49:41Z'), start('PRH import', '10:30', null), start('Status report', '12:50', null)], now);
+assert.equal(lateRow.level, 'bad');
+assert.match(lateRow.text, /^Backup started 16 hours late \(due 08:15 UTC\); PRH import hasn’t started \(due 10:30 UTC, 3 hours ago\)\. Check/);
+assert.equal(label(shopRows({ ...catalog, starts: onTime }, now), 'Daily jobs').level, 'ok');
+assert.equal(label(shopRows({ ...catalog, startsProblem: 'x' }, now), 'Daily jobs').level, 'warn');
+assert.equal(label(rows, 'Daily jobs'), undefined, 'not read: no line');
 
 // The distributor rule: its switch is one line for a shop; a shop without the table yet (rule null) and the catalog have none.
 assert.deepEqual(label(shopRows({ ...healthy, rule: true }, now), 'Distributor rule'), { level: 'info', label: 'Distributor rule', text: 'on' });

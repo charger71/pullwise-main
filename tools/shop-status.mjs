@@ -7,7 +7,8 @@
 //   - whether the shop orders by the distributor rule (on or off; left out where the table isn't there yet, a Check line if it can't be read);
 //   - the nightly backup;
 //   - emails sent and failed in the last 24 hours;
-//   - on the master catalog, the daily PRH and Lunar imports and how many titles each left out;
+//   - on the master catalog, the daily PRH and Lunar imports and how many titles each left out, and whether the day's
+//     GitHub Actions jobs started on time (worker/daily-jobs.js; read with GITHUB_TOKEN, left out when there is none);
 //   - a line of activity: customers, open reservations, upcoming titles.
 // Each line is OK, Check (worth a look) or Problem (something failed or stopped); the subject says how many of each.
 // The email goes to STATUS_EMAIL from the catalog's server, as reports@pullwise.shop (tools/catalog-job.mjs sendEmail →
@@ -24,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jobCadence } from '../admin/cron.js';
 import { serviceClient, catalogShop, sendEmail } from './catalog-job.mjs';
+import { DAILY_JOBS, dailyRuns, githubApi, lastDue } from '../worker/daily-jobs.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOUR = 3600000;
@@ -36,6 +38,7 @@ const JOB_NAMES = {
   'pull-import-cleanup': 'Pull list import cleanup',
 };
 const DAILY_IMPORTS = { prh_import: 'Automatic PRH import', lunar_import: 'Automatic Lunar import' };
+const LATE_MS = 45 * 60000; // a daily job may wait this long for the ones before it
 export const LEVEL_WORD = { ok: 'OK', warn: 'Check', bad: 'Problem', info: '' };
 
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
@@ -51,8 +54,26 @@ export function ago(iso, now) {
 }
 
 /**
+ * The catalog's Daily jobs line: did each GitHub Actions job start near its time? A late or missing start means the
+ * Worker's timer didn't start it.
+ * @param starts  [{ name, at, due (ms), started (ISO, or null when it hasn't) }] (gatherStarts)
+ */
+export function dailyJobsRow(starts, now) {
+  const label = 'Daily jobs';
+  const late = starts.flatMap((s) => {
+    const after = (s.started ? Date.parse(s.started) : now) - s.due;
+    if (after <= LATE_MS) return [];
+    const by = after < 90 * 60000 ? plural(Math.round(after / 60000), 'minute') : plural(Math.round(after / HOUR), 'hour');
+    return [s.started ? `${s.name} started ${by} late (due ${s.at} UTC)` : `${s.name} hasn’t started (due ${s.at} UTC, ${by} ago)`];
+  });
+  return late.length
+    ? { level: 'bad', label, text: `${late.join('; ')}. Check the Worker’s GitHub token (SETUP.md → Daily jobs)` }
+    : { level: 'ok', label, text: 'All started on time' };
+}
+
+/**
  * One shop's status lines from what was read for it (gatherShop). Pure, so it can be tested.
- * @param d    { id, name, catalog, settings, health, sync, behind, missing, rule, lastBackup, emails, imports, leftOut, activity }
+ * @param d    { id, name, catalog, settings, health, sync, behind, missing, rule, lastBackup, emails, imports, leftOut, starts, startsProblem, activity }
  * @param now  Date.now()
  * @returns [{ level: 'ok' | 'warn' | 'bad' | 'info', label, text }]
  */
@@ -113,6 +134,8 @@ export function shopRows(d, now) {
 
   // The master catalog's daily imports.
   if (d.catalog) {
+    if (d.startsProblem) add('warn', 'Daily jobs', d.startsProblem);
+    else if (d.starts) rows.push(dailyJobsRow(d.starts, now));
     for (const [job, label] of Object.entries(DAILY_IMPORTS)) {
       const r = d.imports?.[job];
       const source = job === 'prh_import' ? 'prh' : 'lunar';
@@ -213,6 +236,12 @@ export async function readRule(sb) {
   return data[0].enabled;
 }
 
+/** When each daily job last due started, for dailyJobsRow. `gh` is worker/daily-jobs.js githubApi. */
+export const gatherStarts = (gh, now) => Promise.all(DAILY_JOBS.map(async (job) => {
+  const due = lastDue(job, now);
+  return { name: job.name, at: job.at, due, started: (await dailyRuns(gh, job, due))[0]?.created_at ?? null };
+}));
+
 /** What shopRows needs for one shop. `catalogTitles` is the catalog's [{ id, updated_at, upcoming }]. */
 export async function gatherShop(sb, shop, catalogTitles, now) {
   const since = new Date(now - 24 * HOUR).toISOString();
@@ -238,6 +267,9 @@ export async function gatherShop(sb, shop, catalogTitles, now) {
     },
   };
   if (shop.catalog) {
+    if (process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY) {
+      try { d.starts = await gatherStarts(githubApi({ repo: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN }), now); } catch (err) { d.startsProblem = `Couldn’t read the runs (${err.message})`; }
+    }
     d.imports = {};
     for (const job of Object.keys(DAILY_IMPORTS)) d.imports[job] = await one(sb.from('job_log').select('ok,message,created_at').eq('job', job).order('id', { ascending: false }).limit(1));
     d.leftOut = {};

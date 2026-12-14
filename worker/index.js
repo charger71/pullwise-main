@@ -14,6 +14,7 @@
 //  * /__unsubscribe is the unsubscribe and skip links of its emails on its own domain (worker/unsubscribe.js).
 //  * GET /__backups lists and serves the shop's nightly backup files to its owners (worker/backups.js).
 //  * GET/POST /__catalog-import shows and starts the daily PRH and Lunar import Actions, on the master catalog only (worker/catalog-import.js).
+//  * Its cron trigger starts the nightly backup, the daily imports and the status report (worker/daily-jobs.js).
 //  * GET /catalog.json is the public read-only catalog feed, on the master catalog only ("catalog": true) (worker/catalog-feed.js).
 //  * /manifest.webmanifest is the shop's installable pull list app (app.html), under its name, icon and colors;
 //    app.<shop domain> forwards to that app on the shop's main domain. Only shops marked "app": true in shops.json
@@ -28,6 +29,7 @@ import { unsubscribeProxy } from './unsubscribe.js';
 import { BACKUPS_PATH, backupFiles } from './backups.js';
 import { CATALOG_FEED_PATH, catalogFeed } from './catalog-feed.js';
 import { CATALOG_IMPORT_PATH, catalogImport } from './catalog-import.js';
+import { startDailyJobs } from './daily-jobs.js';
 import { MEDIA_UPLOAD_PATH, MEDIA_SERVE_PATH, STORAGE_SERVE_PATH, EMAIL_LOGO_PATH, UNSUBSCRIBE_PATH, ASSET_LINKS_PATH, assetLinks, findShop, hasApp, NO_APP_PATH, appRedirect, appManifest, appSplash, configJs, fileOf, PAGE_SLUGS, NOT_FOUND_FILE, customSlugOf, customPageSlug, postSlugOf, pageTitle, headTags, hero, bodyLayoutAttrs, sitemapXml, robotsTxt, SITEMAP_MAX_POSTS, SITEMAP_MAX_EVENTS, siteUrl, seriesPreview, seriesPreviewTags } from './shop-page.js';
 import { seriesKeyIn, seriesLink } from '../js/follow-link.js';
 import { unusedDefaultPreloads } from '../js/theme-vars.js';
@@ -63,6 +65,10 @@ export default {
     if (!versioned) return handle(request, env, ctx);
     const res = await handle(new Request(versioned.url, request), env, ctx);
     return versionedResponse(res, versioned.url.pathname, versioned.current);
+  },
+  // The main Worker's cron trigger: starts the daily GitHub Actions jobs on time (daily-jobs.js).
+  async scheduled(event, env) {
+    await startDailyJobs(env, event.scheduledTime);
   },
 };
 

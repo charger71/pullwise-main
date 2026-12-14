@@ -164,7 +164,7 @@ Edge Functions (deploy with `supabase functions deploy <name>`):
 | `js/content.js` | Loads, sanitizes and shows staff-edited page text (`pages`, `faqs` tables) |
 | `js/page-defaults.js` | Starting page text and FAQ (demo mode, new shops) and the list of editable blocks |
 | `admin/` | Staff admin: `admin.js` (sign-in, routing), `lib.js` (shared helpers), `editor.js` (the rich text editor), `images.js` (pictures and uploads), `filters.js` (safe `.or()` search filters), `backup.js` (backup/restore/customer export logic), `sections/*.js`, `pull-list-pdf.js` and `order-sheet-pdf.js` (printable PDFs, built in the browser) |
-| `worker/` | The site Worker: serves every shop, generates `js/config.js` per domain and writes page titles, icons and the home banner into the HTML (`shop-page.js`, with tests), stores R2 images (`media.js`) and serves owners their nightly backups (`backups.js`) |
+| `worker/` | The site Worker: serves every shop, generates `js/config.js` per domain and writes page titles, icons and the home banner into the HTML (`shop-page.js`, with tests), stores R2 images (`media.js`), serves owners their nightly backups (`backups.js`) and starts the daily jobs (`daily-jobs.js`) |
 | `shops.json` | Every shop: id, domains, Supabase URL, anon key (public), project ref |
 | `tools/` | `add-shop.mjs` (`npm run add-shop`: set up a new shop end to end), `deploy-plan.mjs` and `smoke-site.mjs` (the deploy workflow), `check-migrations.js`, `test-migrations.sh`, `restore.mjs` (backup file → SQL, for the terminal), `backup-shops.mjs` (the nightly automatic backup), `order-rule.mjs` (preview, turn on and turn off a shop's distributor rule), `stamp-version.js` |
 | `js/import/apply.js` | Import database logic shared by the CLI and admin |
@@ -183,7 +183,7 @@ npm test
 Runs the date helpers (`js/dates.test.js`), the email tests (`supabase/functions/weekly-pull-list/email.test.js`), the
 staff-management rules, import exclusions, the error-message translator (`js/errors.test.js`), the admin search filters
 (`admin/filters.test.js`), backup/restore logic (`admin/backup.test.js`, `tools/restore.test.js`), the site Worker's page
-logic (`worker/shop-page.test.js`), the catalog feed (`worker/catalog-feed.test.js`), and the migration rules (`tools/check-migrations.js` and its tests).
+logic (`worker/shop-page.test.js`), the catalog feed (`worker/catalog-feed.test.js`), the daily jobs' timer (`worker/daily-jobs.test.js`), and the migration rules (`tools/check-migrations.js` and its tests).
 
 **Migrations on a blank database:** `tools/test-migrations.sh` (needs Docker and the Supabase CLI) starts Supabase's own
 Postgres image, runs `supabase db push --include-seed` the way a new shop is installed, checks a second push changes
@@ -294,7 +294,14 @@ though it still can for things the catalog doesn't carry.
   deleted; a title hidden in the catalog stops syncing.
 - The deploy gives every shop the catalog's address (`CATALOG_URL`, `CATALOG_ANON_KEY` function secrets). Progress
   is in `catalog_sync_state`; runs that changed something show in Import → Recent Runs as "Master catalog sync".
-- **Automatic Lunar import** (`.github/workflows/lunar-import.yml`, daily at 11:15 UTC, `tools/lunar-auto-import.mjs`):
+- **Daily jobs on time** (`worker/daily-jobs.js`): GitHub runs its own schedules hours late, so the main Worker's cron
+  trigger (every 5 minutes, 08:00 to 13:55 UTC; set by the Deploy workflow, never on the canary Worker) starts the nightly
+  backup (08:15 UTC), the PRH import (10:30), the Lunar import (10:45) and the status report (11:35), each after the one
+  before it has finished, and tries again if a start fails. To change a time, change it there. GitHub's schedules remain
+  as a fallback: a scheduled run stops at once when that day's run has already succeeded (`tools/daily-guard.mjs`). Runs
+  started by hand, "Run now" and dry runs skip that check and don't count as the day's run. The status report's Daily
+  jobs line is a Problem when a job started late or not at all.
+- **Automatic Lunar import** (`.github/workflows/lunar-import.yml`, daily at 10:45 UTC, `tools/lunar-auto-import.mjs`):
   Lunar's public sheets (`lunardistribution.com/home/productdatafile?foc=M/D/YYYY` and `?release=…`), the FOC sheets
   for the next 52 Mondays (everything Lunar has posted; empty ones are passed over) and the release sheets for this week and the next 4 Wednesdays, go through the same code as
   Admin → Import (`readWorkbook` → `parseSheet` with the Always Skip list → `applyImport`). Titles already stored as
@@ -313,10 +320,10 @@ though it still can for things the catalog doesn't carry.
   Recent Runs as "Automatic PRH import"; the workflow can be run by hand, with a dry run that only counts.
   Each daily import also saves what it left out (and why) for Import → Left Out, and emails that list to
   `LEFT_OUT_EMAIL` (`js/import/left-out.js`).
-- **Daily status report** (`.github/workflows/status-report.yml`, daily at 11:07 UTC, in by 8 a.m. Eastern, `tools/shop-status.mjs`): one
+- **Daily status report** (`.github/workflows/status-report.yml`, daily at 11:35 UTC, in by 8 a.m. Eastern, `tools/shop-status.mjs`): one
   email to `STATUS_EMAIL` with every shop's health, each line OK, Check or Problem: scheduled jobs (`staff_health`),
   the catalog sync and any upcoming catalog titles a shop is missing, the nightly backup, emails sent and failed in
-  the last 24 hours, and the catalog's daily imports. A shop that can't be read is a Problem of its own; a report that
+  the last 24 hours, and the catalog's daily imports and whether the daily jobs started on time. A shop that can't be read is a Problem of its own; a report that
   can't be built at all still sends an email saying so. Can be run by hand, with a dry run that only prints it.
 - **Distributor rule** (`.github/workflows/order-rule.yml`, run by hand, `tools/order-rule.mjs`): pick a shop and `preview`
   (the titles that would move to another distributor or code, nothing written), `on` (refused until the shop has finished
