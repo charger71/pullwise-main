@@ -211,11 +211,12 @@ assert.equal(listed.image, `https://abc.supabase.co/storage/v1/render/image/publ
 assert.equal(seriesPreview({ entry: { title: 'X', cover_url: 'https://cdn.test/series.jpg' }, items: [{ title: 'X', cover_url: `${SB}/a.jpg` }] }, pops).image, 'https://cdn.test/series.jpg', "the Series list's cover wins");
 assert.equal(seriesPreview({ entry: { title: 'X', cover_url: 'http://insecure.test/a.jpg' } }, pops).image, '', 'http pictures are left out');
 // A series the shop can't order: no invitation to follow it; one it doesn't show has no preview unless titles are listed.
-const asked = seriesPreview({ entry: { title: 'X', publisher: 'DC' }, items: [], state: 'ask' }, pops);
-assert.equal(asked.description, "X from DC at Pop's Comics.");
-assert.equal(seriesPreview({ entry: { title: 'X' }, items: [], state: 'hide' }, pops), null, 'hidden with nothing to show: as if not found');
-assert.equal(seriesPreview({ entry: null, items: [{ title: 'X' }], state: 'hide' }, pops).description, "X at Pop's Comics.");
-assert.deepEqual(seriesPreview({ entry: { title: 'X' }, state: 'order' }, pops), seriesPreview({ entry: { title: 'X' } }, pops), 'no state counts as order');
+const example = { shop_name: 'Example Comics' };
+const asked = seriesPreview({ entry: { title: 'X', publisher: 'DC' }, items: [], state: 'ask' }, example);
+assert.equal(asked.description, "X from DC at Example Comics.");
+assert.equal(seriesPreview({ entry: { title: 'X' }, items: [], state: 'hide' }, example), null, 'hidden with nothing to show: as if not found');
+assert.equal(seriesPreview({ entry: null, items: [{ title: 'X' }], state: 'hide' }, example).description, "X at Example Comics.");
+assert.deepEqual(seriesPreview({ entry: { title: 'X' }, state: 'order' }, example), seriesPreview({ entry: { title: 'X' } }, example), 'no state counts as order');
 // What the preview reads: the state comes with the other two reads, and 'order' stands in when it can't be had.
 const seriesReads = (state) => {
   const paths = [];
