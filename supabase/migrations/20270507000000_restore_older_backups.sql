@@ -42,6 +42,8 @@ begin
       raise exception 'Nothing was uploaded for %.', t using errcode = 'P0001';
     end if;
   end loop;
+  -- Takes its turn with the distributor rule (20270505000000_order_choices.sql) before any table, or the two could deadlock.
+  perform 1 from public.distributor_rule where id = 1 for update;
   -- Triggers that email or notify people skip rows a restore puts back (event_signup_email_trigger).
   perform set_config('app.restoring', 'on', true);
   -- Customers' sign-ins (auth_users) load first, so the customers that point at them find them. Accounts that already

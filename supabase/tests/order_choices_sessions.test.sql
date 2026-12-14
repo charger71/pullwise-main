@@ -174,6 +174,25 @@ begin
   perform pg_temp.check(pg_temp.pair('OffFirst') = 'lunar L-OffFirst', 'switch off, then a refresh: the title is back and stays: ' || pg_temp.pair('OffFirst'));
 end $$;
 
+-- A restore takes its turn too: it can write titles and then the switch, the other way round from a run.
+update public.distributor_rule set enabled = true;
+select pg_temp.run('one', $q$select public.restore_stage_put('items', 0, '[{"id": 9901, "title": "Restored", "issue_number": "1", "status": "pre_order"}]')::text$q$),
+       pg_temp.run('one', $q$select public.restore_stage_put('distributor_rule', 0, '[{"id": 1, "enabled": true}]')::text$q$);
+do $$
+declare
+  o record;
+begin
+  o := pg_temp.overlap('select public.restore_apply_all(array[''items'', ''distributor_rule''], false)::text', 'select public.refresh_order_choices()::text');
+  perform pg_temp.check(o.waited, 'a restore, then a run: the run waits');
+  perform pg_temp.check((o.second::jsonb ->> 'moved')::int > 0 and pg_temp.pair('OffFirst') = 'prh P-OffFirst', 'a restore, then a run: the run then does its work, got ' || o.second);
+  perform pg_temp.check(pg_temp.id('Restored') = 9901, 'a restore, then a run: the restore did its work');
+end $$;
+-- No switch row to hold: the restore still works, and brings the row back.
+delete from public.distributor_rule;
+select pg_temp.run('one', $q$select public.restore_stage_put('distributor_rule', 0, '[{"id": 1, "enabled": true}]')::text$q$);
+select pg_temp.run('one', $q$select public.restore_apply_all(array['distributor_rule'], false)::text$q$);
+select pg_temp.check((select enabled from public.distributor_rule), 'a restore with no switch row brings it back');
+
 do $$
 begin
   if exists (select 1 from fails) then
