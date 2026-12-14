@@ -1,6 +1,6 @@
 # Distributors per shop: who a shop orders from, and what happens when one closes
 
-Date: 2026-12-10 · Status: approved by the owner, amended 2026-12-13
+Date: 2026-12-10 · Status: approved by the owner, amended 2026-12-13 and 2026-12-14
 
 Mockups: [admin](../mockups/distributors-admin.html), [storefront](../mockups/distributors-storefront.html),
 screenshots in [mockups/distributors-shots/](../mockups/distributors-shots/).
@@ -33,6 +33,24 @@ What the live catalog showed on 2026-12-13 (118 titles with two listings):
   cutoff on 67** (usually a week). A shop choosing PRH for DC trades will see those without a cutoff under "No cutoff".
   The settings in 2c must say so.
 - PRH's order file needs no change: its code matches the listing's code on all 3,489 PRH titles and every shared book.
+
+## Amendment, 2026-12-14
+
+Settled while planning step 2b (`docs/superpowers/plans/2026-12-14-distributor-enforcement-step-2b.md`) and approved by
+the owner. Where the text below says otherwise, this section wins; the passages it contradicts have been corrected.
+
+1. **The note shows on every title the shop can't order, not only open pre-orders.** New This Wednesday goes by release
+   date, so an Ask in store title would otherwise appear there as if it were on the shelf.
+2. **"Don't show" also takes titles already on the shelf off the site**, because it covers browsing, search and New This
+   Wednesday. The turn-off dialog in 2c must say so.
+3. **A customer who already reserved the title can lower the quantity or remove it, but not raise it.**
+4. **A follow never swaps in another cover.** If the main cover can't be ordered, the follow skips that issue.
+5. **A series whose open issues all say Ask in store shows the note instead of Follow.** Existing follows stay, and start
+   adding issues again if the shop can order them later. Artists can always be followed, as their books span publishers.
+6. **The Follows page says "New issues: Ask in store"**, or "Some new issues: Ask in store" when only some can't be ordered.
+7. **The note appears only on reservations not ordered yet.** Copies already on order or ready for pickup never say it.
+8. **The app's "Notify Me When It's In" is not offered on these titles**, and a request made earlier waits. Titles turn
+   "new" by date alone, so it would announce books the shop never ordered.
 
 ## Why
 
@@ -257,8 +275,8 @@ it get "Show, ask in store" and see the banner and dialog until the owner saves 
 
 The title data the storefront already reads gains `orderable` (and, when not, `ask_in_store` or hidden). Cards, the
 details dialog, series pages, search and the app show "Ask in store" in place of **Add to pull list**, **Add all
-covers** and **+ Follow** on unorderable titles, or leave hidden ones out. The weekly email only lists a customer's
-own lines, so it needs no filtering; it shows the "Ask in store" note on those titles.
+covers** and **+ Follow** on unorderable titles, or leave hidden ones out (amendments 1, 2, 5 and 8 of 2026-12-14). The weekly email only lists a customer's
+own lines, so it needs no filtering; it shows the "Ask in store" note on lines not ordered yet (amendment 7).
 
 ### Admin
 
@@ -400,7 +418,7 @@ Marked *(my call)* where Claude decided and the owner hasn't yet confirmed.
 - **Staff can still add an unorderable title for a customer** *(my call)*, after a confirmation ("We don't order this
   from a distributor you use"), because "Ask in store" means the shop may get it another way. Such lines appear in
   **Can't order**. Customer paths (pull list add, add all covers, follows, customer re-orders) are refused by the
-  database.
+  database, except that a customer's existing reservation can be lowered or removed (amendment 3 of 2026-12-14).
 - **What the data shows today** (Lunar's sheets vs. the catalog's PRH titles, matched on UPC/ISBN, 2026-12-10): apart
   from DC, almost nothing is on both; Titan Comics had 10 titles on both. DC's overlap couldn't be measured from the
   catalog because `takesOver()` drops PRH's codes; per the owner, it is DC's trades.

@@ -130,7 +130,7 @@ export async function rankByPulls(ids) {
  */
 // What a title card, the popup's first view and a reservation need. Leaves out the description and ISBN (the popup
 // fetches them) and the search-only columns, about half of each row.
-export const LIST_COLUMNS = 'id,title,issue_number,publisher,category_id,status,cover_url,cover_thumb_url,price,retail_price,shop_price,release_date,foc_date,arrived_on,staff_pick,featured,badges,mature,hidden,variant,creators,series_key,arrival_rank,created_at,updated_at';
+export const LIST_COLUMNS = 'id,title,issue_number,publisher,category_id,status,cover_url,cover_thumb_url,price,retail_price,shop_price,release_date,foc_date,arrived_on,staff_pick,featured,badges,mature,hidden,order_state,variant,creators,series_key,arrival_rank,created_at,updated_at';
 
 async function fetchItems(f) {
   // A search with no letters or digits in it ("!!!", emoji, or a script the search can't read yet) matches
@@ -159,6 +159,7 @@ async function fetchItems(f) {
         (!f.featured || i.featured) &&
         (!f.staffPick || i.staff_pick) &&
         !i.hidden &&
+        i.order_state !== 'hide' &&
         words.every((w) => text(i).includes(w)),
     );
     rows = [...rows].sort(sorter(f.order));
@@ -183,7 +184,8 @@ async function fetchItems(f) {
   let query = sb
     .from('items')
     .select(columns, f.countOnly ? { count: 'exact', head: true } : counting ? { count: 'exact' } : undefined)
-    .eq('hidden', false);
+    .eq('hidden', false)
+    .neq('order_state', 'hide');
   if (f.categorySlug) query = query.eq('cat.slug', f.categorySlug);
   if (f.ids) query = query.in('id', f.ids);
   if (f.seriesKey) query = query.eq('series_key', f.seriesKey);
@@ -284,7 +286,10 @@ export async function getFocDates(statuses, focFrom) {
   return unwrap(await sb.rpc('catalog_foc_dates', { p_statuses: statuses, p_from: focFrom })).map((r) => r.foc_date);
 }
 
-/** One visible title by id, or null. */
+/**
+ * One visible title by id, or null. No order_state filter, on purpose: the read policy decides, so a customer can
+ * still open a title on their own list that the shop has since chosen not to show.
+ */
 export async function getItem(id) {
   if (DEMO) return (await demo()).items.find((i) => i.id === id && !i.hidden) ?? null;
   const sb = await supabase();
@@ -296,11 +301,11 @@ export async function getVariants(item) {
   if (!item.series_key || !item.issue_number) return [item];
   if (DEMO) {
     const { items } = await demo();
-    return items.filter((i) => i.series_key === item.series_key && i.issue_number === item.issue_number && !i.hidden);
+    return items.filter((i) => i.series_key === item.series_key && i.issue_number === item.issue_number && !i.hidden && i.order_state !== 'hide');
   }
   const sb = await supabase();
   const rows = unwrap(
-    await sb.from('items').select('*').eq('hidden', false).eq('series_key', item.series_key).eq('issue_number', item.issue_number).order('variant', { nullsFirst: true }).order('id').limit(40),
+    await sb.from('items').select('*').eq('hidden', false).neq('order_state', 'hide').eq('series_key', item.series_key).eq('issue_number', item.issue_number).order('variant', { nullsFirst: true }).order('id').limit(40),
   );
   return rows.some((r) => r.id === item.id) ? rows : [item, ...rows];
 }

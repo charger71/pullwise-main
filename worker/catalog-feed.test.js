@@ -224,6 +224,8 @@ assert.ok(log.every((l) => !l.init.method || l.init.method === 'GET'));
 const q = new URLSearchParams(itemsQuery({ foc: '2026-11-16', release: '2026-12-09', q: "Batman's ark", limit: 10, offset: 20 }, '2026-11-13'));
 assert.equal(q.get('status'), 'eq.pre_order');
 assert.equal(q.get('hidden'), 'eq.false');
+// A title the shop chose not to show is left out; order_state is filtered on, never sent in the feed.
+assert.equal(q.get('order_state'), 'neq.hide');
 assert.equal(q.get('or'), '(foc_date.is.null,foc_date.gte.2026-11-13)');
 assert.equal(q.get('foc_date'), 'eq.2026-11-16');
 assert.equal(q.get('release_date'), 'eq.2026-12-09');
