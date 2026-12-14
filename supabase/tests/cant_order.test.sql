@@ -75,12 +75,33 @@ create function pg_temp.row_text(p_title text, p_loc int default null) returns t
   select coalesce((select format('%s (%s open, %s orders) + %s %s = %s, sent %s change %s', r.customer_copies, r.customer_open, r.customers, r.shop_copies,
                                  coalesce(r.shop_status, 'none'), r.total, coalesce(r.submitted::text, '-'), coalesce(r.change::text, '-'))
                    from pg_temp.orow(p_title, p_loc) r where r.item_id is not null), 'none') $$;
+-- What Place Order does with the title, from the rows it loads (p_ordering_only): none, or who asks for it. The conditions are those of
+-- admin/order-export.js: lunarFile (wanted), prhExport (adds and lower) and orderState (to_order and changed, which Mark Ordered, the CSV
+-- and the PDF take).
+create function pg_temp.asked(p_title text, p_loc int default null) returns text language sql as $$
+  select coalesce((
+    select concat_ws(', ', 'listed',
+                     case when r.total > 0 or r.submitted is not null then 'lunar ' || r.total end,
+                     case when r.total - coalesce(r.submitted, 0) > 0 then 'prh ' || r.total - coalesce(r.submitted, 0) end,
+                     case when r.submitted is not null and r.total < r.submitted then 'prh lower' end,
+                     case when r.submitted is not null and r.total <> r.submitted then 'changed'
+                          when r.total > 0 and (r.customer_open > 0 or r.shop_status = 'open' or (not r.shop_saved and r.shop_copies > 0)) then 'to order' end)
+    from public.items i cross join lateral public.staff_order_rows(i.foc_date, 'all', pg_temp.loc(p_loc), true) r where i.title = p_title and r.item_id = i.id), 'none') $$;
+-- A waiting title something was ordered for: its row is in the full view, and Place Order has nothing of it, at any location.
+create function pg_temp.full_view_only(p_when text, p_title text, p_row text) returns void language plpgsql as $$
+begin
+  assert (select public._order_waits(i) from public.items i where i.title = p_title), p_when || ': setup: the title waits';
+  assert pg_temp.row_text(p_title) = p_row, format('%s: the full view: %s', p_when, pg_temp.row_text(p_title));
+  assert pg_temp.asked(p_title) = 'none' and pg_temp.asked(p_title, 1) = 'none' and pg_temp.asked(p_title, 2) = 'none', format('%s: Place Order: %s', p_when, pg_temp.asked(p_title));
+  perform pg_temp.one_place(p_when);
+end $$;
 -- The same in Can't Order: "customers copies".
 create function pg_temp.cant(p_title text, p_loc int default null) returns text language sql as $$
   select coalesce((select c.customers || ' ' || c.copies from public.staff_cant_order(pg_temp.loc(p_loc)) c where c.item_id = pg_temp.id(p_title)), 'none') $$;
 
 -- Every open copy is in exactly one place: on the order screens, held back there (a paused or unapproved customer), or in Can't Order.
--- Compared title by title, for each location and for all. And the cutoffs' totals are their rows'.
+-- Compared title by title, for each location and for all. And a cutoff's figures are those of its rows to order (Place Order), while
+-- all_titles counts every row (Store Order).
 create function pg_temp.one_place(p_when text) returns void language plpgsql as $$
 declare
   n     int;
@@ -101,10 +122,12 @@ begin
                         join public.reservations r on r.id = l and not r.reorder where x.item_id = i.id) c
     where a.n <> o.n + h.n + c.n or (c.n > 0 and o.n + h.n > 0);
     assert v_bad is null, format('%s, location %s: %s', p_when, n, v_bad);
-    select string_agg(format('%s: %s', c.foc_date, c), '; ') into v_bad
+    select string_agg(format('%s: %s, rows %s', c.foc_date, c, r), '; ') into v_bad
     from public.staff_order_cutoffs('all', v_loc) c
-    cross join lateral (select count(*) as titles, sum(r.total) as total, sum(r.shop_copies) as store from public.staff_order_rows(c.foc_date, 'all', v_loc) r) r
-    where (c.all_titles, c.total, c.shop_copies) is distinct from (r.titles, r.total, r.store);
+    cross join lateral (select count(*) filter (where r.total > 0) as titles, coalesce(sum(r.customer_copies), 0) as customers, coalesce(sum(r.shop_copies), 0) as store, coalesce(sum(r.total), 0) as total,
+                               coalesce(sum(r.total * r.price), 0) as cost, max(r.submitted_at) as at, count(*) filter (where r.change <> 0) as changed from public.staff_order_rows(c.foc_date, 'all', v_loc, true) r) r
+    where (c.titles, c.customer_copies, c.shop_copies, c.total, c.cost, c.submitted_at, c.changed) is distinct from (r.titles, r.customers, r.store, r.total, r.cost, r.at, r.changed)
+       or c.all_titles <> (select count(*) from public.staff_order_rows(c.foc_date, 'all', v_loc));
     assert v_bad is null, format('%s, location %s: the cutoffs are not their rows: %s', p_when, n, v_bad);
   end loop;
 end $$;
@@ -149,7 +172,7 @@ select public.set_order_rule(true);
 -- ---------------------------------------------------------------------------------------------------------------------
 -- With every title on order, nothing changes
 -- ---------------------------------------------------------------------------------------------------------------------
-do $$
+create function pg_temp.as_before(p_when text) returns void language plpgsql as $$
 declare
   n     int;
   d     text;
@@ -157,28 +180,34 @@ declare
   v_n   int := 0;
   r     record;
 begin
-  assert not exists (select 1 from public.items where order_state <> 'order'), 'setup: every title is orderable';
+  assert not exists (select 1 from public.items where order_state <> 'order'), p_when || ': setup: every title is orderable';
   foreach n in array array[0, 1, 2] loop
     v_loc := pg_temp.loc(n);
     foreach d in array array['all', 'lunar', 'prh', 'none'] loop
       for r in select distinct foc_date from public.items loop
         assert (select jsonb_agg(to_jsonb(x)) from public.staff_order_rows(r.foc_date, d, v_loc) x)
-               is not distinct from (select jsonb_agg(to_jsonb(x)) from pg_temp.old_order_rows(r.foc_date, d, v_loc) x), format('the same rows: cutoff %s, %s, location %s', r.foc_date, d, n);
+               is not distinct from (select jsonb_agg(to_jsonb(x)) from pg_temp.old_order_rows(r.foc_date, d, v_loc) x), format('%s: the same rows: cutoff %s, %s, location %s', p_when, r.foc_date, d, n);
         assert (select jsonb_agg(to_jsonb(x)) from public.staff_order_rows(r.foc_date, d, v_loc, true) x)
                is not distinct from (select jsonb_agg(to_jsonb(x)) from pg_temp.old_order_rows(r.foc_date, d, v_loc) x where x.total > 0 or x.submitted is not null),
-          format('the same rows to order: cutoff %s, %s, location %s', r.foc_date, d, n);
+          format('%s: the same rows to order: cutoff %s, %s, location %s', p_when, r.foc_date, d, n);
         v_n := v_n + (select count(*) from public.staff_order_rows(r.foc_date, d, v_loc));
       end loop;
       assert (select jsonb_agg(to_jsonb(x)) from public.staff_order_cutoffs(d, v_loc) x) is not distinct from (select jsonb_agg(to_jsonb(x)) from pg_temp.old_order_cutoffs(d, v_loc) x),
-        format('the same cutoffs: %s, location %s', d, n);
+        format('%s: the same cutoffs: %s, location %s', p_when, d, n);
     end loop;
-    assert public.staff_line_summary(v_loc, public.shop_today()) = pg_temp.old_line_summary(v_loc, public.shop_today()), 'the same dashboard figures: location ' || n;
-    assert not exists (select 1 from public.staff_cant_order(v_loc)), 'nothing in Can''t Order';
+    assert public.staff_line_summary(v_loc, public.shop_today()) = pg_temp.old_line_summary(v_loc, public.shop_today()), format('%s: the same dashboard figures: location %s', p_when, n);
+    assert not exists (select 1 from public.staff_cant_order(v_loc)), p_when || ': nothing in Can''t Order';
   end loop;
-  assert v_n > 70, 'setup: rows were compared: ' || v_n;
+  assert v_n > 70, p_when || ': setup: rows were compared: ' || v_n;
+  perform pg_temp.one_place(p_when);
+end $$;
+do $$
+begin
+  perform pg_temp.as_before('all on order');
   assert pg_temp.row_text('Waits') = '3 (3 open, 2 orders) + 2 open = 5, sent - change -', 'Waits before: ' || pg_temp.row_text('Waits');
   assert pg_temp.row_text('Saga Two') = '0 (0 open, 0 orders) + 6 none = 6, sent - change -', 'Saga Two before starts at the series'' number: ' || pg_temp.row_text('Saga Two');
-  perform pg_temp.one_place('all on order');
+  assert pg_temp.asked('Waits') = 'listed, lunar 5, prh 5, to order' and pg_temp.asked('Sent') = 'listed, lunar 7, prh 3, changed' and pg_temp.asked('Sent Zero') = 'listed, lunar 1, prh 1, changed',
+    format('setup: Place Order asks for them: %s; %s; %s', pg_temp.asked('Waits'), pg_temp.asked('Sent'), pg_temp.asked('Sent Zero'));
 end $$;
 
 -- Who may call them
@@ -239,6 +268,11 @@ begin
   assert pg_temp.cant('Alone') = '2 10' and pg_temp.cant('No Cutoff') = '1 2' and pg_temp.cant('Late Open') = '1 8' and pg_temp.cant('Canceled') = 'none', 'held copies, no cutoff and a passed cutoff are listed, a canceled title isn''t, and Ann counts once with two orders';
   assert pg_temp.row_text('Prh Only') = '2 (2 open, 1 orders) + 3 open = 5, sent - change -' and pg_temp.cant('Prh Only') = 'none', 'PRH''s title is as it was';
 
+  -- Place Order: Sent as before, nothing of the waiting titles that have a row. What was ordered for By Hand isn't asked for again.
+  assert pg_temp.asked('Sent') = 'listed, lunar 7, prh 3, changed' and pg_temp.asked('Waits') = 'none' and pg_temp.asked('By Hand') = 'none' and pg_temp.asked('Sent Zero') = 'none' and pg_temp.asked('Past') = 'none',
+    format('Place Order: %s; %s; %s; %s', pg_temp.asked('Sent'), pg_temp.asked('By Hand'), pg_temp.asked('Sent Zero'), pg_temp.asked('Past'));
+  assert (select (x.titles, x.all_titles, x.changed) from public.staff_order_cutoffs('all') x where x.foc_date = public.shop_today() + 14) = (1, 3, 1), 'its cutoff: Sent to order and changed, By Hand and Sent Zero only listed';
+
   -- Each location has its own lines.
   assert pg_temp.cant('Two Stores') = '2 5' and pg_temp.cant('Two Stores', 1) = '1 2' and pg_temp.cant('Two Stores', 2) = '1 3' and pg_temp.cant('Waits', 2) = 'none', 'a location counts its own';
 
@@ -247,7 +281,7 @@ begin
      and (select x.title from public.staff_cant_order() x limit 1) = 'Late Open', 'soonest release first';
 
   -- Cutoffs: gone when only waiting titles are left, also a passed one and the titles without a cutoff.
-  assert (select string_agg((x.foc_date - public.shop_today())::text || ' ' || x.total, ', ' order by x.foc_date) from public.staff_order_cutoffs('all') x) = '14 14, 21 5',
+  assert (select string_agg((x.foc_date - public.shop_today())::text || ' ' || x.total, ', ' order by x.foc_date) from public.staff_order_cutoffs('all') x) = '14 7, 21 5',
     'the cutoffs left: ' || (select string_agg(x::text, ', ') from public.staff_order_cutoffs('all') x);
 
   -- The dashboard: Waits 3, By Hand 13, Two Stores 5, No Cutoff 2, Ann's Alone 4, Late Open 8, Sent Zero 1 and Saga Three 1 are no longer copies to order.
@@ -269,7 +303,8 @@ begin
 end $$;
 rollback to lunar_off;
 
--- One of Waits' two lines marked ordered by hand, as Mark Ordered in Can't Order does.
+-- Titles on Can't Order marked ordered there, as they were got another way: what is ordered shows in the full view and is never asked
+-- for from the distributor.
 do $$
 declare
   v_lines bigint[] := (select x.line_ids from public.staff_cant_order() x where x.item_id = pg_temp.id('Waits'));
@@ -277,12 +312,52 @@ begin
   perform pg_temp.become('staff');
   assert public.staff_set_line_status(v_lines[1:1], 'ordered', array['open']::public.reservation_status[]) = 1, 'setup: one line marked';
   assert pg_temp.cant('Waits') = '1 1', 'the other is still in Can''t Order: ' || pg_temp.cant('Waits');
-  assert pg_temp.row_text('Waits') = '2 (0 open, 1 orders) + 0 none = 2, sent - change -', 'and nothing new is to be ordered: ' || pg_temp.row_text('Waits');
+  perform pg_temp.full_view_only('one line by hand', 'Waits', '2 (0 open, 1 orders) + 0 none = 2, sent - change -');
+  perform public.staff_set_line_status(v_lines, 'ordered');
+  perform pg_temp.full_view_only('both lines by hand', 'Waits', '3 (0 open, 2 orders) + 0 none = 3, sent - change -');
+  -- Sent Zero: 5 sent, then set to 0.
+  perform public.staff_set_line_status((select x.line_ids from public.staff_cant_order() x where x.item_id = pg_temp.id('Sent Zero')), 'ordered');
+  perform pg_temp.full_view_only('sent set to 0, then its line by hand', 'Sent Zero', '1 (0 open, 1 orders) + 0 none = 1, sent 0 change 1');
   -- Saga Three would start at the series' 6 store copies.
   assert public.staff_set_line_status((select x.line_ids from public.staff_cant_order() x where x.item_id = pg_temp.id('Saga Three')), 'ordered') = 1
      and pg_temp.row_text('Saga Three') = '1 (0 open, 1 orders) + 0 none = 1, sent - change -', 'no store copies are suggested beside it: ' || pg_temp.row_text('Saga Three');
-  perform pg_temp.one_place('one line by hand');
+  perform pg_temp.full_view_only('no store copies suggested', 'Saga Three', '1 (0 open, 1 orders) + 0 none = 1, sent - change -');
+  assert (select string_agg((x.foc_date - public.shop_today())::text || ' ' || x.total || ' ' || x.changed, ', ' order by x.foc_date) from public.staff_order_cutoffs('all') x) = '14 7 1, 21 5 0',
+    'only Sent and PRH''s title are to order: ' || (select string_agg(x::text, ', ') from public.staff_order_cutoffs('all') x);
   perform pg_temp.become('owner');
+end $$;
+rollback to lunar_off;
+
+-- Staff correct what the distributor has.
+do $$
+begin
+  perform pg_temp.become('staff');
+  -- Sent to 0 while its 4 copies are still marked ordered: it waits from here on.
+  assert (select count(*) from public.staff_set_submitted(pg_temp.id('Sent'), 0, pg_temp.loc(1))) = 1, 'the answer to a number sent is still its row';
+  perform pg_temp.full_view_only('set to 0 with copies ordered', 'Sent', '4 (0 open, 1 orders) + 0 none = 4, sent 0 change 4');
+  assert pg_temp.cant('Sent') = '3 6', 'what is open goes to Can''t Order: ' || pg_temp.cant('Sent');
+
+  -- Waits phoned in as 5 and nothing marked ordered: on Place Order until it is out.
+  perform public.staff_set_submitted(pg_temp.id('Waits'), 5, pg_temp.loc(1));
+  assert pg_temp.asked('Waits') = 'listed, lunar 5, to order', 'sent and not out: as before: ' || pg_temp.asked('Waits');
+  update public.items set status = 'available' where title = 'Waits';
+  perform pg_temp.full_view_only('sent 5, nothing marked, and out', 'Waits', '0 (0 open, 0 orders) + 0 none = 0, sent 5 change -5');
+  assert (select (x.titles, x.total, x.changed, x.submitted_at) is not distinct from (0, 0, 0, null::timestamptz) from public.staff_order_cutoffs('all') x where x.foc_date = public.shop_today() + 14), 'nothing is left to order under that cutoff';
+  -- And once its cutoff has passed.
+  update public.items set foc_date = public.shop_today() - 7 where title = 'Waits';
+  perform pg_temp.full_view_only('and its cutoff passed', 'Waits', '0 (0 open, 0 orders) + 0 none = 0, sent 5 change -5');
+  assert not exists (select 1 from public.staff_order_cutoffs('all') x where x.foc_date < public.shop_today()), 'it brings no passed cutoff back';
+  assert (select x.titles from public.staff_past_cutoffs() x where x.foc_date = public.shop_today() - 7) = 4, 'but Past Orders has it';
+  perform pg_temp.become('owner');
+end $$;
+rollback to lunar_off;
+
+-- The rule off, with copies marked by hand: every title is orderable again, and all is as it was before this migration.
+do $$
+begin
+  perform public.staff_set_line_status((select x.line_ids from public.staff_cant_order() x where x.item_id = pg_temp.id('Waits')), 'ordered');
+  perform public.set_order_rule(false);
+  perform pg_temp.as_before('the rule off');
 end $$;
 rollback to lunar_off;
 
@@ -325,6 +400,10 @@ begin
   perform public.staff_set_submitted(pg_temp.id('Waits'), 0, pg_temp.loc(1));
   assert pg_temp.row_text('Waits') = '0 (0 open, 0 orders) + 0 none = 0, sent 0 change 0' and pg_temp.cant('Waits') = '2 3', 'set to 0, it waits again: ' || pg_temp.row_text('Waits');
   perform pg_temp.one_place('and set to 0');
+  -- Then got another way: 3 ordered, 0 sent. Not a change to send, as Mark Ordered would skip it every time.
+  perform public.staff_set_line_status((select x.line_ids from public.staff_cant_order() x where x.item_id = pg_temp.id('Waits')), 'ordered');
+  perform pg_temp.full_view_only('set to 0, then its lines by hand', 'Waits', '3 (0 open, 2 orders) + 0 none = 3, sent 0 change 3');
+  assert (select x.changed from public.staff_order_cutoffs('all', pg_temp.loc(1)) x where x.foc_date = public.shop_today() + 14) = 0, 'and no title under its cutoff is changed';
   perform pg_temp.become('owner');
 end $$;
 rollback to lunar_off;

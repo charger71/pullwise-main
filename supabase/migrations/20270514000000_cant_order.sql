@@ -2,8 +2,11 @@
 -- order leave the order screens, so nobody orders them by mistake, and Can't Order lists their reservations.
 --  * A title waits (_order_waits) when the shop can't order it and no copies of it were sent to a distributor. One that was sent stays
 --    on Place Order as before until it is out.
---  * A waiting title has no row on the order screens, unless something was ordered for it before. Then the row keeps what was
---    ordered, received and picked up, and what isn't ordered yet counts as 0, customers' and the store's.
+--  * A waiting title is never on Place Order (staff_order_rows with p_ordering_only), in the distributors' files built from those rows, or
+--    in the figures of staff_order_cutoffs. So copies got another way and marked ordered by hand aren't asked for again, and no title
+--    shows a change that Mark Ordered would skip.
+--  * The full view (Store Order, Past Orders' totals) has a row for it only if something was ordered for it before. That row keeps what
+--    was ordered, received and picked up, and what isn't ordered yet counts as 0, customers' and the store's.
 --  * So every open copy that isn't a re-order is in one place: on the order screens, held back there (counts_for_order), or in
 --    staff_cant_order(). Held copies of a waiting title are in Can't Order too.
 --  * staff_title_listings() is Title Info's table: every distributor that lists a title, which one orders go to, and why.
@@ -153,8 +156,25 @@ as $$
 $$;
 revoke execute on function public._order_rows(date, text, bigint) from public, anon, authenticated;
 
--- As in 20270403000000_shop_ordering.sql, except that open copies of a waiting title don't keep a passed cutoff on the list. A cutoff
--- with only waiting titles has no rows, so it isn't listed.
+-- As in 20270403000000_shop_ordering.sql, except that p_ordering_only leaves waiting titles out, whatever was ordered for them before.
+create or replace function public.staff_order_rows(p_foc date, p_distributor text, p_location bigint default null, p_ordering_only boolean default false)
+returns setof public.order_row
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  perform public._order_check(p_distributor, p_location);
+  return query
+    select * from public._order_rows(p_foc, p_distributor, p_location) r
+    where not p_ordering_only
+       or ((r.total > 0 or r.submitted is not null)
+           and not coalesce((select public._order_waits(i) from public.items i where i.id = r.item_id and i.order_state <> 'order'), false));
+end;
+$$;
+revoke execute on function public.staff_order_rows(date, text, bigint, boolean) from public, anon;
+grant execute on function public.staff_order_rows(date, text, bigint, boolean) to authenticated;
+
+-- As in 20270403000000_shop_ordering.sql, except for waiting titles: every figure but all_titles leaves them out, so it is that of the
+-- rows p_ordering_only gives, and their open copies don't keep a passed cutoff on the list. A cutoff without any row isn't listed.
 create or replace function public.staff_order_cutoffs(p_distributor text, p_location bigint default null)
 returns table (
   foc_date        date,
@@ -189,16 +209,19 @@ begin
         and (p_distributor = 'all' or coalesce(i.distributor, 'none') = p_distributor)
     )
     select f.f,
-           (count(*) filter (where r.total > 0))::int,
+           (count(*) filter (where r.total > 0 and not r.waits))::int,
            count(r.item_id)::int,
-           coalesce(sum(r.customer_copies), 0)::int,
-           coalesce(sum(r.shop_copies), 0)::int,
-           coalesce(sum(r.total), 0)::int,
-           coalesce(sum(r.total * r.price), 0)::numeric,
-           max(r.submitted_at),
-           (count(*) filter (where r.change <> 0))::int
+           coalesce(sum(r.customer_copies) filter (where not r.waits), 0)::int,
+           coalesce(sum(r.shop_copies) filter (where not r.waits), 0)::int,
+           coalesce(sum(r.total) filter (where not r.waits), 0)::int,
+           coalesce(sum(r.total * r.price) filter (where not r.waits), 0)::numeric,
+           max(r.submitted_at) filter (where not r.waits),
+           (count(*) filter (where r.change <> 0 and not r.waits))::int
     from focs f
-    left join lateral public._order_rows(f.f, p_distributor, p_location) r on true
+    left join lateral (
+      select o.*, coalesce((select public._order_waits(i) from public.items i where i.id = o.item_id and i.order_state <> 'order'), false) as waits
+      from public._order_rows(f.f, p_distributor, p_location) o
+    ) r on true
     group by f.f
     having count(r.item_id) > 0
     order by f.f nulls last;
