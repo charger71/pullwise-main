@@ -6,7 +6,7 @@ import { parseSheet } from './distributors.js';
 import { planImport, applyImport, recordListings, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
 
 /** Just enough of the Supabase client for planImport and applyImport, over rows in memory. */
-function fakeClient(rows) {
+function fakeClient(rows, { ruleError = null } = {}) {
   const upserts = [];
   const inserts = [];
   const updates = [];
@@ -26,7 +26,12 @@ function fakeClient(rows) {
     upsert: async (batch, opts) => (table === 'item_listings' ? listings.push({ batch, opts }) : upserts.push(...batch), { data: null, error: null }),
     update: (patch) => ({ eq: async (_k, id) => (updates.push({ id, ...patch }), { data: null, error: null }) }),
   });
-  const rpc = async (name, args) => (rpcs.push({ name, args }), { data: args.p_rows.length, error: null });
+  const rpc = async (name, args) => {
+    rpcs.push({ name, args });
+    if (name !== 'refresh_order_choices') return { data: args.p_rows.length, error: null };
+    rpcs.writesBefore = inserts.length + upserts.length + updates.length + listings.length;
+    return ruleError ? { data: null, error: { message: ruleError } } : { data: { moved: 2 }, error: null };
+  };
   return { from, rpc, upserts, inserts, updates, listings, rpcs };
 }
 
@@ -374,6 +379,41 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   r = await applyImport(sb, { distributor: 'prh', items: lunarTitles.map((t, n) => ({ sku: `PR${n}`, upc: t.upc, title: t.title, publisher: 'Marvel' })), skipped: [] }, { today, fetchRemote: async () => null });
   assert.equal(r.listed, 250);
   assert.deepEqual(sb.listings.map((l) => l.batch.length), [100, 100, 50]);
+}
+
+// With the distributor rule on, Lunar takes nothing over: its DC row is a listing on the PRH title, and the rule, run once
+// after everything is written, decides who the title is ordered from.
+{
+  const rows = [{ id: 9, distributor: 'prh', sku: '9782222222222', upc: null, isbn: '9782222222222', title: 'DC Book', publisher: 'DC', cover_url: 'c' }];
+  const items = [{ sku: '0127DC001', isbn: '9782222222222', title: 'DC BOOK TP', publisher: 'DC', price: 19.99 }, { sku: '0127DC002', title: 'New One', publisher: 'DC' }];
+  const parsed = { distributor: 'lunar', items, skipped: [] };
+  const opts = { today: '2026-12-13', fetchRemote: async () => null };
+
+  let plan = await planImport(fakeClient(rows), parsed);
+  assert.deepEqual([plan.takeovers.length, plan.listings.length], [1, 0], 'the rule off: a takeover, as before');
+  plan = await planImport(fakeClient(rows), { ...parsed, rule: true });
+  assert.deepEqual([plan.takeovers.length, plan.listings.map((i) => [i.sku, i.existingTitle.id]), plan.duplicates.length], [0, [['0127DC001', 9]], 0]);
+
+  let sb = fakeClient(rows);
+  let r = await applyImport(sb, parsed, { ...opts, rule: true });
+  assert.deepEqual(sb.listings.flatMap((l) => l.batch), [{ item_id: 9, distributor: 'lunar', stock_code: '0127DC001', price_usd: 19.99, last_seen_on: '2026-12-13' }]);
+  assert.equal(sb.updates.length + sb.upserts.length, 0, 'the PRH title itself is not written');
+  assert.deepEqual(sb.inserts.map((i) => i.sku), ['0127DC002']);
+  assert.deepEqual(sb.rpcs.map((c) => c.name), ['refresh_order_choices'], 'called once');
+  assert.equal(sb.rpcs.writesBefore, 2, 'after the new title and the listing are written');
+  assert.deepEqual([r.added, r.listed, r.switched, r.moved, 'moveError' in r], [1, 1, 0, 2, false]);
+
+  for (const off of [opts, { ...opts, rule: false }]) {
+    sb = fakeClient(rows);
+    r = await applyImport(sb, parsed, off);
+    assert.equal(sb.rpcs.length, 0, 'the rule off: never called');
+    assert.deepEqual([r.switched, r.listed, 'moved' in r], [1, 0, false]);
+  }
+
+  // The titles are in by then, so a rule that fails doesn't fail the import.
+  sb = fakeClient(rows, { ruleError: 'boom' });
+  r = await applyImport(sb, parsed, { ...opts, rule: true });
+  assert.deepEqual([r.added, r.listed, r.moved, r.moveError], [1, 1, 0, 'boom']);
 }
 
 // recordListings sends the sheet's facts to record_listings, 500 at a time.
