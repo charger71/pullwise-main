@@ -50,3 +50,18 @@ export async function loadDistributors(sb) {
 
 /** A distributor's name; a title without one is unassigned. */
 export const distributorName = (dists, key) => dists.find((d) => d.key === key)?.name ?? 'Unassigned';
+
+/**
+ * Store Order's distributors and the one it opens on. One the shop doesn't use stays while a title from them is still being
+ * ordered (sent before they were turned off), as the store's copies are only entered there: after the used ones, before Other.
+ * @param {Dist[]} list
+ * @param {Map<string, object[]>} cutoffs  for each one not used, its staff_order_cutoffs rows
+ * @param {{ today: string, remembered?: string }} opts  remembered: the last one picked, kept while it is offered
+ * @returns {{ dists: Dist[], pick: string|undefined }}
+ */
+export function storeOrderChoices(list, cutoffs, { today, remembered }) {
+  const ordering = (d) => (cutoffs.get(d.key) ?? []).some((c) => c.foc_date && c.foc_date >= today && c.all_titles > 0);
+  const used = list.filter((d) => d.used);
+  const dists = [...used.filter((d) => d.key !== 'other'), ...list.filter((d) => !d.used && ordering(d)), ...used.filter((d) => d.key === 'other')];
+  return { dists, pick: dists.some((d) => d.key === remembered) ? remembered : used[0]?.key };
+}

@@ -7,7 +7,7 @@
 
 import { $, esc, sortableTable, must, toast, itemName, friendlyError, fmtDate, fmtTime, fetchAll, debounce, setHint } from '../lib.js';
 import { orderHead, titleCell, aboutCells } from '../order-columns.js';
-import { loadDistributors, distributorName } from '../distributors.js';
+import { loadDistributors, distributorName, storeOrderChoices } from '../distributors.js';
 import { CANT_ORDER_PILL, CANT_ORDER_NOTE } from '../unorderable.js';
 
 const KEEP_KEY = 'admin-store-order';
@@ -61,7 +61,7 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
   const list = $('[data-so-list]', body);
   const summary = $('[data-so-summary]', body);
 
-  let dists = []; // the distributors to pick from: the ones the shop uses, and Other
+  let dists = []; // the distributors to pick from (storeOrderChoices)
   let rows = []; // the rows for the cutoff shown, kept up to date from each save's answer
   let cutoff = null; // the cutoff's totals (staff_order_cutoffs)
   const timers = new Map(); // item id → the save waiting for typing to stop
@@ -74,8 +74,10 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     return `${plural(cutoff.all_titles, 'title', 'titles')} · ${plural(cutoff.shop_copies, 'store copy', 'store copies')} · ${plural(cutoff.customer_copies, 'customer copy', 'customer copies')} · ${plural(cutoff.total, 'copy', 'copies')} to order (${money} at cover price)`;
   };
 
+  const cutoffsOf = (dist) => must(sb.rpc('staff_order_cutoffs', { p_distributor: dist, p_location: location }));
+
   async function loadCutoffs() {
-    const all = await must(sb.rpc('staff_order_cutoffs', { p_distributor: distSel.value, p_location: location }));
+    const all = await cutoffsOf(distSel.value);
     return all.filter((c) => c.foc_date && c.foc_date >= today);
   }
 
@@ -158,11 +160,17 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
     list.removeAttribute('aria-busy');
   }
 
-  /** Read the distributors, then the cutoffs. The one picked stays if the shop still uses it, else the first. */
+  /** Read the distributors, then the cutoffs. The one picked stays while it is offered. */
   async function loadScreen() {
     list.setAttribute('aria-busy', 'true');
     try {
-      dists = (await loadDistributors(sb)).list.filter((d) => d.used);
+      const { enabled, list: all } = await loadDistributors(sb);
+      // The cutoffs don't say whose titles they have, so each one that isn't used is asked for: few, and none with the rule off.
+      const unused = enabled ? all.filter((d) => !d.used) : [];
+      const cutoffs = new Map(await Promise.all(unused.map(async (d) => [d.key, await cutoffsOf(d.key)])));
+      const choices = storeOrderChoices(all, cutoffs, { today, remembered: keep.dist });
+      dists = choices.dists;
+      keep.dist = choices.pick;
     } catch (err) {
       for (const sel of [focSel, distSel]) {
         sel.innerHTML = '<option>–</option>';
@@ -173,7 +181,6 @@ export async function renderStoreOrder(body, { sb, location, needsLocation, toda
       list.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;
       return;
     }
-    if (!dists.some((d) => d.key === keep.dist)) keep.dist = dists[0]?.key;
     distSel.innerHTML = dists.map((d) => `<option value="${esc(d.key)}"${d.key === keep.dist ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
     distSel.disabled = false;
     await loadAll();

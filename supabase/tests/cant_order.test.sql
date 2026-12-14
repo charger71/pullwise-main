@@ -286,6 +286,8 @@ begin
   assert pg_temp.asked('Sent') = 'listed, lunar 7, prh 3, changed' and pg_temp.asked('Waits') = 'none' and pg_temp.asked('By Hand') = 'none' and pg_temp.asked('Sent Zero') = 'none' and pg_temp.asked('Past') = 'none',
     format('Place Order: %s; %s; %s; %s', pg_temp.asked('Sent'), pg_temp.asked('By Hand'), pg_temp.asked('Sent Zero'), pg_temp.asked('Past'));
   assert (select (x.titles, x.all_titles, x.changed) from public.staff_order_cutoffs('all') x where x.foc_date = public.shop_today() + 14) = (1, 1, 1), 'its cutoff: Sent to order and changed; By Hand and Sent Zero have a row and are counted nowhere';
+  assert (select string_agg((x.foc_date - public.shop_today())::text || ' ' || x.all_titles, ', ' order by x.foc_date) filter (where x.all_titles > 0) from public.staff_order_cutoffs('lunar') x) = '14 1',
+    'Lunar has one title still being ordered, so Store Order goes on offering it';
   assert (select string_agg(x.title || ' ' || x.waits, ', ') from public.staff_order_rows(public.shop_today() + 14, 'all') x) = 'By Hand true, Sent false, Sent Zero true', 'the rows say which wait';
 
   -- Each location has its own lines.

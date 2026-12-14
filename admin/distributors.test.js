@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, distributorName, loadDistributors } from './distributors.js';
+import { arrangeDistributors, distributorName, loadDistributors, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -55,6 +55,28 @@ const used = (list) => keys(list.filter((d) => d.used));
   assert.equal(distributorName(list, 'sands'), 'Sands & Co');
   assert.equal(distributorName(list, 'prh'), 'PRH');
   for (const key of [null, undefined, '', 'gone']) assert.equal(distributorName(list, key), 'Unassigned');
+}
+
+// Store Order's choices: the used ones, then those turned off with titles still being ordered, then Other.
+{
+  const TODAY = '2026-12-14';
+  const off = (...off) => arrangeDistributors([...ROWS, SANDS], off.map((distributor) => ({ distributor, mode: 'hide', rank: null })), true);
+  const sent = [{ foc_date: '2026-12-14', all_titles: 1 }]; // a cutoff today is still open
+  const choices = (list, cutoffs, remembered) => {
+    const { dists, pick } = storeOrderChoices(list, new Map(Object.entries(cutoffs)), { today: TODAY, remembered });
+    return `${keys(dists).join()} > ${pick}`;
+  };
+  assert.equal(choices(off(), {}), 'prh,lunar,sands,other > prh', 'all used');
+  assert.equal(choices(off('lunar'), { lunar: sent }), 'prh,sands,lunar,other > prh', 'turned off with a sent title: offered, after the used ones');
+  assert.equal(choices(off('lunar'), { lunar: [{ foc_date: '2026-12-20', all_titles: 0 }] }), 'prh,sands,other > prh', 'only waiting titles');
+  assert.equal(choices(off('lunar'), { lunar: [{ foc_date: '2026-12-13', all_titles: 4 }, { foc_date: null, all_titles: 2 }] }), 'prh,sands,other > prh', 'no upcoming cutoff');
+  assert.equal(choices(off('lunar'), { lunar: [] }), 'prh,sands,other > prh', 'nothing left');
+  assert.equal(choices(off('prh', 'lunar'), { lunar: sent, prh: sent }), 'sands,prh,lunar,other > sands', 'several: in the shop\'s order, and never the first pick');
+  assert.equal(choices(off('prh', 'lunar', 'sands'), { lunar: sent }), 'lunar,other > other', 'none but Other is used: it opens there');
+  assert.equal(choices(off('lunar'), { lunar: sent }, 'lunar'), 'prh,sands,lunar,other > lunar', 'remembered and still offered: kept');
+  assert.equal(choices(off('lunar'), { lunar: [] }, 'lunar'), 'prh,sands,other > prh', 'remembered and not offered any more');
+  assert.equal(choices(off(), {}, 'sands'), 'prh,lunar,sands,other > sands');
+  assert.equal(storeOrderChoices([], new Map(), { today: TODAY }).pick, undefined, 'no distributors at all');
 }
 
 // Reading them: the three tables, and an error of any of them is thrown.
