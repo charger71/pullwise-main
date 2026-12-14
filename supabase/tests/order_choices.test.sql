@@ -309,6 +309,28 @@ begin
   assert not exists (select 1 from public.items where order_state <> 'order'), 'both back: everything is orderable';
 end $$;
 
+-- A title whose choice another title holds stays, and its state follows the distributor it stays with.
+do $$
+declare
+  v_id bigint := (pg_temp.item('Taken')).id;
+begin
+  assert pg_temp.choice('Taken') = 'prh P-TAKEN order', 'setup: the choice is the pair Holder has: ' || pg_temp.choice('Taken');
+  insert into public.shop_distributors (distributor, mode) values ('lunar', 'ask_in_store');
+  assert public.apply_order_choices(array[v_id]) = 0, 'held: nothing moves';
+  assert pg_temp.holds('Taken') = 'lunar L-TAKEN 4.99 14 40', 'held: the title keeps its distributor and code: ' || pg_temp.holds('Taken');
+  assert (pg_temp.item('Taken')).order_state = 'ask', 'held, its own distributor on ask in store: ask, got ' || (pg_temp.item('Taken')).order_state;
+  perform pg_temp.age();
+  assert public.apply_order_choices(array[v_id]) = 0, 'held: a second run moves nothing';
+  assert pg_temp.written() is null and (pg_temp.item('Taken')).order_state = 'ask', 'held: a second run writes nothing: ' || pg_temp.written();
+  update public.shop_distributors set mode = 'hide' where distributor = 'lunar';
+  perform public.apply_order_choices(array[v_id]);
+  assert (pg_temp.item('Taken')).order_state = 'hide', 'held, its own distributor hidden: hide, got ' || (pg_temp.item('Taken')).order_state;
+  delete from public.shop_distributors;
+  perform public.apply_order_choices(array[v_id]);
+  assert (pg_temp.item('Taken')).order_state = 'order', 'held, its own distributor in use: order, got ' || (pg_temp.item('Taken')).order_state;
+  assert not exists (select 1 from public.order_rule_preview() where title = 'Taken #1'), 'held: the preview leaves it out';
+end $$;
+
 -- Who may run it.
 grant select on public.items to authenticated;
 set local role authenticated;
@@ -380,6 +402,21 @@ begin
   assert n = v_before - 2, format('off: the count is the titles put back, got %s of %s', n, v_before);
   perform pg_temp.age();
   assert public.apply_order_choices() = 0 and pg_temp.written() is null, 'off: applying does nothing again';
+end $$;
+
+-- Off when it is already off: nothing to put back, so a distributor staff picked by hand stays.
+update public.items set distributor = 'prh', sku = 'P-IC' where title = 'Image Comic';
+update public.distributor_rule set changed_at = '2020-01-01 00:00:00+00';
+select pg_temp.age();
+do $$
+begin
+  assert public.set_order_rule(false) = 0, 'already off: nothing is put back';
+  assert (pg_temp.item('Image Comic')).distributor = 'prh' and (pg_temp.item('Image Comic')).sku = 'P-IC', 'already off: the distributor staff picked stays';
+  assert pg_temp.written() is null, 'already off: no title is written: ' || pg_temp.written();
+  assert (select changed_at from public.distributor_rule) = '2020-01-01 00:00:00+00', 'already off: changed_at stays';
+  assert public.set_order_rule(true) > 0, 'on again';
+  update public.items set distributor = 'lunar', sku = 'L-IC' where title = 'Image Comic';
+  assert public.set_order_rule(true) = 1, 'already on: the choices are still applied';
 end $$;
 
 rollback;

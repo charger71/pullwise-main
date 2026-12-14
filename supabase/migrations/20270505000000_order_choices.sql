@@ -88,21 +88,22 @@ $$;
 revoke execute on function public._title_locked(bigint) from public, anon, authenticated;
 
 -- The rule's answers next to what the titles hold, for apply_order_choices and order_rule_preview so they can't disagree.
--- differs: the rule gives another distributor or code, and no other title holds that pair. locked: worked out only where it
--- matters, for a title that differs or that the shop can't order; null for the rest.
+-- differs: the rule gives another distributor or code, and no other title holds that pair. held: it gives another pair, but
+-- another title holds it. Both false: the title is already on its pair, or the shop can't order it. locked: worked out only
+-- where it matters, for a title that differs or that the shop can't order; null for the rest.
 create function public._order_moves(p_items bigint[])
-returns table (item_id bigint, distributor text, stock_code text, order_state text, differs boolean, locked boolean)
+returns table (item_id bigint, distributor text, stock_code text, order_state text, differs boolean, held boolean, locked boolean)
 language sql stable set search_path = public
 as $$
   with c as materialized (
     select oc.item_id, oc.distributor, oc.stock_code, oc.order_state,
-           oc.distributor is not null and (oc.distributor, oc.stock_code) is distinct from (i.distributor, i.sku)
-             and not exists (select 1 from public.items o
-                             where o.distributor = oc.distributor and o.sku = oc.stock_code and o.id <> i.id) as differs
+           oc.distributor is not null and (oc.distributor, oc.stock_code) is distinct from (i.distributor, i.sku) as other_pair,
+           exists (select 1 from public.items o
+                   where o.distributor = oc.distributor and o.sku = oc.stock_code and o.id <> i.id) as taken
     from public.order_choices(p_items) oc join public.items i on i.id = oc.item_id
   )
-  select c.item_id, c.distributor, c.stock_code, c.order_state, c.differs,
-         case when c.differs or c.distributor is null then public._title_locked(c.item_id) end
+  select c.item_id, c.distributor, c.stock_code, c.order_state, c.other_pair and not c.taken, c.other_pair and c.taken,
+         case when (c.other_pair and not c.taken) or c.distributor is null then public._title_locked(c.item_id) end
   from c;
 $$;
 revoke execute on function public._order_moves(bigint[]) from public, anon, authenticated;
@@ -124,8 +125,9 @@ begin
   with m as materialized (
     select m.item_id, m.distributor, m.stock_code, m.differs and not m.locked as moves,
            i.status in ('pre_order', 'coming_soon', 'new_this_wednesday') as upcoming,
-           -- A locked title is orderable while the shop uses the distributor it is with, whatever the others say.
-           case when not coalesce(m.locked, false) then m.order_state
+           -- A title that has to stay (locked, or its pair is held) is orderable while the shop uses the distributor it is
+           -- with, whatever the others say.
+           case when not (m.held or coalesce(m.locked, false)) then m.order_state
                 when i.distributor is null or (d.status = 'active' and coalesce(s.mode, 'order') = 'order') then 'order'
                 when s.mode = 'hide' then 'hide'
                 else 'ask' end as order_state
@@ -179,6 +181,7 @@ revoke execute on function public.refresh_order_choices() from public, anon;
 grant execute on function public.refresh_order_choices() to authenticated, service_role;
 
 -- The switch. Returns the titles moved. On: needs titles from the catalog, so it can never go on in the catalog itself.
+-- On again applies the choices again; off when it is already off does nothing.
 -- Off: every title not on order whose distributor isn't its home one goes back, with the home listing's price and dates by
 -- the same rules as apply_order_choices. A title still with its home distributor isn't touched, whatever its code.
 create function public.set_order_rule(p_on boolean)
@@ -188,11 +191,18 @@ as $$
 declare
   n int;
 begin
-  if p_on and not exists (select 1 from public.items where catalog_id is not null) then
-    raise exception 'This database has no catalog titles.' using errcode = 'P0001';
+  if p_on then
+    if not exists (select 1 from public.items where catalog_id is not null) then
+      raise exception 'This database has no catalog titles.' using errcode = 'P0001';
+    end if;
+    update public.distributor_rule set enabled = true, changed_at = now() where id = 1 and not enabled;
+    return public.apply_order_choices();
   end if;
-  update public.distributor_rule set enabled = p_on, changed_at = now() where id = 1 and enabled is distinct from p_on;
-  if p_on then return public.apply_order_choices(); end if;
+
+  -- Waits for a run or another switch in progress, then looks again: only the call that turns it off puts titles back.
+  perform 1 from public.distributor_rule where id = 1 and enabled for update;
+  if not found then return 0; end if;
+  update public.distributor_rule set enabled = p_on, changed_at = now() where id = 1; -- a null p_on fails here
 
   with b as materialized (
     select i.id, l.id as listing, l.price_usd, l.foc_date, l.on_sale_date,
