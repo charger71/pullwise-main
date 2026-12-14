@@ -290,7 +290,7 @@ async function sendAll() {
     const [arrived, added, closing, inNow, canceled] = await Promise.all([
       lineQuery().eq('status', 'arrived'), // all of them: the new ones are announced, and the count goes on the icon
       lineQuery().eq('status', 'open').in('source', NEW_SOURCES).gt('created_at', since),
-      lineQuery().eq('status', 'open').in('item.foc_date', cutoffFocs), // changes close tomorrow
+      lineQuery().eq('status', 'open').in('item.foc_date', cutoffFocs).eq('item.order_state', 'order'), // changes close tomorrow, on titles the shop orders
       alerts,
       lineQuery().eq('status', 'title_canceled').is('cancel_pushed_at', null)
         .lte('canceled_at', new Date(Date.now() - CANCEL_WAIT_MS).toISOString())

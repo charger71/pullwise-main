@@ -1,7 +1,9 @@
 -- Distributor rule, step 2b: "Notify Me When It's In" waits while the shop can't order the title.
 -- A request made earlier stays (nothing deletes it); it is announced only once the title is orderable again (order_state 'order').
--- push_notify_tick() is unchanged except that its stock-alert check also needs i.order_state = 'order'. The push-notify
--- function makes the same check, since the tick alone would keep calling a function that finds nothing.
+-- The "last day to change it" reminder leaves out open lines on titles the shop can't order: it tells customers to act
+-- before the shop places its order, and the shop isn't ordering those.
+-- push_notify_tick() is unchanged except that its stock-alert and cutoff checks also need i.order_state = 'order'. The
+-- push-notify function makes the same checks; without them here the tick would keep calling a function that finds nothing.
 
 CREATE OR REPLACE FUNCTION public.push_notify_tick()
  RETURNS void
@@ -43,8 +45,8 @@ begin
             and r.arrived_on + s.hold_days >= v_today
             and ((r.pickup_reminders < 1 and r.arrived_on <= v_today - 7)
                  or (r.pickup_reminders < 2 and r.arrived_on + s.hold_days <= v_today + 2)))
-        -- tomorrow is the last day to change it
-        or (c.push_reminders and r.status = 'open' and i.foc_date is not null
+        -- tomorrow is the last day to change it (not a title the shop can't order)
+        or (c.push_reminders and r.status = 'open' and i.foc_date is not null and i.order_state = 'order'
             and public.last_change_day(i.foc_date) = v_today + 1
             and c.cutoff_pushed_on is distinct from v_today + 1)
       )
