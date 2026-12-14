@@ -163,7 +163,8 @@ assert.equal(new URLSearchParams(itemsQuery(parseParams(new URLSearchParams()), 
   - `my_follow_notes() returns table(id bigint, state text)`: the signed-in customer's follows with a note, `all` or `some`.
   - `series_order_state(p_key text) returns text`, for `anon` and `authenticated`: the best state (`order`, then `ask`, then
     `hide`) of the series' pre-orders whose cutoff hasn't passed; with none open, of all its titles; with no titles, `order`.
-    Titles with `hidden = true` never count.
+    `hide` only when every title is `hide`: when the open pre-orders are all `hide` but another title still shows (a back
+    issue, say), it is `ask`, so the series stays in search with the note. Titles with `hidden = true` never count.
   - `series_follow_preview()` also returns `ask`: how many open issues can't be ordered. `issues`, `next`, `more` and
     `covers` count orderable titles only.
   - `search_series()` also returns `order_state`.

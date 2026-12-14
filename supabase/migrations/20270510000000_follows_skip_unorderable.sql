@@ -151,8 +151,9 @@ revoke execute on function public.my_follow_notes() from public, anon;
 grant execute on function public.my_follow_notes() to authenticated;
 
 -- Whether the shop can order a series: the best state ('order', then 'ask', then 'hide') of its pre-orders still open, or
--- of all its titles when none is. 'order' for a series with no titles. Runs with the maker's rights because customers
--- can't read 'hide' titles.
+-- of all its titles when none is. 'hide' only when every title is: with the open ones all 'hide' but another title still
+-- showing (a back issue), it is 'ask', so the series can still be found. 'order' for a series with no titles. Runs with
+-- the maker's rights because customers can't read 'hide' titles.
 create function public.series_order_state(p_key text)
 returns text
 language sql
@@ -160,7 +161,10 @@ stable
 security definer
 set search_path = public
 as $$
-  select coalesce((array['order', 'ask', 'hide'])[coalesce(min(t.rank) filter (where t.open), min(t.rank))], 'order')
+  select case
+           when min(t.rank) filter (where t.open) = 3 and min(t.rank) < 3 then 'ask'
+           else coalesce((array['order', 'ask', 'hide'])[coalesce(min(t.rank) filter (where t.open), min(t.rank))], 'order')
+         end
   from (
     select array_position(array['order', 'ask', 'hide'], i.order_state) as rank,
            i.status = 'pre_order' and (i.foc_date is null or i.foc_date > (select public.reservations_close_through())) as open

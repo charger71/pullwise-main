@@ -39,6 +39,8 @@ from (values
   ('ZETA', '1', null, 'available', 'ask',  false, false),    -- none open
   ('ZETA', '2', null, 'available', 'hide', false, false),
   ('ETA', '1', null, 'available', 'hide', false, false),     -- none open
+  ('LAMBDA', '1', null, 'available', 'order', false, false), -- a back issue still shows
+  ('LAMBDA', '2', null, 'pre_order', 'hide',  false, false),
   ('THETA', '1', null, 'pre_order', 'order', false, false),
   ('THETA', '2', null, 'pre_order', 'ask',   false, false),
   ('THETA', '1', 'CVR B PAT INKER', 'pre_order', 'order', false, false),
@@ -188,12 +190,13 @@ begin
   assert public.series_order_state('epsilon') = 'hide', 'every title hide';
   assert public.series_order_state('zeta') = 'ask', 'none open: the best of all its titles';
   assert public.series_order_state('eta') = 'hide', 'none open and all hide';
-  -- a pre-order past its cutoff isn't open
+  assert public.series_order_state('lambda') = 'ask', format('open ones all hide, a back issue still shows: %s', public.series_order_state('lambda'));
+  -- a pre-order past its cutoff isn't open, so its 'order' doesn't count; the titles still showing make it ask, not hide
   update public.items set foc_date = public.reservations_close_through() where title = 'IOTA';
   update public.items set order_state = 'ask' where title = 'IOTA' and variant is null;
   insert into public.items (title, issue_number, status, publisher, foc_date, order_state)
   values ('IOTA', '2', 'pre_order', 'Pub', null, 'hide');
-  assert public.series_order_state('iota') = 'hide', 'only the pre-order with no cutoff is open';
+  assert public.series_order_state('iota') = 'ask', format('only the pre-order with no cutoff is open: %s', public.series_order_state('iota'));
 end $$;
 
 -- Series search, as a customer, a visitor and staff.
@@ -206,6 +209,7 @@ do $$
 begin
   assert pg_temp.found('gamma') = array['gamma: ask 3'], format('an ask series, its hide issue not counted: %s', pg_temp.found('gamma'));
   assert pg_temp.found('epsilon') = array['epsilon quiet: order 0'], format('an all-hide series on the Series list is left out: %s', pg_temp.found('epsilon'));
+  assert pg_temp.found('lambda') = array['lambda: ask 1'], format('open ones all hide, a back issue still shows: %s', pg_temp.found('lambda'));
   assert pg_temp.found('alpha') = array['alpha: order 2'], format('an order series: %s', pg_temp.found('alpha'));
 end $$;
 set local role anon;
