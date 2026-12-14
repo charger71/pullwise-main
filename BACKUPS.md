@@ -83,6 +83,8 @@ shop missing titles the catalog added since the backup.
 **After restoring the master catalog itself** (Replace) from a backup made before the distributor rule
 (migration `20270504000000`), the distributors' default ranks are empty, so set them again in the catalog's SQL editor: `update public.distributors set
 default_rank = case key when 'prh' then 1 when 'lunar' then 2 end where key in ('prh', 'lunar');` (shops copy them within the hour).
+This is for a restore from the terminal. In **Admin → Backup**, leave `distributors` unticked: the ranks then stay, and replacing it is refused
+because the publisher defaults refer to it.
 
 If the whole project is lost: create a new Supabase project, run `supabase db push` so the structure exists, then restore
 every table here (the structure itself comes from git, not from the backup).

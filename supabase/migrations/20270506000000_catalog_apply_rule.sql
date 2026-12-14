@@ -17,7 +17,8 @@
 -- The same migration runs in the catalog, whose titles have no catalog_id: they mirror their listings as before.
 
 -- Titles first, as a save takes them: this file locks their listings, and the other order could deadlock with a save.
-do $$ begin lock table public.items in access exclusive mode; end $$;
+-- Reading stays possible: a shop reading the listings here needs the titles too, and would deadlock with a full lock.
+do $$ begin lock table public.items in share row exclusive mode; end $$;
 
 -- Whose listing it is. Adding the column writes no rows, so updated_at stays and no shop copies the catalog's listings for it.
 alter table public.item_listings add column from_catalog boolean not null default false;

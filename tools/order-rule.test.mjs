@@ -177,11 +177,11 @@ for (const ready of [{ total: 200, unmarked: 3 }, { total: 0, unmarked: 0 }]) {
   await orderRule({ shop: 'derby', action: 'off' }, { sql: f.sql, log: f.log, shops });
   assert.match(f.logs[0], /off for derby/);
   assert.equal(f.logs[1], 'Back #1: back to Lunar L-1, cutoff 2026-12-10');
-  assert.equal(f.logs.at(-1), '3 titles went back to an earlier cutoff (1 is hidden and not named here). Their cutoff has passed there: check them in Place Order.');
+  assert.equal(f.logs.at(-1), '3 titles went back to an earlier cutoff (1 is hidden and not named here). They are closed for pre-orders there: check them in Place Order.');
   assert.doesNotMatch(f.logs.join('\n'), /Hush|HUSH|^::/m);
   const g = fake({ rule: true, late: [back('Back #1')] });
   await orderRule({ shop: 'derby', action: 'off' }, { sql: g.sql, log: g.log, shops });
-  assert.equal(g.logs.at(-1), '1 title went back to an earlier cutoff. Its cutoff has passed there: check it in Place Order.');
+  assert.equal(g.logs.at(-1), '1 title went back to an earlier cutoff. It is closed for pre-orders there: check it in Place Order.');
   // The answer is lost but the switch is off: the list can't be read again, so it is printed before the run fails.
   const h = fake({ late: [back('Back #1')], fail: /set_order_rule/ });
   await rejects(orderRule({ shop: 'derby', action: 'off' }, { sql: h.sql, log: h.log, shops }), /switch is off/);
