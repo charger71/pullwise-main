@@ -18,6 +18,8 @@ alter table public.distributors
 comment on column public.distributors.default_rank is 'The catalog''s default order of preference when a shop uses more than one distributor: 1 is tried first. Null means never chosen by default (Other).';
 comment on column public.distributors.updated_at is 'Moves only when another column changes. Shops copy distributors by it.';
 update public.distributors set default_rank = case key when 'prh' then 1 when 'lunar' then 2 end where key in ('prh', 'lunar');
+-- none and all mean something to _order_check, so no distributor may take them as its key.
+alter table public.distributors add constraint distributors_key_reserved check (key not in ('none', 'all'));
 create index distributors_updated_idx on public.distributors (updated_at, key);
 
 create table public.distributor_publisher_defaults (
@@ -31,6 +33,7 @@ create table public.distributor_publisher_defaults (
 comment on table public.distributor_publisher_defaults is 'The catalog''s default distributor for a publisher''s issues or trades. Copied to shops by updated_at.';
 comment on column public.distributor_publisher_defaults.publisher_key is 'From publisher_group / publisher_family, e.g. dc for "DC Black Label".';
 comment on column public.distributor_publisher_defaults.format is 'issues (comics, and any other category) or trades (trades and omnibuses).';
+comment on column public.distributor_publisher_defaults.updated_at is 'Moves only when another column changes. Shops copy defaults by it.';
 comment on column public.distributor_publisher_defaults.distributor is 'Null means no default. A removed default keeps its row so shops copy the removal.';
 insert into public.distributor_publisher_defaults (publisher_key, format, distributor)
 values ('dc', 'issues', 'lunar'), ('dc', 'trades', 'lunar'), ('titan', 'issues', 'lunar'), ('titan', 'trades', 'lunar');
@@ -49,6 +52,7 @@ begin
   return new;
 end;
 $$;
+revoke execute on function public.distributor_defaults_touch() from public, anon, authenticated;
 create trigger distributors_touch before update on public.distributors
   for each row execute function public.distributor_defaults_touch();
 create trigger distributor_publisher_defaults_touch before update on public.distributor_publisher_defaults
@@ -60,6 +64,7 @@ create table public.shop_distributors (
   rank int null
 );
 comment on table public.shop_distributors is 'This shop''s own setting for a distributor. Null mode or rank means use the catalog''s default.';
+comment on column public.shop_distributors.distributor is 'The distributors key this setting is for.';
 comment on column public.shop_distributors.mode is 'order: we order from them; ask_in_store: show titles with an Ask in store note; hide: do not show.';
 comment on column public.shop_distributors.rank is 'This shop''s order of preference; 1 is tried first.';
 
@@ -70,6 +75,8 @@ create table public.shop_publisher_choices (
   primary key (publisher_key, format)
 );
 comment on table public.shop_publisher_choices is 'This shop''s own choice of distributor for a publisher''s issues or trades.';
+comment on column public.shop_publisher_choices.publisher_key is 'From publisher_group / publisher_family, as in distributor_publisher_defaults.';
+comment on column public.shop_publisher_choices.format is 'issues or trades.';
 comment on column public.shop_publisher_choices.distributor is 'Null means no choice: follow the ranked order, whatever the catalog''s default says.';
 
 create table public.distributor_rule (

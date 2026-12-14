@@ -67,6 +67,16 @@ begin
   insert into public.distributors (key, name) values ('sns', 'Simon & Schuster');
   insert into public.items (title, issue_number, distributor, sku, foc_date)
   values ('Manga', '1', 'sns', 'S1', public.shop_today() + 7);
+  begin
+    insert into public.distributors (key, name) values ('all', 'All');
+    assert false, 'all is reserved';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.distributors (key, name) values ('none', 'None');
+    assert false, 'none is reserved';
+  exception when check_violation then null;
+  end;
   assert exists (select 1 from public.items where sku = 'S1' and distributor = 'sns'), 'a registered distributor saves';
   insert into public.items (title, issue_number, foc_date) values ('Loose', '1', public.shop_today() + 7);
 end $$;
