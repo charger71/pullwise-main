@@ -162,14 +162,23 @@ select pg_temp.title('Other Home', 'DC Comics', 'comics', 'other', 'O-HOME');
 select pg_temp.listing('Other Home', 'lunar', 'L-OH');
 select pg_temp.title('Shop Title', 'Image Comics', 'comics', 'lunar', 'L-SHOP', false);
 select pg_temp.listing('Shop Title', 'prh', 'P-SHOP');
+select pg_temp.title('Shop Locked', 'Image Comics', 'comics', 'lunar', 'L-SLOCK', false);
+select pg_temp.listing('Shop Locked', 'prh', 'P-SLOCK');
+select pg_temp.title('Shop Held', 'Image Comics', 'comics', 'lunar', 'L-SHELD', false);
+select pg_temp.listing('Shop Held', 'prh', 'P-SHELD');
+select pg_temp.title('Canceled Sent', 'Image Comics', 'comics', 'lunar', 'L-CSENT');
+select pg_temp.listing('Canceled Sent', 'prh', 'P-CSENT');
+select pg_temp.title('Canceled Reserved', 'Image Comics', 'comics', 'lunar', 'L-CRES');
+select pg_temp.listing('Canceled Reserved', 'prh', 'P-CRES');
 
 insert into public.order_submissions (foc_date, distributor, location_id)
 values (public.shop_today() + 14, 'lunar', public.default_location_id());
 insert into public.order_submission_lines (submission_id, item_id, quantity)
-select max(s.id), (pg_temp.item('Sent')).id, 3 from public.order_submissions s;
+select s.id, i.id, 3 from (select max(id) as id from public.order_submissions) s, public.items i where i.title in ('Sent', 'Canceled Sent');
 insert into public.reservation_orders (name, phone, email) values ('Ann', '555-0001', 'ann@example.com'), ('Bo', '555-0002', 'bo@example.com');
 insert into public.reservations (order_id, item_id, quantity, status)
-select o.id, (pg_temp.item('Reserved')).id, 1, 'ordered' from public.reservation_orders o where o.name = 'Ann';
+select o.id, i.id, 1, 'ordered' from public.reservation_orders o, public.items i where o.name = 'Ann' and i.title in ('Reserved', 'Canceled Reserved');
+update public.items set status = 'canceled' where title in ('Canceled Sent', 'Canceled Reserved');
 
 -- What locks a title.
 do $$
@@ -193,7 +202,14 @@ begin
   assert not public._title_locked(v_item), 'open store copies do not lock';
   update public.shop_order_lines set status = 'ordered' where item_id = v_item;
   assert public._title_locked(v_item), 'ordered store copies lock';
+  update public.shop_order_lines set quantity = 0 where item_id = v_item;
+  assert not public._title_locked(v_item), 'no store copies on an ordered row: not locked';
   delete from public.shop_order_lines where item_id = v_item;
+  begin
+    insert into public.stock_reorders (item_id, quantity, status) values (v_item, 0, 'ordered');
+    assert false, 'a shelf re-order can never be 0 copies, so the lock needs no test for it';
+  exception when check_violation then null;
+  end;
 
   insert into public.reservations (order_id, item_id, quantity, status)
   select id, v_item, 1, 'open' from public.reservation_orders where name = 'Bo';
@@ -201,6 +217,16 @@ begin
   update public.reservations set status = 'reordered' where item_id = v_item;
   assert public._title_locked(v_item), 'a reordered reservation locks';
   delete from public.reservations where item_id = v_item;
+
+  -- Canceled titles keep their lock: changing the title back puts its lines on order again.
+  assert (select status from public.reservations where item_id = (pg_temp.item('Canceled Reserved')).id) = 'title_canceled', 'setup: the line is canceled';
+  assert public._title_locked((pg_temp.item('Canceled Reserved')).id), 'a canceled title whose line was ordered stays locked';
+  update public.reservations set status_before_cancel = 'reordered' where item_id = (pg_temp.item('Canceled Reserved')).id;
+  assert public._title_locked((pg_temp.item('Canceled Reserved')).id), 'and one whose line was reordered';
+  update public.reservations set status_before_cancel = 'open' where item_id = (pg_temp.item('Canceled Reserved')).id;
+  assert not public._title_locked((pg_temp.item('Canceled Reserved')).id), 'but not one whose line was still open';
+  update public.reservations set status_before_cancel = 'ordered' where item_id = (pg_temp.item('Canceled Reserved')).id;
+  assert public._title_locked((pg_temp.item('Canceled Sent')).id), 'a canceled title with copies sent stays locked';
 
   -- Sent numbers: the latest at each location counts.
   insert into public.locations (name) values ('Second') returning id into v_loc2;
@@ -259,12 +285,24 @@ begin
     (select b.title || ' #1', b.distributor, b.sku, i.distributor, i.sku from before b join public.items i using (id))),
     'every title in the preview moved as it said';
   assert (select count(*) from preview where not locked) = n, 'the preview lists every title that moved';
-  assert (select string_agg(title, ', ' order by title) from preview where locked) = 'Reserved #1, Sent #1', 'and marks the locked ones';
+  assert (select string_agg(title, ', ' order by title) from preview where locked) = 'Canceled Reserved #1, Canceled Sent #1, Reserved #1, Sent #1', 'and marks the locked ones';
 
   perform pg_temp.age();
   assert public.apply_order_choices() = 0, 'a second run moves nothing';
   assert pg_temp.written() is null, 'and writes nothing: ' || pg_temp.written();
   assert pg_temp.holds('Typed') = 'lunar L-TYPED 4.99 10 40', 'same choice writes nothing on later runs: ' || pg_temp.holds('Typed');
+end $$;
+
+-- Canceled while on order with Lunar, the switch on meanwhile, then changed back: still Lunar's.
+do $$
+begin
+  assert pg_temp.holds('Canceled Sent') = 'lunar L-CSENT 4.99 14 40', 'canceled after it was sent: it does not move: ' || pg_temp.holds('Canceled Sent');
+  assert pg_temp.holds('Canceled Reserved') = 'lunar L-CRES 4.99 14 40', 'canceled with an ordered line: it does not move: ' || pg_temp.holds('Canceled Reserved');
+  update public.items set status = 'pre_order' where title in ('Canceled Sent', 'Canceled Reserved');
+  assert (select status from public.reservations where item_id = (pg_temp.item('Canceled Reserved')).id) = 'ordered', 'setup: the line is on order again';
+  assert public.apply_order_choices() = 0, 'changed back: neither moves';
+  assert pg_temp.holds('Canceled Sent') = 'lunar L-CSENT 4.99 14 40', 'changed back: the sent title is still with Lunar: ' || pg_temp.holds('Canceled Sent');
+  assert pg_temp.holds('Canceled Reserved') = 'lunar L-CRES 4.99 14 40', 'changed back: the ordered one too: ' || pg_temp.holds('Canceled Reserved');
 end $$;
 
 -- Once the sent title is out and its copies are in, it takes the new distributor and code only.
@@ -378,7 +416,8 @@ set local request.jwt.claim.role = '';
 
 -- The switch off again. Titan Trade is on order with Lunar now, so it stays; two titles share a home pair, so one goes back.
 insert into public.reservations (order_id, item_id, quantity, status)
-select o.id, (pg_temp.item('Titan Trade')).id, 1, 'ordered' from public.reservation_orders o where o.name = 'Bo';
+select o.id, i.id, 1, 'ordered' from public.reservation_orders o, public.items i where o.name = 'Bo' and i.title in ('Titan Trade', 'Shop Locked');
+select pg_temp.title('Home Holder', 'Image Comics', 'comics', 'lunar', 'L-SHELD'); -- Shop Held can't go back
 update public.items set home_sku = 'L-NC' where title = 'Sparse';
 update public.items set order_state = 'ask' where title in ('Titan Trade', 'Other Only');
 do $$
@@ -392,6 +431,10 @@ begin
   assert pg_temp.holds('Other Home') = 'other O-HOME 4.99 14 40', 'off: a title whose home is Other is back: ' || pg_temp.holds('Other Home');
   assert pg_temp.holds('Shop Title') = 'lunar L-SHOP 4.99 14 40', 'off: the shop''s own title is back: ' || pg_temp.holds('Shop Title');
   assert (pg_temp.item('Shop Title')).home_distributor is null and (pg_temp.item('Shop Title')).home_sku is null, 'off: and no longer remembers a home';
+  assert (pg_temp.item('Shop Locked')).distributor = 'prh' and (pg_temp.item('Shop Locked')).home_distributor = 'lunar'
+     and (pg_temp.item('Shop Locked')).home_sku = 'L-SLOCK', 'off: the shop''s own title on order stays, and keeps its home';
+  assert (pg_temp.item('Shop Held')).distributor = 'prh' and (pg_temp.item('Shop Held')).home_distributor = 'lunar'
+     and (pg_temp.item('Shop Held')).home_sku = 'L-SHELD', 'off: the shop''s own title whose home pair is taken stays, and keeps its home';
   assert (pg_temp.item('Image Comic')).home_distributor = 'lunar', 'off: a catalog title still knows its home';
   assert pg_temp.holds('Own Code') = 'lunar L-OC-TYPED 4.99 14 40', 'off: a title with its home distributor keeps its typed code: ' || pg_temp.holds('Own Code');
   assert pg_temp.holds('Typed') = 'lunar L-TYPED 4.99 10 40', 'off: the typed cutoff stays: ' || pg_temp.holds('Typed');
@@ -399,7 +442,7 @@ begin
   assert (pg_temp.item('Titan Trade')).distributor = 'lunar', 'off: a title on order stays with its distributor';
   assert (select count(*) from public.items where distributor = 'lunar' and sku = 'L-NC') = 1, 'off: two titles with one home pair: one goes back, no error';
   assert not exists (select 1 from public.items where order_state <> 'order'), 'off: everything is orderable';
-  assert n = v_before - 2, format('off: the count is the titles put back, got %s of %s', n, v_before);
+  assert n = v_before - 4, format('off: the count is the titles put back, got %s of %s', n, v_before);
   perform pg_temp.age();
   assert public.apply_order_choices() = 0 and pg_temp.written() is null, 'off: applying does nothing again';
 end $$;

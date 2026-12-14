@@ -7,6 +7,8 @@
 --  * apply_order_choices() writes it onto titles while the switch is on. A title whose answer is what it already has is not
 --    written at all, so a cutoff or price the shop typed stays.
 --  * A title with copies on order never moves (_title_locked).
+--  * Everyone takes turns on the distributor_rule row: a run or the switch alone, marking an order together with other marking
+--    (_order_rule_hold), so a title can't move while its order is being marked sent.
 --  * set_order_rule() is the per-shop switch, order_rule_preview() what turning it on would move. Off puts titles back
 --    to home_distributor / home_sku.
 -- The switch starts off (20270504000000_distributor_choices.sql) and nothing here turns it on.
@@ -68,15 +70,17 @@ $$;
 revoke execute on function public.order_choices(bigint[]) from public, anon, authenticated;
 
 -- Copies of the title are on order, so it stays with its distributor: a customer's or the store's copies ordered, or, until
--- the title is out, copies in the latest order sent for any location (as _order_rows reads the Submitted number).
+-- the title is out, copies in the latest order sent for any location (as _order_rows reads the Submitted number). A canceled
+-- title keeps its lock: changing it back puts its lines on order again (20270423000000_canceled_titles.sql).
 create function public._title_locked(p_item bigint)
 returns boolean
 language sql stable set search_path = public
 as $$
-  select exists (select 1 from public.reservations r where r.item_id = p_item and r.status in ('ordered', 'reordered'))
-      or exists (select 1 from public.shop_order_lines s where s.item_id = p_item and s.status = 'ordered')
+  select exists (select 1 from public.reservations r where r.item_id = p_item
+                   and (r.status in ('ordered', 'reordered') or (r.status = 'title_canceled' and r.status_before_cancel in ('ordered', 'reordered'))))
+      or exists (select 1 from public.shop_order_lines s where s.item_id = p_item and s.status = 'ordered' and s.quantity > 0)
       or exists (select 1 from public.stock_reorders s where s.item_id = p_item and s.status = 'ordered')
-      or (exists (select 1 from public.items i where i.id = p_item and i.status in ('pre_order', 'coming_soon', 'new_this_wednesday'))
+      or (exists (select 1 from public.items i where i.id = p_item and i.status in ('pre_order', 'coming_soon', 'new_this_wednesday', 'canceled'))
           and exists (
             select 1 from (
               select distinct on (o.location_id) l.quantity
@@ -118,8 +122,9 @@ as $$
 declare
   n int;
 begin
-  -- The row lock makes a switch going off wait for this run, so it puts back everything this run moves.
-  perform 1 from public.distributor_rule where id = 1 and enabled for share;
+  -- One at a time, and never while an order is being marked (_order_rule_hold). Everything is read in the statement after
+  -- this one, so it sees what whoever held the row did. Take this row before any title or reservation, never after.
+  perform 1 from public.distributor_rule where id = 1 and enabled for update;
   if not found then return 0; end if;
 
   with m as materialized (
@@ -181,7 +186,8 @@ revoke execute on function public.refresh_order_choices() from public, anon;
 grant execute on function public.refresh_order_choices() to authenticated, service_role;
 
 -- The switch. Returns the titles moved. On: needs titles from the catalog, so it can never go on in the catalog itself.
--- On again applies the choices again; off when it is already off does nothing.
+-- On again applies the choices again; off when it is already off does nothing. The shop's own titles forget their home once
+-- they are back with it; one that had to stay keeps it.
 -- Off: every title not on order whose distributor isn't its home one goes back, with the home listing's price and dates by
 -- the same rules as apply_order_choices. A title still with its home distributor isn't touched, whatever its code.
 create function public.set_order_rule(p_on boolean)
@@ -189,19 +195,20 @@ returns int
 language plpgsql security definer set search_path = public
 as $$
 declare
-  n int;
+  v_on boolean;
+  n    int;
 begin
+  -- Takes its turn before deciding anything; see apply_order_choices.
+  select enabled into v_on from public.distributor_rule where id = 1 for update;
   if p_on then
     if not exists (select 1 from public.items where catalog_id is not null) then
       raise exception 'This database has no catalog titles.' using errcode = 'P0001';
     end if;
-    update public.distributor_rule set enabled = true, changed_at = now() where id = 1 and not enabled;
+    if not v_on then update public.distributor_rule set enabled = true, changed_at = now() where id = 1; end if;
     return public.apply_order_choices();
   end if;
 
-  -- Waits for a run or another switch in progress, then looks again: only the call that turns it off puts titles back.
-  perform 1 from public.distributor_rule where id = 1 and enabled for update;
-  if not found then return 0; end if;
+  if not v_on then return 0; end if;
   update public.distributor_rule set enabled = p_on, changed_at = now() where id = 1; -- a null p_on fails here
 
   with b as materialized (
@@ -230,7 +237,7 @@ begin
 
   update public.items set order_state = 'order' where order_state <> 'order';
   update public.items set home_distributor = null, home_sku = null
-  where catalog_id is null and (home_distributor is not null or home_sku is not null);
+  where catalog_id is null and distributor = home_distributor;
   return n;
 end;
 $$;
@@ -250,3 +257,174 @@ as $$
 $$;
 revoke execute on function public.order_rule_preview() from public, anon, authenticated;
 grant execute on function public.order_rule_preview() to service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Marking copies ordered takes its turn with the rule
+-- ---------------------------------------------------------------------------------------------------------------------
+
+-- Holds the rule still until the caller's transaction ends: a run or the switch waits for it, and it waits for them. Any
+-- number of callers hold it together. Whatever records copies as ordered calls this first, before it reads a title or locks
+-- anything, so the title it reads is the one the order is recorded for.
+create function public._order_rule_hold()
+returns void
+language plpgsql set search_path = public
+as $$
+begin
+  perform 1 from public.distributor_rule where id = 1 for share;
+end;
+$$;
+revoke execute on function public._order_rule_hold() from public, anon, authenticated;
+
+-- As in 20270403000000_shop_ordering.sql, plus the hold.
+create or replace function public.staff_mark_ordered(p_foc date, p_distributor text, p_location bigint, p_lines jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_loc     bigint;
+  v_sub     bigint;
+  v_titles  int;
+  v_copies  int;
+  v_skipped int;
+  v_changed int;
+  v_ids     bigint[];
+begin
+  perform public._order_check(p_distributor, p_location, false);
+  perform public._order_rule_hold();
+  v_loc := public._order_location(p_location);
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'Nothing to mark ordered.' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_lines) e
+             where jsonb_typeof(e -> 'item_id') <> 'number' or jsonb_typeof(e -> 'quantity') <> 'number'
+                or (e ->> 'quantity')::numeric not between 0 and 9999 or (e ->> 'quantity')::numeric <> trunc((e ->> 'quantity')::numeric)) then
+    raise exception 'Each title needs a quantity between 0 and 9999.' using errcode = 'P0001';
+  end if;
+
+  drop table if exists pg_temp.mark_sent, pg_temp.mark_now;
+  create temporary table pg_temp.mark_sent on commit drop as
+    select (e ->> 'item_id')::bigint as item_id, max((e ->> 'quantity')::int) as quantity
+    from jsonb_array_elements(p_lines) e
+    group by 1;
+  create temporary table pg_temp.mark_now on commit drop as
+    select r.* from public._order_rows(p_foc, p_distributor, p_location) r
+    where r.item_id in (select item_id from pg_temp.mark_sent);
+
+  select count(*) into v_skipped from pg_temp.mark_sent s where not exists (select 1 from pg_temp.mark_now n where n.item_id = s.item_id);
+  if v_skipped = (select count(*) from pg_temp.mark_sent) then
+    raise exception 'None of those titles are in this cutoff any more. Refresh and export again.' using errcode = 'P0001';
+  end if;
+
+  insert into public.order_submissions (foc_date, distributor, location_id)
+  values (p_foc, p_distributor, v_loc)
+  returning id into v_sub;
+  insert into public.order_submission_lines (submission_id, item_id, quantity, customer_copies, shop_copies, foc_date)
+  select v_sub, n.item_id, s.quantity, n.customer_copies, n.shop_copies, n.foc_date
+  from pg_temp.mark_now n join pg_temp.mark_sent s on s.item_id = n.item_id;
+
+  -- Store copies: last issue's number becomes the title's own row; every open row becomes ordered.
+  insert into public.shop_order_lines (item_id, location_id, quantity, status, ordered_at)
+  select n.item_id, v_loc, n.shop_copies, 'ordered', now()
+  from pg_temp.mark_now n
+  where not n.shop_saved and n.shop_copies > 0
+  on conflict (item_id, location_id) do nothing;
+  update public.shop_order_lines l
+  set status = 'ordered', ordered_at = now(), updated_by = auth.uid(), updated_at = now()
+  from pg_temp.mark_now n
+  where l.item_id = n.item_id and l.location_id = v_loc and l.status = 'open';
+
+  -- Customer lines still open (the ones that count) become Ordered.
+  select coalesce(array_agg(r.id), '{}') into v_ids
+  from public.reservations r
+  join pg_temp.mark_now n on n.item_id = r.item_id
+  where r.location_id = v_loc and r.status = 'open' and not r.reorder;
+  if cardinality(v_ids) > 0 then
+    perform public.staff_set_line_status(v_ids, 'ordered', array['open']::public.reservation_status[]);
+  end if;
+
+  select count(*), coalesce(sum(s.quantity), 0) into v_titles, v_copies
+  from pg_temp.mark_now n join pg_temp.mark_sent s on s.item_id = n.item_id;
+  select count(*) into v_changed
+  from public._order_rows(p_foc, p_distributor, p_location) r
+  join pg_temp.mark_sent s on s.item_id = r.item_id
+  where r.total <> s.quantity;
+
+  return jsonb_build_object('submission_id', v_sub, 'titles', v_titles, 'copies', v_copies, 'skipped', v_skipped, 'changed', v_changed);
+end;
+$$;
+revoke execute on function public.staff_mark_ordered(date, text, bigint, jsonb) from public, anon;
+grant execute on function public.staff_mark_ordered(date, text, bigint, jsonb) to authenticated;
+
+-- As in 20270403000000_shop_ordering.sql, plus the hold.
+create or replace function public.staff_set_submitted(p_item_id bigint, p_quantity int, p_location bigint default null, p_note text default null)
+returns setof public.order_row
+language plpgsql security definer set search_path = public
+as $$
+declare
+  item  public.items;
+  v_loc bigint;
+  v_sub bigint;
+  v_now public.order_row;
+begin
+  if not public.is_staff() then
+    raise exception 'Staff only.' using errcode = '42501';
+  end if;
+  perform public._order_rule_hold();
+  if p_quantity is null or p_quantity < 0 or p_quantity > 9999 then
+    raise exception 'Copies sent must be between 0 and 9999.' using errcode = 'P0001';
+  end if;
+  select * into item from public.items where id = p_item_id;
+  if item.id is null then
+    raise exception 'That title no longer exists.' using errcode = 'P0001';
+  end if;
+  v_loc := public._order_location(p_location);
+  select * into v_now from public._order_rows(item.foc_date, coalesce(item.distributor, 'none'), v_loc) r where r.item_id = item.id;
+  insert into public.order_submissions (foc_date, distributor, location_id, source, note)
+  values (item.foc_date, coalesce(item.distributor, 'none'), v_loc, 'manual', nullif(trim(p_note), ''))
+  returning id into v_sub;
+  insert into public.order_submission_lines (submission_id, item_id, quantity, customer_copies, shop_copies, foc_date)
+  values (v_sub, item.id, p_quantity, coalesce(v_now.customer_copies, 0), coalesce(v_now.shop_copies, 0), item.foc_date);
+  return query select * from public._order_rows(item.foc_date, coalesce(item.distributor, 'none'), p_location) r where r.item_id = item.id;
+end;
+$$;
+revoke execute on function public.staff_set_submitted(bigint, int, bigint, text) from public, anon;
+grant execute on function public.staff_set_submitted(bigint, int, bigint, text) to authenticated;
+
+-- As in 20270317000000_pickup_pause_manual.sql, plus the hold when lines become ordered or reordered.
+create or replace function public.staff_set_line_status(p_ids bigint[], p_status public.reservation_status, p_from public.reservation_status[] default null)
+returns int
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_n int;
+begin
+  if not public.is_staff() then raise exception 'Staff only.' using errcode = '42501'; end if;
+  if p_status in ('ordered', 'reordered') then perform public._order_rule_hold(); end if;
+  with old as (
+    -- Locking re-checks the status against the latest row, so a line changed meanwhile is left alone.
+    select r.id, r.status from public.reservations r
+    where r.id = any (p_ids) and r.status <> p_status and (p_from is null or r.status = any (p_from))
+      and not (p_status = 'ordered' and r.status = 'open' and not public._line_counts(r.order_id, r.item_id))
+    order by r.id
+    for update
+  ), done as (
+    update public.reservations r
+    set status = p_status, arrived_on = case when p_status = 'arrived' then public.shop_today() else r.arrived_on end
+    from old where r.id = old.id
+    returning r.id, r.order_id, r.item_id, old.status as was
+  ), logged as (
+    insert into public.pull_list_log (customer_id, reservation_id, action, detail)
+    select o.customer_id, d.id, 'status',
+           i.title || coalesce(' #' || nullif(i.issue_number, ''), '') || coalesce(' · ' || nullif(i.variant, ''), '')
+           || ': ' || public._line_status_label(d.was) || ' → ' || public._line_status_label(p_status)
+    from done d
+    join public.reservation_orders o on o.id = d.order_id
+    join public.items i on i.id = d.item_id
+    where o.customer_id is not null
+  )
+  select count(*) into v_n from done;
+  return v_n;
+end;
+$$;
+revoke execute on function public.staff_set_line_status(bigint[], public.reservation_status, public.reservation_status[]) from public, anon;
+grant execute on function public.staff_set_line_status(bigint[], public.reservation_status, public.reservation_status[]) to authenticated;
