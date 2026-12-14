@@ -1,5 +1,6 @@
-// Master catalog sync: copies new and changed titles, the Series and Artists lists, and each title's distributor
-// listings, from the catalog project into this shop.
+// Master catalog sync: copies the distributors, new and changed titles, the Series and Artists lists, the publisher
+// defaults and each title's distributor listings, from the catalog project into this shop, then applies the shop's
+// distributor rule (public.refresh_order_choices, which does nothing while the shop's switch is off).
 //
 //   POST  x-cron-secret: <CRON_SECRET>      the hourly tick (public.catalog_sync_tick)
 //         body { "manual": true }            Titles → Sync now (public.staff_catalog_sync_now)
@@ -10,10 +11,14 @@
 // catalog_apply_series / _series_merges / _artists / _artist_renames (20270204000000_catalog_sync_lists.sql) and
 // catalog_apply_listings (20270501000000_catalog_apply_listings.sql). The listings are read again from the start once
 // a week, so a listing passed over (hidden title, failed copy, distributor not registered yet) comes back then.
+// The distributors are copied before the titles (items.distributor refers to them); catalog_apply_distributors and
+// catalog_apply_publisher_defaults are in 20270506000000_catalog_apply_rule.sql. A shop can deploy before the
+// catalog's database has the new tables and columns: those streams are skipped, and the titles still copy. The rule is
+// applied once after the lists, when the titles are all copied and the listings were read.
 // Deploy with:  supabase functions deploy catalog-sync --no-verify-jwt   (supabase/config.toml has it)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { runSync, runLists, summaryAll, STREAMS } from './sync.js';
+import { runSync, runLists, summaryAll, STREAMS, FIRST } from './sync.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -59,28 +64,42 @@ Deno.serve(async (req) => {
   };
 
   try {
-    // Titles first (they are what customers see), then the lists with whatever time is left.
+    const cursors = { ...(state.list_cursors ?? {}) };
+    const listDeps = {
+      now: () => Date.now(),
+      fetchPage,
+      apply: applyWith,
+      saveCursors: (c: Record<string, unknown>) => saveState({ list_cursors: c }),
+    };
+    // The distributors first (one tiny page: a title under a new distributor needs it), then the titles (they are what
+    // customers see), then the lists with whatever time is left.
+    const first = await runLists({ catalogUrl, cursors, titlesDone: false, startedAt: started, budgetMs: BUDGET_MS, names: FIRST }, listDeps);
     const totals = await runSync({ catalogUrl, cursor: { at: state.cursor_at, id: state.cursor_id }, budgetMs: BUDGET_MS }, {
       now: () => Date.now(),
       fetchPage,
       apply: applyWith(STREAMS.items.rpc),
       saveCursor: ({ at, id }: { at: string; id: number }) => saveState({ cursor_at: at, cursor_id: id }),
     });
-    const cursors = { ...(state.list_cursors ?? {}) };
-    const lists = await runLists({ catalogUrl, cursors, titlesDone: totals.done, startedAt: started, budgetMs: BUDGET_MS }, {
-      now: () => Date.now(),
-      fetchPage,
-      apply: applyWith,
-      saveCursors: (c: Record<string, unknown>) => saveState({ list_cursors: c }),
-    });
-    const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0);
+    const rest = await runLists({ catalogUrl, cursors, titlesDone: totals.done, startedAt: started, budgetMs: BUDGET_MS }, listDeps);
+    const lists: Record<string, { failed?: number; error?: string | null } | null> = { ...first, ...rest };
+    // The rule, once, when every title was copied and the listings were read (they are what it chooses between). A failure
+    // is the run's failure, after the cursors are saved above.
+    let moved = 0;
+    let ruleError: string | null = null;
+    if (totals.done && lists.listings) {
+      const { data, error } = await db.rpc('refresh_order_choices');
+      if (error) ruleError = error.message;
+      else moved = Number(data?.moved ?? 0);
+    }
+    const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0) + (ruleError ? 1 : 0);
+    const lastError = totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? (ruleError ? `Distributor choices: ${ruleError}` : null);
     await db.from('catalog_sync_state').update({
-      last_run_at: now, last_ok_at: now, last_error: totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? null,
+      last_run_at: now, ...(ruleError ? {} : { last_ok_at: now }), last_error: lastError,
       last_inserted: totals.inserted, last_updated: totals.updated,
     }).eq('id', 1);
-    const message = summaryAll({ items: totals, ...lists });
-    if (message) await db.from('job_log').insert({ job: 'catalog_sync', ok: !failed, message, detail: { ...totals, lists } });
-    return json(200, { ...totals, lists });
+    const message = [summaryAll({ items: totals, ...lists }, moved), ruleError && `Distributor choices failed (${ruleError})`].filter(Boolean).join('; ') || null;
+    if (message) await db.from('job_log').insert({ job: 'catalog_sync', ok: !failed, message, detail: { ...totals, lists, moved } });
+    return json(ruleError ? 500 : 200, { ...totals, lists, moved, ...(ruleError ? { error: lastError } : {}) });
   } catch (err) {
     const message = (err as Error).message;
     await db.from('catalog_sync_state').update({ last_run_at: now, last_error: message }).eq('id', 1);
