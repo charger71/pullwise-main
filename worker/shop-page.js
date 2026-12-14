@@ -299,19 +299,35 @@ export function headTags(file, settings, supabaseUrl) {
 export const SERIES_PREVIEW_WIDTH = 600;
 
 /**
- * { title, description, image } for a series, from its Series list row (`entry`: title, publisher, cover_url) and its
- * listed issues (`items`, newest first: title, publisher, cover_url, variant), or null when the shop has neither. The
- * picture is the Series list's cover, else the newest issue's main cover, else any cover.
+ * What a series preview is made from: { entry, items, state }, for seriesPreview(). `get(path)` reads the shop's REST API
+ * and rejects on an error or its time limit. state is series_order_state()'s 'order', 'ask' or 'hide'; 'order' when that
+ * read fails (a shop whose database doesn't have the function yet).
  */
-export function seriesPreview({ entry = null, items = [] } = {}, settings = {}, key = '') {
-  if (!entry && !items.length) return null;
+export async function readSeries(get, key) {
+  const k = encodeURIComponent(key);
+  const [entries, items, state] = await Promise.all([
+    get(`series_catalog?select=title,publisher,cover_url&key=eq.${k}`),
+    get(`items?select=title,publisher,cover_url,variant&series_key=eq.${k}&hidden=eq.false&order=release_date.desc.nullslast,id.desc&limit=20`),
+    get(`rpc/series_order_state?p_key=${k}`).catch(() => null),
+  ]);
+  return { entry: entries[0] ?? null, items, state: state ?? 'order' };
+}
+
+/**
+ * { title, description, image } for a series, from its Series list row (`entry`: title, publisher, cover_url) and its
+ * listed issues (`items`, newest first: title, publisher, cover_url, variant), or null when the shop has neither, or
+ * doesn't show the series (`state` 'hide') and lists no titles of it. Only a series the shop can order invites a follow.
+ * The picture is the Series list's cover, else the newest issue's main cover, else any cover.
+ */
+export function seriesPreview({ entry = null, items = [], state = 'order' } = {}, settings = {}, key = '') {
+  if ((!entry || state === 'hide') && !items.length) return null;
   const name = entry?.title?.trim() || [...items].map((i) => i.title).filter(Boolean).sort((a, b) => a.length - b.length)[0] || key;
   const publisher = entry?.publisher?.trim() || items.find((i) => i.publisher)?.publisher || '';
   const shopName = (settings.shop_name ?? '').trim();
   const cover = https(entry?.cover_url) || items.find((i) => !i.variant && https(i.cover_url))?.cover_url || items.find((i) => https(i.cover_url))?.cover_url || '';
   return {
     title: pageTitle(settings, name),
-    description: `${name}${publisher ? ` from ${publisher}` : ''}${shopName ? ` at ${shopName}` : ''}. Follow the series and every new issue is added to your pull list automatically.`,
+    description: `${name}${publisher ? ` from ${publisher}` : ''}${shopName ? ` at ${shopName}` : ''}.${state === 'ask' || state === 'hide' ? '' : ' Follow the series and every new issue is added to your pull list automatically.'}`,
     image: cover ? sizedImage(cover, SERIES_PREVIEW_WIDTH) : '',
   };
 }

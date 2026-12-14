@@ -30,7 +30,7 @@ import { BACKUPS_PATH, backupFiles } from './backups.js';
 import { CATALOG_FEED_PATH, catalogFeed } from './catalog-feed.js';
 import { CATALOG_IMPORT_PATH, catalogImport } from './catalog-import.js';
 import { startDailyJobs } from './daily-jobs.js';
-import { MEDIA_UPLOAD_PATH, MEDIA_SERVE_PATH, STORAGE_SERVE_PATH, EMAIL_LOGO_PATH, UNSUBSCRIBE_PATH, ASSET_LINKS_PATH, assetLinks, findShop, hasApp, NO_APP_PATH, appRedirect, appManifest, appSplash, configJs, fileOf, PAGE_SLUGS, NOT_FOUND_FILE, customSlugOf, customPageSlug, postSlugOf, pageTitle, headTags, hero, bodyLayoutAttrs, sitemapXml, robotsTxt, SITEMAP_MAX_POSTS, SITEMAP_MAX_EVENTS, siteUrl, seriesPreview, seriesPreviewTags } from './shop-page.js';
+import { MEDIA_UPLOAD_PATH, MEDIA_SERVE_PATH, STORAGE_SERVE_PATH, EMAIL_LOGO_PATH, UNSUBSCRIBE_PATH, ASSET_LINKS_PATH, assetLinks, findShop, hasApp, NO_APP_PATH, appRedirect, appManifest, appSplash, configJs, fileOf, PAGE_SLUGS, NOT_FOUND_FILE, customSlugOf, customPageSlug, postSlugOf, pageTitle, headTags, hero, bodyLayoutAttrs, sitemapXml, robotsTxt, SITEMAP_MAX_POSTS, SITEMAP_MAX_EVENTS, siteUrl, readSeries, seriesPreview, seriesPreviewTags } from './shop-page.js';
 import { seriesKeyIn, seriesLink } from '../js/follow-link.js';
 import { unusedDefaultPreloads } from '../js/theme-vars.js';
 import { unversioned, versionedResponse, isAdminPage, versionAdminPage } from './asset-version.js';
@@ -234,7 +234,8 @@ async function sitemapData(shop, off) {
 }
 
 /**
- * One series for its page's link preview: { entry (its Series list row, or null), items (its newest listed issues) }.
+ * One series for its page's link preview: { entry (its Series list row, or null), items (its newest listed issues),
+ * state (whether the shop can order it) }.
  * Kept ten minutes per Worker instance; { } (no preview, the page's defaults stay) if the database is slow or down.
  */
 async function seriesData(shop, key) {
@@ -242,7 +243,6 @@ async function seriesData(shop, key) {
   const now = Date.now();
   const hit = seriesMemo.get(id);
   if (hit && now - hit.at < SERIES_SECONDS * 1000) return hit.data;
-  const k = encodeURIComponent(key);
   const get = async (path) => {
     const r = await fetch(`${shop.supabaseUrl}/rest/v1/${path}`, {
       headers: { apikey: shop.anonKey, Authorization: `Bearer ${shop.anonKey}` },
@@ -252,11 +252,7 @@ async function seriesData(shop, key) {
     return r.json();
   };
   try {
-    const [entries, items] = await Promise.all([
-      get(`series_catalog?select=title,publisher,cover_url&key=eq.${k}`),
-      get(`items?select=title,publisher,cover_url,variant&series_key=eq.${k}&hidden=eq.false&order=release_date.desc.nullslast,id.desc&limit=20`),
-    ]);
-    const data = { entry: entries[0] ?? null, items };
+    const data = await readSeries(get, key);
     if (seriesMemo.size >= SERIES_MEMO_MAX) seriesMemo.delete(seriesMemo.keys().next().value); // the oldest
     seriesMemo.set(id, { at: now, data });
     return data;
