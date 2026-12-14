@@ -185,10 +185,10 @@ begin
     'turning Lunar off: ' || v::text;
   assert (v ->> 'titles')::int = (pg_temp.distributor('lunar') ->> 'titles')::int, 'the same number of titles as the settings show';
 
-  -- Hidden, canceled and withdrawn titles don't count; a title withdrawn by PRH is Lunar's alone.
+  -- Hidden, canceled and withdrawn titles don't count, but customers' copies of a hidden title do. A title withdrawn by PRH is Lunar's alone.
   update public.items set hidden = true where title = 'Lunar Only';
   v := public.distributor_off_preview('lunar');
-  assert v ->> 'titles' = '3' and v ->> 'only' = '1' and v ->> 'copies' = '0' and v ->> 'customers' = '0' and v ->> 'store_copies' = '0', 'a hidden title is left out: ' || v::text;
+  assert v ->> 'titles' = '3' and v ->> 'only' = '1' and v ->> 'copies' = '5' and v ->> 'customers' = '2' and v ->> 'store_copies' = '0', 'a hidden title is left out: ' || v::text;
   assert pg_temp.distributor('lunar') ->> 'titles' = '3', 'and out of the settings'' number';
   update public.items set hidden = false where title = 'Lunar Only';
   update public.item_listings set withdrawn_on = public.shop_today() where stock_code in ('lunar Sent', 'prh Both');
@@ -244,6 +244,64 @@ begin
 end $$;
 rollback to before_agree;
 
+-- customers and copies are what Can't Order will list for the titles that stop being orderable: one title for each way a title can
+-- stop, or not, compared with what really happens. First with PRH in use, then with PRH off already.
+savepoint before_cant;
+select pg_temp.title(t, 'DC Comics', 'comics', 'lunar')
+from unnest(array['Hidden', 'Sent Reorder', 'By Hand', 'Sent Both', 'Moves', 'Withdrawn', 'All Withdrawn', 'Gone Before', 'Other Held', 'Out', 'Canceled', 'Taken']) t;
+select pg_temp.listing(t, 'prh') from unnest(array['By Hand', 'Sent Both', 'Moves', 'Withdrawn', 'Other Held', 'Taken']) t;
+insert into public.reservation_orders (name, phone, kind) select 'Person ' || n, '555-1' || n, 'order' from generate_series(1, 30) n;
+-- The number is the copies: each line its own, and each its own guest.
+insert into public.reservations (order_id, item_id, quantity, status, reorder)
+select o.id, pg_temp.id(v.title), v.n, v.status::public.reservation_status, v.reorder
+from (values ('Hidden', 1, 'open', false), ('Hidden', 2, 'open', true), ('Sent Reorder', 3, 'open', false), ('Sent Reorder', 4, 'open', true),
+             ('By Hand', 5, 'ordered', false), ('By Hand', 6, 'open', false), ('By Hand', 7, 'open', true),
+             ('Sent Both', 8, 'open', false), ('Sent Both', 9, 'open', true), ('Moves', 10, 'open', false), ('Moves', 11, 'open', true),
+             ('Withdrawn', 12, 'ordered', false), ('Withdrawn', 13, 'open', false), ('All Withdrawn', 14, 'ordered', false), ('All Withdrawn', 15, 'open', false),
+             ('Gone Before', 16, 'open', false), ('Other Held', 17, 'ordered', false), ('Other Held', 18, 'open', false), ('Out', 19, 'open', true),
+             ('Canceled', 20, 'open', false), ('Taken', 21, 'open', false)) v (title, n, status, reorder)
+join public.reservation_orders o on o.name = 'Person ' || v.n;
+insert into public.order_submissions (distributor, location_id) values ('lunar', public.default_location_id());
+insert into public.order_submission_lines (submission_id, item_id, quantity)
+select max(s.id), pg_temp.id(t), 5 from public.order_submissions s, unnest(array['Sent Reorder', 'Sent Both', 'Out']) t group by t;
+update public.items set hidden = true where title = 'Hidden';
+update public.items set status = 'available' where title = 'Out';
+update public.items set status = 'canceled' where title = 'Canceled';
+update public.items set distributor = 'prh', sku = 'prh Other Held' where title = 'Other Held'; -- on order from PRH, which then withdraws it
+update public.item_listings set withdrawn_on = public.shop_today() where stock_code in ('lunar Withdrawn', 'lunar All Withdrawn', 'lunar Gone Before', 'prh Other Held');
+select pg_temp.title('Holder', 'DC Comics', 'comics', null);
+update public.items set distributor = 'prh', sku = 'prh Taken' where title = 'Holder'; -- the listing stays with Taken
+create function pg_temp.cant_order(p_titles bigint[], out customers bigint, out copies bigint) language sql as $$
+  select count(distinct coalesce(-o.customer_id, o.id)), coalesce(sum(r.quantity), 0)
+  from public.reservations r join public.items i on i.id = r.item_id join public.reservation_orders o on o.id = r.order_id
+  where r.status = 'open' and i.status <> 'canceled' and i.order_state <> 'order' and (r.reorder or not public._title_sent(i.id)) and i.id = any (p_titles) $$;
+do $$
+declare
+  v           jsonb;
+  v_prh       text;
+  v_orderable bigint[];
+  c           record;
+begin
+  foreach v_prh in array array['order', 'ask_in_store'] loop
+    perform public.set_shop_distributor('prh', v_prh);
+    v_orderable := (select array_agg(id) from public.items where order_state = 'order' and title <> 'Taken');
+    v := public.distributor_off_preview('lunar');
+    perform public.set_shop_distributor('lunar', 'ask_in_store');
+    c := pg_temp.cant_order(v_orderable);
+    if v_prh = 'order' then
+      -- Lunar Only's 5, then 1 + 2 + 4 + 6 + 7 + 9 + 13 + 15 + 19.
+      assert c.copies = 81 and c.customers = 11, format('setup, PRH on: %s', c);
+      assert pg_temp.holds('Taken') = 'lunar 4.99 14 40 ask', 'Taken stays with Lunar, as PRH''s code is another title''s: ' || pg_temp.holds('Taken');
+      assert pg_temp.holds('By Hand') = 'lunar 4.99 14 40 ask' and pg_temp.holds('Moves') = 'prh 5.99 21 47 order' and pg_temp.holds('Other Held') like 'prh % order', 'setup: By Hand stays, Moves moves, Other Held is still orderable';
+    end if;
+    -- With PRH on, Taken's 21 copies are the one case the preview leaves out, as its comment says. With PRH off Taken is Lunar's alone.
+    assert (v ->> 'copies')::bigint = c.copies + case v_prh when 'order' then 0 else 21 end
+       and (v ->> 'customers')::bigint = c.customers + case v_prh when 'order' then 0 else 1 end, format('PRH on %s: Can''t Order lists %s, the preview said %s', v_prh, c, v);
+    perform public.set_shop_distributor('lunar', null);
+  end loop;
+end $$;
+rollback to before_cant;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- A distributor off and on
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -259,7 +317,7 @@ begin
   assert pg_temp.holds('DC Trade') = 'prh 5.99 21 47 order', 'DC Trade moves to PRH: ' || pg_temp.holds('DC Trade');
   assert pg_temp.holds('Sent') = 'lunar 4.99 14 40 ask', 'Sent keeps its distributor: ' || pg_temp.holds('Sent');
   assert pg_temp.reservations() = v_before, 'reservations are unchanged';
-  assert pg_temp.history() = 1 and pg_temp.last_change() = '[{"key": "lunar", "label": "Lunar", "changed": {"mode": {"from": "default", "to": "ask_in_store"}}}]',
+  assert pg_temp.history() = 1 and pg_temp.last_change() = '[{"key": "lunar", "label": "Lunar", "changed": {"mode": {"from": "default:order", "to": "ask_in_store"}}}]',
     'one history row: ' || pg_temp.last_change()::text;
   assert (select user_id = auth.uid() and staff_name = 'Olive Owner' and action = 'update' and row_count = 1 from public.staff_audit where table_name = 'distributor_settings'), 'who and what';
   assert public.distributor_settings() -> 'last' = jsonb_build_object('at', now(), 'by', 'Olive Owner'), 'last changed by: ' || (public.distributor_settings() ->> 'last');
@@ -274,7 +332,7 @@ begin
   assert pg_temp.holds('DC Trade') = 'lunar 4.99 14 40 order', 'DC Trade is what it was: ' || pg_temp.holds('DC Trade');
   assert pg_temp.holds('Lunar Only') = 'lunar 4.99 14 40 order' and pg_temp.holds('Sent') = 'lunar 4.99 14 40 order', 'and the others';
   assert pg_temp.reservations() = v_before, 'reservations are still unchanged';
-  assert pg_temp.history() = 3 and pg_temp.last_change() #> '{0,changed,mode}' = '{"from": "hide", "to": "default"}', 'history: ' || pg_temp.last_change()::text;
+  assert pg_temp.history() = 3 and pg_temp.last_change() #> '{0,changed,mode}' = '{"from": "hide", "to": "default:order"}', 'history: ' || pg_temp.last_change()::text;
   perform public.set_shop_distributor('prh', null);
   assert pg_temp.history() = 3 and not exists (select 1 from public.shop_distributors), 'a default that is already there writes nothing';
 end $$;
@@ -302,8 +360,7 @@ begin
   assert pg_temp.holds('Both') = 'lunar 4.99 14 40 order', 'Both goes to Lunar: ' || pg_temp.holds('Both');
   assert public.distributor_settings() #>> '{distributors,0,key}' = 'lunar' and pg_temp.distributor('lunar') ->> 'rank' = '1' and pg_temp.distributor('prh') ->> 'set_rank' = '2', 'Lunar is listed first';
   assert pg_temp.history() = v_n + 1 and pg_temp.last_change() =
-    '[{"key": "lunar", "label": "Lunar", "changed": {"rank": {"from": "default", "to": 1}}}, {"key": "prh", "label": "PRH", "changed": {"rank": {"from": "default", "to": 2}}}]',
-    'one history row for the whole order: ' || pg_temp.last_change()::text;
+    '[{"key": "order", "label": "Order", "changed": {"rank": {"from": "default:prh,lunar", "to": "lunar,prh"}}}]', 'one history row for the whole order: ' || pg_temp.last_change()::text;
   perform public.set_shop_distributor_order('{lunar,prh}');
   assert pg_temp.history() = v_n + 1, 'the order already stored writes no history';
 
@@ -320,8 +377,7 @@ begin
   perform public.set_shop_distributor('lunar', 'order');
   assert public.set_shop_distributor_order(null) ->> 'moved' = '1' and pg_temp.holds('Both') = 'prh 5.99 21 47 order', 'the default order puts Both back: ' || pg_temp.holds('Both');
   assert (select string_agg(concat_ws(' ', distributor, mode, rank), ', ') from public.shop_distributors) = 'lunar order', 'the rank goes, the mode stays';
-  assert pg_temp.last_change() = '[{"key": "lunar", "label": "Lunar", "changed": {"rank": {"from": 1, "to": "default"}}}, {"key": "prh", "label": "PRH", "changed": {"rank": {"from": 2, "to": "default"}}}]',
-    'history: ' || pg_temp.last_change()::text;
+  assert pg_temp.last_change() = '[{"key": "order", "label": "Order", "changed": {"rank": {"from": "lunar,prh", "to": "default:prh,lunar"}}}]', 'history: ' || pg_temp.last_change()::text;
   perform public.set_shop_distributor('lunar', null);
   assert not exists (select 1 from public.shop_distributors), 'nothing left';
   v_n := pg_temp.history();
@@ -347,7 +403,7 @@ begin
   assert public.set_shop_publisher_choice('dc', 'trades', 'prh') ->> 'moved' = '1', 'DC trades to PRH: one title moves';
   assert pg_temp.holds('DC Trade') like 'prh %' and pg_temp.holds('DC Comic') like 'lunar %' and pg_temp.holds('Image Trade') like 'prh %', 'DC Trade only';
   assert pg_temp.publisher('dc') -> 'trades' = '{"set": true, "choice": "prh", "default": "lunar"}' and pg_temp.publisher('dc') -> 'issues' = v_dc::jsonb -> 'issues', 'shown on trades only: ' || pg_temp.publisher('dc')::text;
-  assert pg_temp.history() = v_n + 1 and pg_temp.last_change() = '[{"key": "dc", "label": "DC", "changed": {"trades": {"from": "default", "to": "prh"}}}]', 'history: ' || pg_temp.last_change()::text;
+  assert pg_temp.history() = v_n + 1 and pg_temp.last_change() = '[{"key": "dc", "label": "DC", "changed": {"trades": {"from": "default:lunar", "to": "prh"}}}]', 'history: ' || pg_temp.last_change()::text;
   perform public.set_shop_publisher_choice('dc', 'trades', 'prh');
   assert pg_temp.history() = v_n + 1, 'the choice already stored writes no history';
 
@@ -361,7 +417,7 @@ begin
   assert public.set_shop_publisher_choice('dc', 'trades', 'default') ->> 'moved' = '1', 'the default again: one title moves';
   assert not exists (select 1 from public.shop_publisher_choices), 'default deletes the row';
   assert pg_temp.holds('DC Trade') = 'lunar 4.99 14 40 order' and pg_temp.publisher('dc') = v_dc::jsonb, 'and DC Trade is back with Lunar: ' || pg_temp.holds('DC Trade');
-  assert pg_temp.history() = v_n + 3 and pg_temp.last_change() #> '{0,changed,trades}' = '{"from": "ranked", "to": "default"}', 'history: ' || pg_temp.last_change()::text;
+  assert pg_temp.history() = v_n + 3 and pg_temp.last_change() #> '{0,changed,trades}' = '{"from": "ranked", "to": "default:lunar"}', 'history: ' || pg_temp.last_change()::text;
   perform public.set_shop_publisher_choice('dc', 'trades', 'default');
   assert pg_temp.history() = v_n + 3, 'default again writes no history';
 
@@ -370,7 +426,20 @@ begin
   assert pg_temp.publisher('image') = '{"key": "image", "name": "Image Comics", "spellings": ["Image Comics"], "issues": {"set": true, "choice": "lunar", "default": "ranked"}, "trades": {"set": false, "choice": "issues", "default": "issues"}}',
     'Image, issues chosen: ' || pg_temp.publisher('image')::text;
   assert pg_temp.holds('Both') like 'lunar %' and pg_temp.holds('Image Trade') like 'lunar %', 'both formats go to Lunar';
+  assert pg_temp.last_change() = '[{"key": "image", "label": "Image Comics", "changed": {"issues": {"from": "default:ranked", "to": "lunar"}}}]', 'history: ' || pg_temp.last_change()::text;
   perform public.set_shop_publisher_choice('image', 'issues', 'default');
+  perform public.set_shop_publisher_choice('image', 'trades', 'prh');
+  assert pg_temp.last_change() #> '{0,changed,trades}' = '{"from": "default:issues", "to": "prh"}', 'trades that followed the issues: ' || pg_temp.last_change()::text;
+  perform public.set_shop_publisher_choice('image', 'trades', 'default');
+
+  -- A closed distributor is on ask in store by default. What history says stays when the distributor opens again.
+  insert into public.distributors (key, name, status) values ('shut', 'Shut', 'closed');
+  perform public.set_shop_distributor('shut', 'hide');
+  update public.distributors set status = 'active' where key = 'shut';
+  assert pg_temp.last_change() #> '{0,changed,mode}' = '{"from": "default:ask_in_store", "to": "hide"}', 'a closed distributor: ' || pg_temp.last_change()::text;
+  perform public.set_shop_distributor('shut', null);
+  assert pg_temp.last_change() #> '{0,changed,mode}' = '{"from": "hide", "to": "default:order"}', 'and open again: ' || pg_temp.last_change()::text;
+  delete from public.distributors where key = 'shut';
 
   -- Refused.
   v_n := pg_temp.history();
@@ -397,7 +466,7 @@ begin
   assert pg_temp.publisher('gone') ->> 'name' = 'gone' and pg_temp.publisher('gone') -> 'spellings' = '[]', 'it is listed by its key: ' || pg_temp.publisher('gone')::text;
   assert pg_temp.error('select public.set_shop_publisher_choice(''gone'', ''issues'', ''lunar'')') = 'P0001 Pick a publisher.', 'it can''t be changed';
   perform public.set_shop_publisher_choice('gone', 'issues', 'default');
-  assert not exists (select 1 from public.shop_publisher_choices) and pg_temp.last_change() = '[{"key": "gone", "label": "gone", "changed": {"issues": {"from": "prh", "to": "default"}}}]', 'it can be removed: ' || pg_temp.last_change()::text;
+  assert not exists (select 1 from public.shop_publisher_choices) and pg_temp.last_change() = '[{"key": "gone", "label": "gone", "changed": {"issues": {"from": "prh", "to": "default:ranked"}}}]', 'it can be removed: ' || pg_temp.last_change()::text;
 
   -- A default the catalog took back (its row stays, without a distributor) is no default.
   update public.distributor_publisher_defaults set distributor = null where publisher_key = 'titan';
@@ -414,6 +483,11 @@ begin
   begin
     insert into public.distributors (key, name) values ('ranked', 'Ranked');
     assert false, 'no distributor can be called ranked';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.distributors (key, name) values ('issues', 'Issues');
+    assert false, 'no distributor can be called issues';
   exception when check_violation then null;
   end;
   begin
@@ -440,6 +514,26 @@ begin
   select o.id, i.id, 1 from public.reservation_orders o, public.items i
   where o.name = 'Guest' and i.publisher is not null and not exists (select 1 from public.reservations r where r.order_id = o.id and r.item_id = i.id);
   assert not exists (select name from public.distributor_publishers() except select publisher from public.analytics_publisher_demand()), 'names as in the demand report';
+end $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The staff log has the setting, not the titles it moved; what staff change on titles is still logged
+-- ---------------------------------------------------------------------------------------------------------------------
+do $$
+declare
+  v_n int := (select count(*) from public.staff_audit where table_name = 'items');
+begin
+  assert public.set_shop_distributor('lunar', 'hide') ->> 'moved' <> '0', 'setup: titles move';
+  assert (select count(*) from public.staff_audit where table_name = 'items') = v_n, 'saving a setting logs no titles';
+  update public.items set title = 'Lunar Only Renamed' where title = 'Lunar Only';
+  assert (select count(*) from public.staff_audit where table_name = 'items') = v_n + 1, 'a title edited later in the same transaction is logged';
+  update public.items set title = 'Lunar Only' where title = 'Lunar Only Renamed';
+  -- While the switch is on, only titles are left out.
+  perform set_config('app.applying_distributors', 'on', true);
+  update public.categories set name = name || ' x' where slug = 'comics';
+  assert (select table_name from public.staff_audit order by id desc limit 1) = 'categories', 'other tables are always logged';
+  perform set_config('app.applying_distributors', 'off', true);
+  perform public.set_shop_distributor('lunar', null);
 end $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------

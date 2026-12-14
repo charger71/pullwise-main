@@ -6,7 +6,9 @@
 --    the rule's new answers on the titles, all in one transaction: an error undoes everything. Refused while the rule is off.
 --  * Only overrides are stored. Back to the default means the stored value is deleted, so the shop follows later changes to it.
 --  * The history is in staff_audit, as table distributor_settings. The functions write it themselves: one row per change, with the
---    values as the owner knows them ("default", "ranked"), which table triggers couldn't give.
+--    values as the owner knows them, which table triggers couldn't give. A value that isn't set is "default:" and what the default
+--    was then (default:order, default:lunar, default:prh,lunar), so a later change of the default doesn't alter what history says.
+--  * The titles a save moves are not in the staff log: its own row says what was changed.
 -- Every save takes the distributor_rule row first, before it reads a setting, and titles after it, as apply_order_choices does
 -- (20270505000000_order_choices.sql). So saves, the run after the hourly copy and Mark ordered take turns.
 
@@ -117,11 +119,17 @@ $$;
 revoke execute on function public.distributor_publishers() from public, anon;
 grant execute on function public.distributor_publishers() to authenticated;
 
--- What stops being orderable if the shop stops ordering from a distributor. titles: the ones it lists; also: how many of them each
--- other distributor the shop orders from lists too, also_total together; only: nobody else. The reservations and store copies
--- are the open ones on those only titles, without titles already sent, whose copies are coming. A customer counts once, and each
--- guest order once. last_one: no other distributor is left to order from.
--- One pass over the listings, never a lookup per title.
+-- What stops being orderable if the shop stops ordering from a distributor.
+--  * titles: the ones it lists; also: how many of them each other distributor the shop orders from lists too, also_total together;
+--    only: nobody else. store_copies: the open ones on those only titles, without titles already sent. Hidden titles don't count.
+--  * customers and copies: what Can't Order will list for the titles that stop being orderable, hidden ones too. Those are the only
+--    titles, and the titles that stay with this distributor because copies are on order, whoever else lists them; but not an only
+--    title on order from another distributor. Of a title already sent, just the re-orders. A customer counts once, and each guest
+--    order once.
+--  * last_one: no other distributor is left to order from.
+-- One case is left out of customers and copies: a title that would move to another distributor, but stays because another title
+-- already has that distributor's code (held in _order_moves). Only working out the whole rule as if would find it.
+-- One pass over the listings. Locks are looked up only for titles with open lines, and only where they decide.
 create function public.distributor_off_preview(p_distributor text)
 returns jsonb
 language plpgsql stable security definer set search_path = public
@@ -138,40 +146,56 @@ begin
       select d.key, d.name, row_number() over (order by coalesce(s.rank, d.default_rank) nulls last, d.default_rank nulls last, d.key) as n
       from public.distributors d left join public.shop_distributors s on s.distributor = d.key
       where d.key not in (p_distributor, 'other') and public._distributor_state(d.key) = 'order'
-    ), l as materialized (
-      select l.item_id, l.distributor, u.key is not null as usable, i.status
+    ), l as materialized ( -- withdrawn listings too: a title on order stays with its distributor after that
+      select l.item_id, l.distributor, l.withdrawn_on is null as listed, u.key is not null as usable,
+             i.hidden, i.distributor is not distinct from p_distributor as with_it, i.status
       from public.item_listings l
       join public.items i on i.id = l.item_id
       left join u on u.key = l.distributor
-      where l.withdrawn_on is null and not i.hidden and i.status <> 'canceled'
+      where l.distributor <> 'other' and i.status <> 'canceled'
+    ), g as materialized (
+      select l.item_id, bool_or(l.listed and l.distributor = p_distributor) as here, bool_or(l.listed and l.usable) as also,
+             bool_or(l.hidden) as hidden, bool_or(l.with_it) as with_it,
+             min(l.status) in ('pre_order', 'coming_soon', 'new_this_wednesday') as not_out
+      from l group by l.item_id
     ), t as materialized (
-      select l.item_id, bool_or(l.usable) as also, min(l.status) in ('pre_order', 'coming_soon', 'new_this_wednesday') as not_out
-      from l group by l.item_id having bool_or(l.distributor = p_distributor)
-    ), sent as ( -- _title_sent for all of them at once
+      select g.* from g where g.here and not g.hidden
+    ), sent as materialized ( -- _title_sent for all of them at once
       select distinct x.item_id
       from (
         select distinct on (sl.item_id, o.location_id) sl.item_id, sl.quantity
         from public.order_submission_lines sl join public.order_submissions o on o.id = sl.submission_id
         order by sl.item_id, o.location_id, o.submitted_at desc, o.id desc
-      ) x where x.quantity > 0
-    ), waits as materialized (
-      select t.item_id from t where not t.also and not (t.not_out and exists (select 1 from sent where sent.item_id = t.item_id))
+      ) x join g on g.item_id = x.item_id and g.not_out
+      where x.quantity > 0
+    ), lines as materialized (
+      select r.item_id, r.quantity, r.reorder, o.id as order_id, o.customer_id
+      from public.reservations r join public.reservation_orders o on o.id = r.order_id where r.status = 'open'
+    ), stops as materialized ( -- titles with open lines that stop being orderable
+      select g.item_id
+      from g
+      where g.item_id in (select lines.item_id from lines)
+        and case when g.with_it then (g.here and not g.also) or public._title_locked(g.item_id)
+                 when g.here and not g.also then not public._title_locked(g.item_id)
+                 else false end
     ), r as (
-      select count(distinct o.customer_id) + count(distinct o.id) filter (where o.customer_id is null) as customers, coalesce(sum(r.quantity), 0) as copies
-      from waits join public.reservations r on r.item_id = waits.item_id and r.status = 'open'
-      join public.reservation_orders o on o.id = r.order_id
+      select count(distinct lines.customer_id) + count(distinct lines.order_id) filter (where lines.customer_id is null) as customers,
+             coalesce(sum(lines.quantity), 0) as copies
+      from stops join lines on lines.item_id = stops.item_id
+      where lines.reorder or not exists (select 1 from sent where sent.item_id = lines.item_id)
     )
     select jsonb_build_object(
       'titles', (select count(*) from t),
       'also', (select coalesce(jsonb_agg(jsonb_build_object('name', a.name, 'titles', a.titles) order by a.n), '[]')
                from (select u.name, u.n, count(distinct l.item_id) as titles
-                     from t join l on l.item_id = t.item_id join u on u.key = l.distributor
+                     from t join l on l.item_id = t.item_id and l.listed join u on u.key = l.distributor
                      group by u.name, u.n) a),
       'also_total', (select count(*) from t where t.also),
       'only', (select count(*) from t where not t.also),
       'customers', r.customers,
       'copies', r.copies,
-      'store_copies', (select coalesce(sum(s.quantity), 0) from waits join public.shop_order_lines s on s.item_id = waits.item_id and s.status = 'open'),
+      'store_copies', (select coalesce(sum(s.quantity), 0) from t join public.shop_order_lines s on s.item_id = t.item_id and s.status = 'open'
+                       where not t.also and not exists (select 1 from sent where sent.item_id = t.item_id)),
       'last_one', not exists (select 1 from u))
     from r);
 end;
@@ -201,6 +225,33 @@ end;
 $$;
 revoke execute on function public._distributor_settings_hold() from public, anon, authenticated;
 
+-- The staff log's update trigger, as in 20261224000000_owner_only_and_audit.sql, except that titles are not logged while a
+-- distributor setting is being applied (_distributor_settings_save): "Changed 2,878 Titles" would hide what the owner did.
+create or replace function public._audit_upd()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_n int; v_rows jsonb; v_key text := coalesce(tg_argv[0], 'id');
+begin
+  if tg_table_name = 'items' and current_setting('app.applying_distributors', true) = 'on' then return null; end if;
+  if not public.is_staff() then return null; end if;
+  select count(*), coalesce(jsonb_agg(d) filter (where rn <= 10), '[]')
+  into v_n, v_rows
+  from (
+    select row_number() over () rn, d from (
+      select public._audit_diff(to_jsonb(o), to_jsonb(n), v_key, tg_argv[1] = 'names') d
+      from old_rows o join new_rows n on (to_jsonb(o) ->> v_key) = (to_jsonb(n) ->> v_key)
+    ) x where d is not null
+  ) q;
+  if v_n > 0 then
+    insert into public.staff_audit (user_id, staff_name, table_name, action, row_count, summary)
+    values (auth.uid(), (select name from public.staff where user_id = auth.uid()), tg_table_name, 'update', v_n, v_rows);
+  end if;
+  return null;
+end;
+$$;
+
 -- The end of every save: the history (nothing for a save that changed nothing), the titles, and the answer for the screen.
 -- p_changes: [{ key, label, changed: { what: { from, to } } }], as staff_audit.summary has it.
 create function public._distributor_settings_save(p_changes jsonb)
@@ -214,7 +265,10 @@ begin
     insert into public.staff_audit (user_id, staff_name, table_name, action, row_count, summary)
     values (auth.uid(), (select name from public.staff where user_id = auth.uid()), 'distributor_settings', 'update', jsonb_array_length(p_changes), p_changes);
   end if;
+  -- Off again at once, so titles changed later in the same transaction are logged.
+  perform set_config('app.applying_distributors', 'on', true);
   v_moved := public.apply_order_choices();
+  perform set_config('app.applying_distributors', 'off', true);
   return jsonb_build_object('moved', v_moved, 'settings', public.distributor_settings());
 end;
 $$;
@@ -226,11 +280,12 @@ returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_name text;
-  v_old  text;
+  v_name    text;
+  v_old     text;
+  v_default text;
 begin
   perform public._distributor_settings_hold();
-  select d.name into v_name from public.distributors d where d.key = p_distributor and d.key <> 'other' and d.status <> 'coming_soon';
+  select d.name, 'default:' || case when d.status = 'active' then 'order' else 'ask_in_store' end into v_name, v_default from public.distributors d where d.key = p_distributor and d.key <> 'other' and d.status <> 'coming_soon';
   if not found then
     raise exception 'Pick a distributor.' using errcode = 'P0001';
   end if;
@@ -243,11 +298,23 @@ begin
   delete from public.shop_distributors where mode is null and rank is null;
   return public._distributor_settings_save(case when v_old is not distinct from p_mode then '[]' else
     jsonb_build_array(jsonb_build_object('key', p_distributor, 'label', v_name,
-      'changed', jsonb_build_object('mode', jsonb_build_object('from', coalesce(v_old, 'default'), 'to', coalesce(p_mode, 'default'))))) end);
+      'changed', jsonb_build_object('mode', jsonb_build_object('from', coalesce(v_old, v_default), 'to', coalesce(p_mode, v_default))))) end);
 end;
 $$;
 revoke execute on function public.set_shop_distributor(text, text) from public, anon;
 grant execute on function public.set_shop_distributor(text, text) to authenticated;
+
+-- The order of preference for the history: the distributors the shop orders from, in the order the rule tries them.
+create function public._distributor_order_text()
+returns text
+language sql stable set search_path = public
+as $$
+  select case when exists (select 1 from public.shop_distributors where rank is not null) then '' else 'default:' end
+         || coalesce(string_agg(d.key, ',' order by coalesce(s.rank, d.default_rank) nulls last, d.default_rank nulls last, d.key), '')
+  from public.distributors d left join public.shop_distributors s on s.distributor = d.key
+  where d.key <> 'other' and public._distributor_state(d.key) = 'order';
+$$;
+revoke execute on function public._distributor_order_text() from public, anon, authenticated;
 
 -- The order of preference: every distributor the shop orders from, once, the first choice first; null for the default order. One that
 -- the shop doesn't order from keeps the rank it had, for when it is turned back on.
@@ -256,7 +323,8 @@ returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_changes jsonb;
+  v_old text;
+  v_new text;
 begin
   perform public._distributor_settings_hold();
   if p_keys is not null and (
@@ -264,18 +332,17 @@ begin
      is distinct from (select array_agg(k order by k) from unnest(p_keys) k) then
     raise exception 'The list of distributors changed. Refresh and try again.' using errcode = 'P0001';
   end if;
-  with n as (
-    select d.key, d.name, s.rank as was, case when p_keys is null then null else coalesce(array_position(p_keys, d.key), s.rank) end as rank
-    from public.distributors d left join public.shop_distributors s on s.distributor = d.key
-  ), saved as (
-    insert into public.shop_distributors (distributor, rank) select n.key, n.rank from n where n.rank is distinct from n.was
-    on conflict (distributor) do update set rank = excluded.rank
-  )
-  select coalesce(jsonb_agg(jsonb_build_object('key', n.key, 'label', n.name, 'changed', jsonb_build_object('rank', jsonb_build_object(
-           'from', coalesce(to_jsonb(n.was), '"default"'), 'to', coalesce(to_jsonb(n.rank), '"default"')))) order by coalesce(n.rank, n.was), n.key), '[]')
-  into v_changes from n where n.rank is distinct from n.was;
-  delete from public.shop_distributors where mode is null and rank is null;
-  return public._distributor_settings_save(v_changes);
+  v_old := public._distributor_order_text();
+  if p_keys is null then
+    update public.shop_distributors set rank = null where rank is not null;
+    delete from public.shop_distributors where mode is null and rank is null;
+  else
+    insert into public.shop_distributors (distributor, rank) select k, n from unnest(p_keys) with ordinality as t (k, n)
+    on conflict (distributor) do update set rank = excluded.rank;
+  end if;
+  v_new := public._distributor_order_text();
+  return public._distributor_settings_save(case when v_old = v_new then '[]' else
+    jsonb_build_array(jsonb_build_object('key', 'order', 'label', 'Order', 'changed', jsonb_build_object('rank', jsonb_build_object('from', v_old, 'to', v_new)))) end);
 end;
 $$;
 revoke execute on function public.set_shop_distributor_order(text[]) from public, anon;
@@ -289,8 +356,9 @@ returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_name text;
-  v_old  text;
+  v_name    text;
+  v_old     text;
+  v_default text;
 begin
   perform public._distributor_settings_hold();
   if p_format is null or p_format not in ('issues', 'trades') then
@@ -298,6 +366,8 @@ begin
   end if;
   select coalesce(c.distributor, 'ranked') into v_old from public.shop_publisher_choices c where c.publisher_key = p_publisher and c.format = p_format;
   select n.name into v_name from public._publisher_names() n where n.key = p_publisher;
+  select p.distributor into v_default from public.distributor_publisher_defaults p where p.publisher_key = p_publisher and p.format = p_format;
+  v_default := 'default:' || coalesce(v_default, case p_format when 'issues' then 'ranked' else 'issues' end);
   if p_publisher is null
      or (v_name is null and not (p_choice is not distinct from 'default' and v_old is not null)
          and not exists (select 1 from public.distributor_publisher_defaults p where p.publisher_key = p_publisher and p.distributor is not null)) then
@@ -315,13 +385,13 @@ begin
   end if;
   return public._distributor_settings_save(case when coalesce(v_old, 'default') = p_choice then '[]' else
     jsonb_build_array(jsonb_build_object('key', p_publisher, 'label', coalesce(v_name, public.publisher_family(p_publisher), p_publisher),
-      'changed', jsonb_build_object(p_format, jsonb_build_object('from', coalesce(v_old, 'default'), 'to', p_choice)))) end);
+      'changed', jsonb_build_object(p_format, jsonb_build_object('from', coalesce(v_old, v_default), 'to', case p_choice when 'default' then v_default else p_choice end)))) end);
 end;
 $$;
 revoke execute on function public.set_shop_publisher_choice(text, text, text) from public, anon;
 grant execute on function public.set_shop_publisher_choice(text, text, text) to authenticated;
 
--- default and ranked mean something in a publisher choice, so no distributor may take them as its key. Last, so distributors is
+-- default, ranked and issues mean something in a publisher choice, so no distributor may take them as its key. Last, so distributors is
 -- locked as briefly as can be.
 alter table public.distributors drop constraint distributors_key_reserved;
-alter table public.distributors add constraint distributors_key_reserved check (key not in ('none', 'all', 'default', 'ranked'));
+alter table public.distributors add constraint distributors_key_reserved check (key not in ('none', 'all', 'default', 'ranked', 'issues'));
