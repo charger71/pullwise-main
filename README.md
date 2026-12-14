@@ -166,7 +166,7 @@ Edge Functions (deploy with `supabase functions deploy <name>`):
 | `admin/` | Staff admin: `admin.js` (sign-in, routing), `lib.js` (shared helpers), `editor.js` (the rich text editor), `images.js` (pictures and uploads), `filters.js` (safe `.or()` search filters), `backup.js` (backup/restore/customer export logic), `sections/*.js`, `pull-list-pdf.js` and `order-sheet-pdf.js` (printable PDFs, built in the browser) |
 | `worker/` | The site Worker: serves every shop, generates `js/config.js` per domain and writes page titles, icons and the home banner into the HTML (`shop-page.js`, with tests), stores R2 images (`media.js`) and serves owners their nightly backups (`backups.js`) |
 | `shops.json` | Every shop: id, domains, Supabase URL, anon key (public), project ref |
-| `tools/` | `add-shop.mjs` (`npm run add-shop`: set up a new shop end to end), `deploy-plan.mjs` and `smoke-site.mjs` (the deploy workflow), `check-migrations.js`, `test-migrations.sh`, `restore.mjs` (backup file → SQL, for the terminal), `backup-shops.mjs` (the nightly automatic backup), `stamp-version.js` |
+| `tools/` | `add-shop.mjs` (`npm run add-shop`: set up a new shop end to end), `deploy-plan.mjs` and `smoke-site.mjs` (the deploy workflow), `check-migrations.js`, `test-migrations.sh`, `restore.mjs` (backup file → SQL, for the terminal), `backup-shops.mjs` (the nightly automatic backup), `order-rule.mjs` (preview, turn on and turn off a shop's distributor rule), `stamp-version.js` |
 | `js/import/apply.js` | Import database logic shared by the CLI and admin |
 | `js/catalog.js` | Filter/search listing shared by Pre-Orders and New Arrivals |
 | `js/pages/*.js` | Per-page scripts |
@@ -277,7 +277,10 @@ though it still can for things the catalog doesn't carry.
   to the catalog's cover (covers aren't copied). The catalog keeps its covers in Cloudflare R2 (`"media": "r2"`,
   SETUP.md → "Images in Cloudflare R2"), which doesn't charge for the traffic of every shop's visitors.
 - **Changes** to a title's name, retail price, dates, description, creators or cover follow the catalog. A shop's own
-  **shop price**, status, category, badges, staff pick, homepage and hidden are never touched.
+  **shop price**, status, category, badges, staff pick, homepage and hidden are never touched. With the shop's
+  distributor rule on (below), price and dates follow the listing the shop orders the title from, and its distributor
+  and code don't follow the catalog: the rule picks them. A title still on order when the rule goes off stays that way
+  until its order is finished.
 - **The Series and Artists lists** follow too (`catalog_apply_series`, `catalog_apply_series_merges`,
   `catalog_apply_artists`, `catalog_apply_artist_renames`). Series the catalog's staff added arrive with their
   publisher and cover; a series the shop already has keeps its own name, publisher and cover, and only gets what it's
@@ -286,8 +289,9 @@ though it still can for things the catalog doesn't carry.
   (unblocking in the catalog doesn't unblock a shop), and an artist renamed or merged in the catalog is merged the
   same way in the shop, titles and follows included. Nothing is removed from a shop's lists, so a series a shop
   deleted comes back on the first sync, or whenever the catalog changes it.
-- Titles are matched by catalog id, then distributor + SKU, UPC and ISBN, so titles a shop imported before joining are
-  linked rather than duplicated. Nothing is ever deleted; a title hidden in the catalog stops syncing.
+- Titles are matched by catalog id, then distributor + SKU (the one a title has, or the one the distributor rule moved it
+  off), UPC and ISBN, so titles a shop imported before joining are linked rather than duplicated. Nothing is ever
+  deleted; a title hidden in the catalog stops syncing.
 - The deploy gives every shop the catalog's address (`CATALOG_URL`, `CATALOG_ANON_KEY` function secrets). Progress
   is in `catalog_sync_state`; runs that changed something show in Import → Recent Runs as "Master catalog sync".
 - **Automatic Lunar import** (`.github/workflows/lunar-import.yml`, daily at 11:15 UTC, `tools/lunar-auto-import.mjs`):
@@ -314,6 +318,11 @@ though it still can for things the catalog doesn't carry.
   the catalog sync and any upcoming catalog titles a shop is missing, the nightly backup, emails sent and failed in
   the last 24 hours, and the catalog's daily imports. A shop that can't be read is a Problem of its own; a report that
   can't be built at all still sends an email saying so. Can be run by hand, with a dry run that only prints it.
+- **Distributor rule** (`.github/workflows/order-rule.yml`, run by hand, `tools/order-rule.mjs`): pick a shop and `preview`
+  (the titles that would move to another distributor or code, nothing written), `on` (refused until the shop has finished
+  copying the catalog's distributor listings) or `off` (also lists the titles that went back to a cutoff that has passed).
+  A title never moves to a cutoff that has passed while its own distributor still takes orders. It never runs on
+  the master catalog, and its log names titles and codes only. The daily status report shows each shop's switch.
 - **Staff report emails** (`supabase/functions/report-email`, catalog): the left-out lists and the status report are
   sent from the catalog's own server as "Pullwise Reports <reports@pullwise.shop>" (the catalog's `RESEND_API_KEY`
   function secret; `REPORT_FROM` changes the sender), and recorded in its Admin → Emails. Only a caller holding the

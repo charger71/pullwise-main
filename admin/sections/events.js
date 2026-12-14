@@ -297,7 +297,7 @@ async function edit(listEl, id, template = null) {
       input.value = on ? day : day ? `${day}T${time}` : '';
     }
   });
-  const status = $('.admin-status', d);
+  const status = $('.sticky-actions .admin-status', d);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(form);

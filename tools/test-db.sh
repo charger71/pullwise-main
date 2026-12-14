@@ -9,6 +9,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+export PULLWISE_ROOT=$ROOT # for tests that ask a tool for its query text
 # Ubuntu keeps versions side by side; a Mac has Homebrew's on the PATH, and its Postgres only starts with a locale set.
 BIN=${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)}
 BIN=${BIN:-$(dirname "$(command -v initdb || echo /usr/bin/initdb)")}

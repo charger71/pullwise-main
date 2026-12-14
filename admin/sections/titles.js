@@ -4,6 +4,7 @@
 
 import { $, $$, esc, must, toast, isPhone, openDialog, debounce, customerFilter, fmtDate, STATUS_LABELS, setStatus, sortableTable, titleFilter, solidIcon, friendlyError, hintFold, fetchAll, fmtDateTime, formatPhone, itemName, withCustomers, downloadCsv, listLocations, toListTop } from '../lib.js';
 import { imageField, uploadImage } from '../images.js';
+import { orderingFields, saveTitle } from '../title-save.js';
 import { price } from '../../js/util.js';
 import { LINE_STATUS, ITEM_BADGES } from '../../js/labels.js';
 import { addDays, weekStart } from '../../js/dates.js';
@@ -343,7 +344,10 @@ async function syncNow(el, btn) {
     const st = await sb.from('catalog_sync_state').select('last_run_at,last_ok_at,last_error,last_inserted,last_updated').eq('id', 1).single().then((r) => r.data, () => null);
     if (st?.last_run_at && Date.parse(st.last_run_at) >= since) {
       done();
-      if (st.last_ok_at !== st.last_run_at) return toast(`The sync failed: ${st.last_error ?? 'no reason given'}`, 'error');
+      if (st.last_ok_at !== st.last_run_at) {
+        toast(`The sync failed: ${st.last_error ?? 'no reason given'}`, 'error');
+        return load(el); // titles may have been copied before it failed
+      }
       const n = (st.last_inserted ?? 0) + (st.last_updated ?? 0);
       toast(n ? `Synced: ${st.last_inserted ?? 0} new, ${st.last_updated ?? 0} updated.` : 'Synced: the titles were already up to date.');
       return load(el);
@@ -635,7 +639,7 @@ async function edit(listEl, id) {
         <div class="field"><label for="e-upc">UPC</label><input id="e-upc" name="upc" inputmode="numeric" value="${esc(item.upc)}"></div>
         <div class="field"><label for="e-isbn">ISBN</label><input id="e-isbn" name="isbn" value="${esc(item.isbn)}"></div>
         <div class="field"><label for="e-sku">SKU</label><input id="e-sku" name="sku" autocapitalize="characters" spellcheck="false" value="${esc(item.sku)}"></div>
-        <p class="field__hint span-2">The distributor’s code for this title. Imports and the master catalog match titles by SKU, so if you change it, the next import adds a new title instead of updating this one.</p>
+        <p class="field__hint span-2">The distributor’s code for this title. Imports look for this code first, so if you change it, a sheet that still has the old one may add a new title instead of updating this one.</p>
         ${IS_CATALOG ? `<div class="field span-2">
           <div class="admin-actions"><button class="btn btn--ghost btn--small" type="button" data-prh>Fill In from PRH</button><span class="admin-status" role="status" data-prh-status></span></div>
           <p class="field__hint">Looks the ISBN (or UPC) up at Penguin Random House and fills in the fields that are blank, and the cover if there isn’t one. Nothing you’ve typed is replaced.</p>
@@ -663,7 +667,7 @@ async function edit(listEl, id) {
   const cover = imageField($('[data-cover]', d), { folder: 'covers/manual', label: 'Cover image', maxSize: 1200, thumb: true });
   cover.set(item.cover_url, item.cover_thumb_url);
   const form = $('form', d);
-  const status = $('.admin-status', d);
+  const status = $('.sticky-actions .admin-status', d);
   // Following a name in Who Ordered leaves this screen, so it closes this dialog too (asking first if there are unsaved changes).
   let changed = false;
   form.addEventListener('input', () => (changed = true));
@@ -678,8 +682,8 @@ async function edit(listEl, id) {
     const row = {
       title: text('title'), issue_number: text('issue_number'), variant: text('variant'), publisher: text('publisher'),
       status: f.get('status'), category_id: f.get('category_id') ? Number(f.get('category_id')) : null,
-      retail_price: f.get('retail_price') ? Number(f.get('retail_price')) : null, shop_price: f.get('shop_price') ? Number(f.get('shop_price')) : null, foc_date: f.get('foc_date') || null, release_date: f.get('release_date') || null,
-      creators: text('creators'), upc: text('upc'), isbn: text('isbn'), sku: text('sku'), description: text('description'),
+      ...orderingFields((k) => f.get(k)), shop_price: f.get('shop_price') ? Number(f.get('shop_price')) : null,
+      creators: text('creators'), upc: text('upc'), isbn: text('isbn'), description: text('description'),
       badges: f.getAll('badges'), staff_pick: f.has('staff_pick'), featured: f.has('featured'), hidden: f.has('hidden'), mature: f.has('mature'), cover_url: cover.get(), cover_thumb_url: cover.getThumb(),
     };
     if (!row.title) return setStatus(status, 'Please enter a title.', 'error');
@@ -689,9 +693,10 @@ async function edit(listEl, id) {
     submit.disabled = true;
     setStatus(status, 'Saving…');
     try {
-      if (id) await must(sb.from('items').update(row).eq('id', id));
-      else await must(sb.from('items').insert(row));
-      toast(id ? 'Title saved' : 'Title created');
+      const { saved, deleteError } = await saveTitle(sb, row, item);
+      if (!saved) return setStatus(status, 'Not saved: this title’s distributor code changed while it was open. Close it and open it again.', 'error');
+      if (deleteError) toast(`Title saved, but its old code (${item.sku}) couldn’t be removed: ${friendlyError(deleteError)}`, 'error');
+      else toast(id ? 'Title saved' : 'Title created');
       d.close();
       refresh(listEl);
     } catch (err) {

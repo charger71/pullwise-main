@@ -229,9 +229,10 @@ function columnNotes({ columnsRenamed = [], columnsMissing = [] }) {
 
 async function preview(el, card, name, parsed, book) {
   const today = shopToday();
+  const rule = (await must(sb.from('distributor_rule').select('enabled').eq('id', 1).single())).enabled;
   const render = async (onSale) => {
     const items = onSale ? parsed.items.map((i) => ({ ...i, release_date: onSale })) : parsed.items;
-    const { fresh, known, duplicates, listings, upcClashes } = await planImport(sb, { ...parsed, items });
+    const { fresh, known, duplicates, listings, upcClashes } = await planImport(sb, { ...parsed, items, rule });
     const go = $('[data-go]', card);
     if (!go.disabled) {
       const n = fresh.length + known.length + listings.length; // a sheet of only second listings still imports
@@ -284,11 +285,11 @@ async function preview(el, card, name, parsed, book) {
   const onSaleInput = $('[data-onsale]', card);
   onSaleInput.addEventListener('change', () => render(onSaleInput.value || null));
   $('[data-cancel]', card).addEventListener('click', () => card.remove());
-  $('[data-go]', card).addEventListener('click', () => run(el, card, name, parsed, book, onSaleInput.value || null));
+  $('[data-go]', card).addEventListener('click', () => run(el, card, name, parsed, book, onSaleInput.value || null, rule));
   await render(null);
 }
 
-async function run(el, card, name, parsed, book, onSale) {
+async function run(el, card, name, parsed, book, onSale, rule) {
   const status = $('.admin-actions .admin-status', card);
   const go = $('[data-go]', card);
   // One import at a time: two sheets writing at once could both insert the same new titles.
@@ -302,6 +303,7 @@ async function run(el, card, name, parsed, book, onSale) {
       images: book.images,
       imagesByRow: book.imagesByRow,
       onSale,
+      rule,
       today: shopToday(),
       fetchRemote,
       makeThumb,
@@ -310,7 +312,7 @@ async function run(el, card, name, parsed, book, onSale) {
     result = { file: name, distributor: parsed.distributor, ...summary };
     setStatus(
       status,
-      `✓ Imported: ${summary.added} added, ${summary.updated} updated${summary.listed ? `, ${summary.listed} kept as ${SOURCE[parsed.source ?? parsed.distributor] ?? parsed.distributor} ${summary.listed === 1 ? 'listing on an existing title' : 'listings on existing titles'}` : ''}${summary.duplicates ? `, ${summary.duplicates} left out (UPC or ISBN already on another title)` : ''}${summary.upcClashes.length ? `, ${summary.upcClashes.length} kept their UPC (the sheet's is on another title)` : ''}${summary.arrived ? `, ${summary.arrived} straight to New Arrivals` : ''}. Covers: ${summary.covers} saved${summary.coversMissing ? `, ${summary.coversMissing} not available` : ''}.`,
+      `✓ Imported: ${summary.added} added, ${summary.updated} updated${summary.listed ? `, ${summary.listed} kept as ${SOURCE[parsed.source ?? parsed.distributor] ?? parsed.distributor} ${summary.listed === 1 ? 'listing on an existing title' : 'listings on existing titles'}` : ''}${summary.duplicates ? `, ${summary.duplicates} left out (UPC or ISBN already on another title)` : ''}${summary.upcClashes.length ? `, ${summary.upcClashes.length} kept their UPC (the sheet's is on another title)` : ''}${summary.arrived ? `, ${summary.arrived} straight to New Arrivals` : ''}${summary.moved ? `, ${summary.moved} moved to the distributor you order from` : ''}. Covers: ${summary.covers} saved${summary.coversMissing ? `, ${summary.coversMissing} not available` : ''}.${summary.moveError ? ' The titles were imported, but the distributor choices couldn’t be applied. The next hourly update does it.' : ''}`,
       'ok',
     );
     go.textContent = 'Imported';

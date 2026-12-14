@@ -289,6 +289,14 @@ check('markup carries no fixed inline styles', () => {
   assert.equal(bad.length, 0, `${bad.join('\n')}\nMove these into a class in admin.css (or use a helper such as font-mono).`);
 });
 
+// An imageField has a status line of its own, above the button row's, so a bare '.admin-status' in the same function finds
+// that one and a save error shows by the picture, out of view.
+check('a form with a picture shows its messages in the button row', () => {
+  const bad = Object.entries(sections).flatMap(([f, t]) =>
+    [...t.matchAll(/imageField\(\$\('[^']*', (\w+)\)/g)].filter((m) => t.slice(m.index).split(/^}/m)[0].includes(`$('.admin-status', ${m[1]})`)).map(() => f));
+  assert.equal(bad.length, 0, `${uniq(bad).join(', ')}: use $('.sticky-actions .admin-status', …) beside an imageField`);
+});
+
 check('no empty spacer labels, and ids come from uid()', () => {
   const files = { ...Object.fromEntries(Object.entries(sections).map(([f, t]) => [`sections/${f}`, t])), 'lib.js': lib, 'style-guide.html': guide };
   const bad = Object.entries(files).flatMap(([f, t]) => [

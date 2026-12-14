@@ -62,6 +62,16 @@ async function existingBySku(sb, distributor, skus) {
   return map;
 }
 
+/** The title each of these codes is stored for as a listing, keyed by code, whatever distributor the title is under now. */
+async function titlesByListing(sb, distributor, codes) {
+  const map = new Map();
+  for (const batch of chunks(codes, 200)) {
+    const rows = await must(sb.from('item_listings').select('stock_code,item:items(id,title,issue_number,variant,distributor,publisher)').eq('distributor', distributor).in('stock_code', batch));
+    rows.forEach((r) => r.item && map.set(r.stock_code, r.item));
+  }
+  return map;
+}
+
 /**
  * What an import would do, without writing anything. New rows whose UPC or ISBN
  * already belongs to another title (e.g. a Penguin Random House sheet listing a
@@ -69,16 +79,21 @@ async function existingBySku(sb, distributor, skus) {
  * database allows each UPC once, and the same book shouldn't be listed twice.
  * Whichever listing was imported first stays, except that Lunar takes over DC titles PRH listed first (takesOver):
  * those come back in `takeovers`, to be switched to Lunar's listing on the same row.
+ * With `rule` (the shop's distributor rule is on) nothing is taken over: such a row is a listing like any other, and
+ * the rule decides which distributor the title is ordered from. A row whose code is already stored as a listing (the rule
+ * moved the title off it, or the catalog added a second code) is a listing on that title too, whatever distributor the
+ * title is under and whatever the row's UPC and ISBN say.
  * A row whose code is on a stored title under ANOTHER distributor is that distributor's book too: it comes back in
  * `listings` (with `existingTitle`), to be kept as a second listing on that title instead of a new title. A holder
  * that is another row of the same sheet, or a title under the same distributor (X-Men variants sharing a UPC), stays a duplicate.
  * A sheet with no distributor of its own (generic spreadsheets and Funko lists, distributor 'other') never makes listings: its rows stay duplicates.
+ * The exception, with `rule`: a code already stored as a listing, as above.
  * A title already stored whose sheet row now gives a UPC another title
  * holds (a mistake in the sheet, seen on Lunar) keeps its stored UPC and refreshes everything else: it comes back
  * without `upc` in `known`, and is listed in `upcClashes` for someone to check.
  * @returns {Promise<{ fresh: object[], known: object[], duplicates: object[], takeovers: object[], listings: object[], upcClashes: object[], existing: Map }>}
  */
-export async function planImport(sb, { distributor, items }) {
+export async function planImport(sb, { distributor, items, rule = false }) {
   const existing = await existingBySku(sb, distributor, items.map((i) => i.sku));
   const unseen = items.filter((i) => !existing.has(i.sku));
   const moved = new Set(items.filter((i) => i.upc && existing.has(i.sku) && existing.get(i.sku).upc !== i.upc));
@@ -94,14 +109,26 @@ export async function planImport(sb, { distributor, items }) {
       });
     }
   }
+  const byCode = rule ? await titlesByListing(sb, distributor, unseen.map((i) => i.sku)) : new Map();
+  // Before any row is placed, so the order of the sheet doesn't matter: another row with the UPC or ISBN of one matched by
+  // its code is a duplicate, unless a different title has that UPC or ISBN.
+  for (const i of unseen.filter((u) => byCode.has(u.sku))) {
+    for (const key of ['upc', 'isbn'].filter((f) => i[f]).map((f) => `${f}:${i[f]}`)) {
+      if (!stored.has(key) || stored.get(key).some((h) => h.id === byCode.get(i.sku).id)) taken.set(key, i);
+    }
+  }
   const fresh = [];
   const duplicates = [];
   const takeovers = [];
   const listings = [];
   for (const i of unseen) {
     const keys = ['upc', 'isbn'].filter((f) => i[f]).map((f) => `${f}:${i[f]}`);
+    if (byCode.has(i.sku)) {
+      listings.push({ ...i, existingTitle: byCode.get(i.sku) });
+      continue;
+    }
     const holders = keys.map((k) => taken.get(k)).filter(Boolean);
-    const target = holders.find((h) => takesOver(distributor, i, h));
+    const target = rule ? undefined : holders.find((h) => takesOver(distributor, i, h));
     const holder = target ?? holders[0];
     if (target) {
       // The sheet's UPC stays out when a third title holds it (the database allows each UPC once).
@@ -300,6 +327,9 @@ export async function fillMissingCovers(sb, opts) {
   return { missing: rows.length, filled: saved, stillMissing: rows.length - saved - errors.length, errors };
 }
 
+/** Which title a listing went on, for the import's log lines. */
+const holderName = (distributor) => (!distributor ? 'a title with no distributor' : distributor === 'other' ? 'a title added by hand' : `${distributor.toUpperCase()} title`);
+
 const titleName = (t) => [t.title, t.issue_number && `#${t.issue_number}`, t.variant].filter(Boolean).join(' ');
 
 /**
@@ -334,17 +364,20 @@ export function duplicateTitle(d) {
  * Write a parsed sheet to the database.
  * @param sb        Supabase client allowed to write items and storage
  * @param parsed    parseSheet() result
- * @param opts      { images, imagesByRow, fetchRemote, makeThumb, putMedia, today, onSale, onProgress }
+ * @param opts      { images, imagesByRow, fetchRemote, makeThumb, putMedia, today, onSale, onProgress, rule }
  *                  makeThumb(bytes, type, item) → { bytes, type } | null makes the small card copy of a cover;
- *                  putMedia(sb, path, bytes, opts) → url stores a picture (default: media-store.js)
+ *                  putMedia(sb, path, bytes, opts) → url stores a picture (default: media-store.js);
+ *                  rule: the shop's distributor rule is on (see planImport), so it is applied once everything is written
  * @returns summary { added, updated, skipped, duplicates, duplicateTitles (duplicateTitle), listed, listedTitles (lines), switched, switchedTitles (lines),
- *                    upcClashes (lines), arrived, covers, coversMissing, coverErrors }
+ *                    upcClashes (lines), arrived, covers, coversMissing, coverErrors }; with `rule` also moved (titles the rule
+ *                    moved to another distributor), and moveError when the rule couldn't be applied
  */
 export async function applyImport(sb, parsed, opts) {
   const { distributor, skipped } = parsed;
   const items = opts.onSale ? parsed.items.map((i) => ({ ...i, release_date: opts.onSale })) : parsed.items;
   const progress = opts.onProgress ?? (() => {});
-  const first = await planImport(sb, { distributor, items });
+  const rule = opts.rule === true;
+  const first = await planImport(sb, { distributor, items, rule });
   const categories = new Map((await must(sb.from('categories').select('id,slug'))).map((c) => [c.slug, c.id]));
 
   // Covers: for new titles and for known titles still missing one (or showing a placeholder), and the new
@@ -369,7 +402,7 @@ export async function applyImport(sb, parsed, opts) {
 
   // Plan again right before writing: fetching covers takes a while, and titles saved in the meantime (another
   // import in another tab, or by hand) are updated rather than inserted a second time.
-  const { existing, fresh, known, duplicates, takeovers, listings, upcClashes } = await planImport(sb, { distributor, items });
+  const { existing, fresh, known, duplicates, takeovers, listings, upcClashes } = await planImport(sb, { distributor, items, rule });
   // A title that gained a cover in the meantime keeps it.
   for (const i of known) if (hasCover(existing.get(i.sku))) (coverUrls.delete(i.sku), thumbUrls.delete(i.sku));
 
@@ -439,6 +472,16 @@ export async function applyImport(sb, parsed, opts) {
     for (const batch of chunks(rows, 100)) await must(sb.from('item_listings').upsert(batch, { onConflict: 'distributor,stock_code' }));
   }
 
+  // Everything is saved by now, so a failure here isn't the import's: the next hourly update applies the rule again.
+  const choices = {};
+  if (rule) {
+    try {
+      choices.moved = Number((await must(sb.rpc('refresh_order_choices')))?.moved ?? 0);
+    } catch (err) {
+      Object.assign(choices, { moved: 0, moveError: err.raw ?? err.message });
+    }
+  }
+
   return {
     added: fresh.length,
     updated: known.length - coverOnly.length,
@@ -446,7 +489,7 @@ export async function applyImport(sb, parsed, opts) {
     duplicates: duplicates.length,
     duplicateTitles: duplicates.map(duplicateTitle),
     listed: listings.length,
-    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${i.existingTitle.distributor === 'other' ? 'a title added by hand' : `${i.existingTitle.distributor.toUpperCase()} title`})`),
+    listedTitles: listings.map((i) => `${i.sku} ${titleName(i)} (on ${holderName(i.existingTitle.distributor)})`),
     switched: takeovers.length,
     switchedTitles: takeovers.map((i) => `${i.sku} ${titleName(i)} (was ${i.existingTitle.distributor.toUpperCase()})`),
     upcClashes: upcClashes.map(upcClashLine),
@@ -455,6 +498,7 @@ export async function applyImport(sb, parsed, opts) {
     // (A title taken over without a new picture keeps the one it had.)
     coversMissing: needCover.filter((i) => !i.existingTitle && !coverUrls.has(i.sku)).length,
     coverErrors,
+    ...choices,
   };
 }
 

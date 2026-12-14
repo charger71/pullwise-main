@@ -41,11 +41,11 @@ begin
   select count(*) into n from public.item_listings where item_id = v_a;
   assert n = 2, 'two listings: ' || n;
 
-  -- A code that belongs to another of the shop's titles stays where it is.
+  -- A code on another title from the catalog, with nothing on order, goes to the title the catalog names.
   r := public.catalog_apply_listings(jsonb_build_array('{"item_id": 500, "distributor": "lunar", "stock_code": "L600", "full_title": "ROBIN"}'::jsonb));
-  assert (r->>'unchanged')::int = 1 and (r->>'inserted')::int = 0, 'other title keeps it: ' || r;
-  assert (select item_id from public.item_listings where distributor = 'lunar' and stock_code = 'L600') = v_b, 'not moved';
-  assert (select full_title from public.item_listings where distributor = 'lunar' and stock_code = 'L600') is null, 'not changed';
+  assert (r->>'updated')::int = 1 and (r->>'inserted')::int = 0, 'the code changes title: ' || r::text;
+  assert (select item_id from public.item_listings where distributor = 'lunar' and stock_code = 'L600') = v_a, 'moved';
+  assert (select full_title from public.item_listings where distributor = 'lunar' and stock_code = 'L600') = 'ROBIN', 'with the row''s wording';
 
   -- A title this shop doesn't have.
   r := public.catalog_apply_listings(jsonb_build_array('{"item_id": 99999, "distributor": "prh", "stock_code": "P99", "price_usd": 1}'::jsonb));

@@ -1,6 +1,6 @@
 // node tools/shop-status.test.mjs
 import assert from 'node:assert/strict';
-import { shopRows, shopLevel, statusEmail, ago, failureEmail } from './shop-status.mjs';
+import { shopRows, shopLevel, statusEmail, ago, failureEmail, readRule } from './shop-status.mjs';
 
 const now = Date.parse('2026-11-20T13:00:00Z');
 const hoursAgo = (h) => new Date(now - h * 3600000).toISOString();
@@ -76,6 +76,28 @@ assert.equal(label(rows, 'Automatic PRH import').text, 'Ran 2 hours ago: PRH, ne
 assert.equal(label(rows, 'Automatic Lunar import').level, 'bad');
 assert.equal(label(shopRows({ ...catalog, imports: { prh_import: { ok: true, created_at: hoursAgo(60), message: 'x' } } }, now), 'Automatic PRH import').level, 'warn');
 assert.equal(label(shopRows({ ...catalog, imports: {} }, now), 'Automatic Lunar import').text, 'Has not run yet');
+
+// The distributor rule: its switch is one line for a shop; a shop without the table yet (rule null) and the catalog have none.
+assert.deepEqual(label(shopRows({ ...healthy, rule: true }, now), 'Distributor rule'), { level: 'info', label: 'Distributor rule', text: 'on' });
+assert.equal(label(shopRows({ ...healthy, rule: false }, now), 'Distributor rule').text, 'off');
+assert.equal(label(shopRows({ ...healthy, rule: null }, now), 'Distributor rule'), undefined);
+assert.equal(label(shopRows(healthy, now), 'Distributor rule'), undefined);
+assert.equal(label(shopRows({ ...catalog, rule: true }, now), 'Distributor rule'), undefined);
+assert.equal(shopLevel(shopRows({ ...healthy, rule: true }, now)), 'ok');
+// readRule: the switch, or null when the table isn't there yet (the demo shop is deployed first) so the report goes on.
+const ruleDb = (result) => ({ from: (t) => { assert.equal(t, 'distributor_rule'); return { select: () => ({ eq: () => ({ limit: async () => result }) }) }; } });
+assert.equal(await readRule(ruleDb({ data: [{ enabled: true }], error: null })), true);
+assert.equal(await readRule(ruleDb({ data: [{ enabled: false }], error: null })), false);
+assert.equal(await readRule(ruleDb({ data: null, error: { code: 'PGRST205', message: 'Could not find the table' } })), null);
+assert.equal(await readRule(ruleDb({ data: null, error: { code: '42P01', message: 'relation does not exist' } })), null);
+// Any other trouble is not "no table yet": it throws a short reason, never the raw error.
+await assert.rejects(readRule(ruleDb({ data: null, error: { code: '57014', message: 'timeout on row (secret@example.com)' } })), (e) => /57014/.test(e.message) && !/secret/.test(e.message));
+await assert.rejects(readRule(ruleDb({ data: null, error: { message: 'fetch failed: customer@example.com' } })), (e) => !/customer/.test(e.message));
+await assert.rejects(readRule(ruleDb({ data: [], error: null })), /missing/i);
+// The report keeps the shop's other lines and warns.
+rows = shopRows({ ...healthy, rule: null, ruleProblem: 'Couldn’t read the switch (57014)' }, now);
+assert.deepEqual(label(rows, 'Distributor rule'), { level: 'warn', label: 'Distributor rule', text: 'Couldn’t read the switch (57014)' });
+assert.ok(label(rows, 'Nightly backup'));
 
 // The email: subject counts, worst shops first, every shop's lines, escaped HTML.
 const reports = [

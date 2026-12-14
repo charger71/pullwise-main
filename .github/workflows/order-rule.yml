@@ -1,0 +1,59 @@
+# The "Distributor rule" button: Actions → Distributor rule → Run workflow (tools/order-rule.mjs).
+#
+# Pick a shop and an action:
+#   preview  lists the titles that would move to another distributor or code when the rule goes on, and how many are
+#            already ordered and would stay. Changes nothing. Titles hidden from customers are counted, not named.
+#   on       turns the rule on for that shop and moves those titles. Refused until the shop has finished copying the
+#            catalog's distributor listings (try again after the next hourly update).
+#   off      turns the rule off and puts the titles back, and lists the ones that went back to a cutoff that has passed.
+# The master catalog never uses the rule, and the run refuses it. Run preview first.
+#
+# Always runs main's version of the tool (starting it from another branch does nothing), one run per shop at a time.
+# The run's log is public: it names titles and codes only, never customers, reservations or what is on order per title.
+# Needs SUPABASE_ACCESS_TOKEN (already used by Deploy).
+name: Distributor rule
+
+on:
+  workflow_dispatch:
+    inputs:
+      shop:
+        description: Shop id, as in shops.json (e.g. demo)
+        required: true
+        type: string
+      action:
+        description: What to do
+        required: true
+        type: choice
+        options:
+          - preview
+          - 'on'
+          - 'off'
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: order-rule-${{ inputs.shop }}
+  cancel-in-progress: false
+
+jobs:
+  order-rule:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SHOP: ${{ inputs.shop }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          node tools/order-rule.mjs "$SHOP" "$ACTION"

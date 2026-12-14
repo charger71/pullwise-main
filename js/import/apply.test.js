@@ -6,19 +6,22 @@ import { parseSheet } from './distributors.js';
 import { planImport, applyImport, recordListings, upcClashLine, duplicateTitle, unchanged, withoutUnchanged, isPlaceholderCover, refreshPlaceholderCovers, fillMissingCovers, takesOver } from './apply.js';
 
 /** Just enough of the Supabase client for planImport and applyImport, over rows in memory. */
-function fakeClient(rows) {
+function fakeClient(rows, { ruleError = null, codes = [] } = {}) {
   const upserts = [];
   const inserts = [];
   const updates = [];
   const listings = [];
   const rpcs = [];
+  const reads = [];
+  const tables = { items: rows, item_listings: codes };
   const from = (table) => ({
     select() {
+      reads.push(table);
       const filters = [];
       const query = {
         eq: (k, v) => (filters.push((r) => r[k] === v), query),
         in: (k, vs) => (filters.push((r) => vs.includes(r[k])), query),
-        then: (ok) => ok({ data: table === 'items' ? rows.filter((r) => filters.every((f) => f(r))) : [], error: null }),
+        then: (ok) => ok({ data: (tables[table] ?? []).filter((r) => filters.every((f) => f(r))), error: null }),
       };
       return query;
     },
@@ -26,8 +29,13 @@ function fakeClient(rows) {
     upsert: async (batch, opts) => (table === 'item_listings' ? listings.push({ batch, opts }) : upserts.push(...batch), { data: null, error: null }),
     update: (patch) => ({ eq: async (_k, id) => (updates.push({ id, ...patch }), { data: null, error: null }) }),
   });
-  const rpc = async (name, args) => (rpcs.push({ name, args }), { data: args.p_rows.length, error: null });
-  return { from, rpc, upserts, inserts, updates, listings, rpcs };
+  const rpc = async (name, args) => {
+    rpcs.push({ name, args });
+    if (name !== 'refresh_order_choices') return { data: args.p_rows.length, error: null };
+    rpcs.writesBefore = inserts.length + upserts.length + updates.length + listings.length;
+    return ruleError ? { data: null, error: { message: ruleError } } : { data: { moved: 2 }, error: null };
+  };
+  return { from, rpc, upserts, inserts, updates, listings, rpcs, reads };
 }
 
 const stored = () => [
@@ -374,6 +382,92 @@ assert.equal(prhSb.inserts[0].cover_url, null);
   r = await applyImport(sb, { distributor: 'prh', items: lunarTitles.map((t, n) => ({ sku: `PR${n}`, upc: t.upc, title: t.title, publisher: 'Marvel' })), skipped: [] }, { today, fetchRemote: async () => null });
   assert.equal(r.listed, 250);
   assert.deepEqual(sb.listings.map((l) => l.batch.length), [100, 100, 50]);
+}
+
+// With the distributor rule on, Lunar takes nothing over: its DC row is a listing on the PRH title, and the rule, run once
+// after everything is written, decides who the title is ordered from.
+{
+  const rows = [{ id: 9, distributor: 'prh', sku: '9782222222222', upc: null, isbn: '9782222222222', title: 'DC Book', publisher: 'DC', cover_url: 'c' }];
+  const items = [{ sku: '0127DC001', isbn: '9782222222222', title: 'DC BOOK TP', publisher: 'DC', price: 19.99 }, { sku: '0127DC002', title: 'New One', publisher: 'DC' }];
+  const parsed = { distributor: 'lunar', items, skipped: [] };
+  const opts = { today: '2026-12-13', fetchRemote: async () => null };
+
+  let plan = await planImport(fakeClient(rows), parsed);
+  assert.deepEqual([plan.takeovers.length, plan.listings.length], [1, 0], 'the rule off: a takeover, as before');
+  plan = await planImport(fakeClient(rows), { ...parsed, rule: true });
+  assert.deepEqual([plan.takeovers.length, plan.listings.map((i) => [i.sku, i.existingTitle.id]), plan.duplicates.length], [0, [['0127DC001', 9]], 0]);
+
+  let sb = fakeClient(rows);
+  let r = await applyImport(sb, parsed, { ...opts, rule: true });
+  assert.deepEqual(sb.listings.flatMap((l) => l.batch), [{ item_id: 9, distributor: 'lunar', stock_code: '0127DC001', price_usd: 19.99, last_seen_on: '2026-12-13' }]);
+  assert.equal(sb.updates.length + sb.upserts.length, 0, 'the PRH title itself is not written');
+  assert.deepEqual(sb.inserts.map((i) => i.sku), ['0127DC002']);
+  assert.deepEqual(sb.rpcs.map((c) => c.name), ['refresh_order_choices'], 'called once');
+  assert.equal(sb.rpcs.writesBefore, 2, 'after the new title and the listing are written');
+  assert.deepEqual([r.added, r.listed, r.switched, r.moved, 'moveError' in r], [1, 1, 0, 2, false]);
+
+  for (const off of [opts, { ...opts, rule: false }]) {
+    sb = fakeClient(rows);
+    r = await applyImport(sb, parsed, off);
+    assert.equal(sb.rpcs.length, 0, 'the rule off: never called');
+    assert.deepEqual([r.switched, r.listed, 'moved' in r], [1, 0, false]);
+  }
+
+  // The titles are in by then, so a rule that fails doesn't fail the import.
+  sb = fakeClient(rows, { ruleError: 'boom' });
+  r = await applyImport(sb, parsed, { ...opts, rule: true });
+  assert.deepEqual([r.added, r.listed, r.moved, r.moveError], [1, 1, 0, 'boom']);
+}
+
+// With the rule on, a title is found by any code stored for it, whatever distributor it is under now: one the rule moved it
+// off, or one the catalog added beside it.
+{
+  const moved = { id: 50, distributor: 'prh', sku: 'P50', upc: null, isbn: null, title: 'Moved Book', publisher: 'Marvel', cover_url: 'c' };
+  const rows = [moved, { id: 51, distributor: 'prh', sku: 'P51', upc: '510', title: 'Another Book', publisher: 'Marvel', cover_url: 'c' },
+    { id: 52, distributor: 'lunar', sku: 'NEWCODE', upc: null, isbn: '978520', title: 'Corrected Code', publisher: 'Marvel', cover_url: 'c' },
+    { id: 54, distributor: null, sku: null, upc: null, title: 'No Distributor', publisher: 'Marvel', cover_url: 'c' }];
+  const codes = [{ distributor: 'lunar', stock_code: 'L50', item: moved }, { distributor: 'lunar', stock_code: 'L52', item: rows[2] }, { distributor: 'prh', stock_code: 'L53', item: moved },
+    { distributor: 'lunar', stock_code: 'NEWCODE', item: rows[2] }, { distributor: 'lunar', stock_code: 'L54', item: rows[3] }];
+  const row = (extra) => ({ sku: 'L50', title: 'MOVED BOOK', publisher: 'Marvel', price: 9.99, ...extra });
+  const planOf = async (items, rule = true) => {
+    const p = await planImport(fakeClient(rows, { codes }), { distributor: 'lunar', items, rule });
+    return [p.listings.map((i) => [i.sku, i.existingTitle.id]), p.fresh.map((i) => i.sku), p.duplicates.map((i) => i.sku)];
+  };
+  assert.deepEqual(await planOf([row()]), [[['L50', 50]], [], []], 'no UPC or ISBN: found by its code');
+  assert.deepEqual(await planOf([row({ upc: '510' })]), [[['L50', 50]], [], []], "another title's UPC doesn't win over the code");
+  assert.deepEqual(await planOf([row({ upc: '510' }), row({ sku: 'L51', upc: '510' })]), [[['L50', 50], ['L51', 51]], [], []], 'that UPC still finds its own title for the next row');
+  assert.deepEqual(await planOf([row({ upc: '500' }), row({ sku: 'COPY', upc: '500' })]), [[['L50', 50]], [], ['COPY']], 'a second row with its UPC is a duplicate');
+  assert.deepEqual(await planOf([row({ sku: 'COPY', upc: '500' }), row({ upc: '500' })]), [[['L50', 50]], [], ['COPY']], 'in either order');
+  assert.deepEqual(await planOf([row({ sku: 'COPY', isbn: '978500' }), row({ isbn: '978500' })]), [[['L50', 50]], [], ['COPY']], 'in either order, by ISBN');
+  assert.deepEqual(await planOf([row({ sku: 'L51', upc: '510' }), row({ upc: '510' })]), [[['L51', 51], ['L50', 50]], [], []], "another title's UPC, in either order");
+  assert.deepEqual(await planOf([row({ sku: 'L52' })]), [[['L52', 52]], [], []], 'a second code of a title still under this distributor');
+  assert.deepEqual(await planOf([row({ sku: 'L52', isbn: '978520' })]), [[['L52', 52]], [], []], 'also when its ISBN is on that title');
+  assert.deepEqual(await planOf([row({ sku: 'L54' })]), [[['L54', 54]], [], []], 'a title with no distributor');
+  assert.deepEqual(await planOf([row({ sku: 'L53' })]), [[], ['L53'], []], "another distributor's code isn't matched");
+  {
+    const p = await planImport(fakeClient(rows, { codes }), { distributor: 'lunar', items: [row({ sku: 'NEWCODE' })], rule: true });
+    assert.deepEqual([p.known.length, p.listings.length], [1, 0], "a title's own code comes first");
+  }
+  assert.deepEqual(await planOf([row()], false), [[], ['L50'], []], 'the rule off: as before');
+  assert.deepEqual(await planOf([row({ upc: '510' })], false), [[['L50', 51]], [], []], 'the rule off: as before');
+
+  let sb = fakeClient(rows, { codes });
+  await planImport(sb, { distributor: 'lunar', items: [row()] });
+  assert.equal(sb.reads.includes('item_listings'), false, 'the rule off: no extra request');
+  sb = fakeClient(rows, { codes });
+  await planImport(sb, { distributor: 'lunar', items: Array.from({ length: 450 }, (_, n) => row({ sku: `N${n}` })), rule: true });
+  assert.equal(sb.reads.filter((t) => t === 'item_listings').length, 3, '200 codes a request');
+
+  sb = fakeClient(rows, { codes });
+  const r = await applyImport(sb, { distributor: 'lunar', items: [row()], skipped: [] }, { today: '2026-12-13', fetchRemote: async () => null, rule: true });
+  assert.deepEqual(sb.listings.flatMap((l) => l.batch), [{ item_id: 50, distributor: 'lunar', stock_code: 'L50', price_usd: 9.99, last_seen_on: '2026-12-13' }]);
+  assert.equal(sb.inserts.length + sb.upserts.length + sb.updates.length, 0, 'items are never written');
+  assert.deepEqual([r.added, r.listed], [0, 1]);
+
+  // The titles are written by the time the lines are made, so a title with no distributor mustn't stop them.
+  sb = fakeClient(rows, { codes });
+  const none = await applyImport(sb, { distributor: 'lunar', items: [row({ sku: 'L54' })], skipped: [] }, { today: '2026-12-13', fetchRemote: async () => null, rule: true }).catch((err) => err);
+  assert.deepEqual(none.listedTitles, ['L54 MOVED BOOK (on a title with no distributor)']);
 }
 
 // recordListings sends the sheet's facts to record_listings, 500 at a time.

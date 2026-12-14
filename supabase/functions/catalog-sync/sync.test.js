@@ -1,6 +1,6 @@
 // node supabase/functions/catalog-sync/sync.test.js
 import assert from 'node:assert/strict';
-import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, isMissingColumn, listingsCursor, runLists, FIELDS, PAGE_SIZE, STREAMS, LISTS } from './sync.js';
+import { pageUrl, toRow, runSync, summary, summaryAll, isMissingTable, isMissingColumn, listingsCursor, runLists, FIELDS, PAGE_SIZE, STREAMS, LISTS, FIRST } from './sync.js';
 import { FACTS } from '../../../js/import/comet.js';
 
 // Query
@@ -167,6 +167,38 @@ assert.equal(
 );
 assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: true }, listings: { inserted: 2, updated: 0, failed: 0, done: true } }), 'Listings: 2 new, 0 updated');
 
+// The defaults streams, and the order they are copied in
+{
+  assert.deepEqual(LISTS, ['series', 'series_merges', 'artists', 'artist_renames', 'publisher_defaults', 'listings']);
+  assert.deepEqual(FIRST, ['distributors'], 'distributors come before the titles that refer to them');
+  assert.deepEqual(STREAMS.distributors, {
+    path: 'distributors', select: 'key,name,status,closed_on,default_rank,updated_at', id: 'key', rpc: 'catalog_apply_distributors', label: 'Distributors', optional: true,
+  });
+  assert.deepEqual(STREAMS.publisher_defaults, {
+    path: 'distributor_publisher_defaults', select: 'id,publisher_key,format,distributor,updated_at', id: 'id',
+    rpc: 'catalog_apply_publisher_defaults', label: 'Publisher defaults', optional: true,
+  });
+  assert.equal(STREAMS.listings.optional, true);
+  assert.ok(!STREAMS.items.optional && !STREAMS.series.optional, 'the titles and older lists are not optional');
+  const d = new URL(pageUrl('https://cat.supabase.co', { at: '2026-12-01T00:00:00+00:00', id: 'lunar' }, 500, STREAMS.distributors));
+  assert.equal(d.pathname, '/rest/v1/distributors');
+  assert.match(d.searchParams.get('or'), /and\(updated_at\.eq\."2026-12-01T00:00:00\+00:00",key\.gt\."lunar"\)/, 'the key is quoted');
+  assert.equal(isMissingTable(new Error('catalog answered 400: relation "public.distributors" does not exist'), 'distributors'), true);
+  assert.equal(isMissingTable(new Error('catalog answered 400: relation "public.distributors" does not exist')), false, 'by default the table is item_listings');
+  assert.equal(isMissingTable(new Error('catalog answered 400: relation "public.series_catalog" does not exist'), 'distributors'), false);
+}
+
+// "Distributor choices" in the line for the log
+{
+  const quiet = { items: { inserted: 0, updated: 0, failed: 0, done: true } };
+  assert.equal(summaryAll(quiet, 0), null);
+  assert.equal(summaryAll(quiet), null);
+  assert.equal(summaryAll(quiet, 1), 'Distributor choices: 1 title moved');
+  assert.equal(summaryAll(quiet, 3), 'Distributor choices: 3 titles moved');
+  assert.equal(summaryAll({ items: { inserted: 2, updated: 0, failed: 0, done: true } }, 3), '2 new, 0 updated; Distributor choices: 3 titles moved');
+  assert.equal(summaryAll({ ...quiet, distributors: { inserted: 1, updated: 0, failed: 0, done: true } }), 'Distributors: 1 new, 0 updated');
+}
+
 // A run bounded by until passes it on to every page
 {
   const urls = [];
@@ -223,7 +255,7 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     assert.equal(params(l[0]).get('or'), null);
     assert.equal(params(l[0]).get('updated_at'), 'lt.2026-12-13T10:00:00.000Z');
     assert.ok(log.urls.filter((u) => !u.includes('item_listings')).every((u) => params(u).get('updated_at') === null), 'until for listings only');
-    assert.deepEqual(log.saves.at(-1).listings, { since: '2026-12-13T10:00:00.040Z' });
+    assert.deepEqual(log.saves.at(-1).listings, { since: '2026-12-13T10:00:00.050Z' });
     assert.equal(lists.listings.done, true);
   }
   // A cursor with no since, or 7 days old, starts over; 6 days old carries on and keeps since
@@ -281,6 +313,56 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     await assert.rejects(runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0 }, deps), /boom/);
     const s = setup({ fetchPage: async (url) => (url.includes('item_listings') ? page(2) : []), apply: (rpc) => { if (rpc === 'catalog_apply_listings') throw new Error('relation "item_listings" does not exist'); return {}; } });
     await assert.rejects(runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0 }, s.deps), /does not exist/);
+  }
+  // names: only those lists run, in that order; the titles-first lists don't wait for the titles
+  {
+    const { log, deps } = setup({ fetchPage: async (url) => { log.urls.push(url); return url.includes('/distributors') ? page(1) : []; } });
+    const cursors = {};
+    const lists = await runLists({ catalogUrl: 'https://c', cursors, titlesDone: false, startedAt: T0, names: FIRST }, deps);
+    assert.deepEqual(Object.keys(lists), FIRST);
+    assert.equal(log.urls.length, 1);
+    assert.match(log.urls[0], /\/rest\/v1\/distributors\?/);
+    assert.deepEqual(cursors.distributors, { at: page(1)[0].updated_at, id: 'k1' }, 'saved in the same cursors object');
+    assert.deepEqual(log.applied, ['catalog_apply_distributors']);
+  }
+  // An old catalog: no distributors or publisher defaults table or column yet. Null for both, no cursor, listings still copy.
+  for (const [label, distributors, defaults] of [
+    ['table and column', 'catalog answered 400: {"code":"42703","message":"column distributors.status does not exist"}', 'catalog answered 404: {"code":"PGRST205"}'],
+    ['relation', 'catalog answered 400: relation "public.distributors" does not exist', 'catalog answered 400: relation "public.distributor_publisher_defaults" does not exist'],
+  ]) {
+    const { log, deps } = setup({
+      fetchPage: async (url) => {
+        log.urls.push(url);
+        if (url.includes('/distributors?')) throw new Error(distributors);
+        if (url.includes('/distributor_publisher_defaults?')) throw new Error(defaults);
+        return url.includes('item_listings') ? page(2) : [];
+      },
+    });
+    const cursors = {};
+    const first = await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0, names: FIRST }, deps);
+    const lists = await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0 }, deps);
+    assert.equal(first.distributors, null, label);
+    assert.equal(lists.publisher_defaults, null, label);
+    assert.equal(lists.listings.inserted ?? 0, 0);
+    assert.ok(lists.listings.pages === 1 && lists.listings.done, 'listings still copied: ' + label);
+    assert.ok(!cursors.distributors && !cursors.publisher_defaults, 'no cursor saved for what the catalog lacks');
+    assert.ok(log.saves.every((c) => !c.distributors && !c.publisher_defaults));
+    assert.ok(lists.series, 'other lists ran');
+  }
+  // A catalog server error for distributors, or an error from the shop's own database, throws
+  {
+    const { deps } = setup({ fetchPage: async (url) => { if (url.includes('/distributors?')) throw new Error('catalog answered 500: boom'); return []; } });
+    await assert.rejects(runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0, names: FIRST }, deps), /boom/);
+    for (const [name, rpc, msg] of [
+      ['distributors', 'catalog_apply_distributors', 'function public.catalog_apply_distributors(jsonb) does not exist'],
+      ['publisher_defaults', 'catalog_apply_publisher_defaults', 'column "distributors" does not exist; 42703'],
+    ]) {
+      const s = setup({
+        fetchPage: async (url) => (url.includes(STREAMS[name].path + '?') ? page(2) : []),
+        apply: (r) => { if (r === rpc) throw new Error(msg); return {}; },
+      });
+      await assert.rejects(runLists({ catalogUrl: 'https://c', cursors: {}, titlesDone: true, startedAt: T0, names: [name] }, s.deps), /does not exist/, name);
+    }
   }
   // No time left: nothing runs
   {

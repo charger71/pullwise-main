@@ -14,8 +14,11 @@ export const FIELDS = [...BASE_FIELDS, ...FACTS, 'updated_at'];
 export const PAGE_SIZE = 500;
 
 /**
- * What a shop copies from the catalog, in this order: the titles, then the Series list and series merges, the
- * Artists list and artist renames, then each title's distributor listings. Each is read oldest change first (`id` breaks ties) and applied by its own database function.
+ * What a shop copies from the catalog, in this order: the distributors (FIRST: a title's distributor refers to one), the
+ * titles, then the Series list and series merges, the Artists list and artist renames, the publisher defaults and each
+ * title's distributor listings. Each is read oldest change first (`id` breaks ties) and applied by its own database
+ * function. A stream marked `optional` is newer than some catalogs: when the catalog lacks its table or a column it is
+ * skipped, and the rest still copies.
  */
 export const STREAMS = {
   items: {
@@ -27,13 +30,24 @@ export const STREAMS = {
   series_merges: { path: 'series_aliases', select: 'from_key,to_key,updated_at', id: 'from_key', rpc: 'catalog_apply_series_merges', label: 'Series merges' },
   artists: { path: 'creator_catalog', select: 'key,name,source,blocked,updated_at', id: 'key', rpc: 'catalog_apply_artists', label: 'Artists list' },
   artist_renames: { path: 'creator_aliases_named', select: 'from_key,to_key,to_name,updated_at', id: 'from_key', rpc: 'catalog_apply_artist_renames', label: 'Artist renames' },
+  distributors: {
+    path: 'distributors', select: 'key,name,status,closed_on,default_rank,updated_at', id: 'key', rpc: 'catalog_apply_distributors',
+    label: 'Distributors', optional: true,
+  },
+  publisher_defaults: {
+    path: 'distributor_publisher_defaults', select: 'id,publisher_key,format,distributor,updated_at', id: 'id',
+    rpc: 'catalog_apply_publisher_defaults', label: 'Publisher defaults', optional: true,
+  },
   listings: {
     path: 'item_listings',
     select: 'id,item_id,distributor,stock_code,full_title,price_usd,initial_order_date,foc_date,on_sale_date,sales_status_code,withdrawn_on,updated_at',
-    id: 'id', rpc: 'catalog_apply_listings', label: 'Listings',
+    id: 'id', rpc: 'catalog_apply_listings', label: 'Listings', optional: true,
   },
 };
-export const LISTS = ['series', 'series_merges', 'artists', 'artist_renames', 'listings'];
+/** Copied before the titles, which refer to them (items.distributor is a foreign key). */
+export const FIRST = ['distributors'];
+/** Copied after the titles. */
+export const LISTS = ['series', 'series_merges', 'artists', 'artist_renames', 'publisher_defaults', 'listings'];
 
 /** A PostgREST filter value: numbers as they are, text quoted (a key can hold spaces or commas). */
 const value = (v) => (typeof v === 'number' ? String(v) : `"${String(v).replace(/[\\"]/g, '\\$&')}"`);
@@ -54,10 +68,10 @@ export function pageUrl(catalogUrl, cursor, limit = PAGE_SIZE, stream = STREAMS.
   return `${catalogUrl.replace(/\/+$/, '')}/rest/v1/${stream.path}?${q}`;
 }
 
-/** True when the catalog's answer says it has no item_listings table yet (a shop updated before the catalog's database was). */
-export function isMissingTable(error) {
+/** True when the catalog's answer says it has no table `path` yet (a shop updated before the catalog's database was). */
+export function isMissingTable(error, path = 'item_listings') {
   const m = String(error?.message ?? error);
-  return /^catalog answered 404\b/.test(m) || m.includes('PGRST205') || (m.includes('does not exist') && m.includes('item_listings'));
+  return /^catalog answered 404\b/.test(m) || m.includes('PGRST205') || (m.includes('does not exist') && m.includes(path));
 }
 
 /** True when the catalog's answer says a selected column doesn't exist there (Postgres 42703, in the body fetchPage quotes). */
@@ -133,16 +147,17 @@ export function listingsCursor(cursor, now) {
 }
 
 /**
- * The lists after the titles, in LISTS order, each with its own saved cursor (cursors[name], saved through
- * deps.saveCursors(cursors)). Listings wait until the titles finished, are read only up to when the run started, and
- * restart weekly (listingsCursor). Only the catalog's "no item_listings table yet" answer is skipped (null, no cursor
- * saved); every other error, including the shop database's, is thrown. A list with no time left is null.
+ * The lists `names` (default LISTS; index.ts also runs FIRST before the titles), each with its own saved cursor (cursors[name],
+ * saved through deps.saveCursors(cursors)). Listings wait until the titles finished, are read only up to when the run
+ * started, and restart weekly (listingsCursor). An `optional` stream the catalog doesn't have yet (its table is missing,
+ * or a column: isMissingTable, isMissingColumn) is skipped (null, no cursor saved); every other error, including the shop
+ * database's, is thrown. A list with no time left is null.
  *
  * deps: now() → ms; fetchPage(url); apply(rpc) → async rows → result; saveCursors(cursors)
  */
-export async function runLists({ catalogUrl, cursors, titlesDone, startedAt, budgetMs = 100_000 }, deps) {
+export async function runLists({ catalogUrl, cursors, titlesDone, startedAt, budgetMs = 100_000, names = LISTS }, deps) {
   const lists = {};
-  for (const name of LISTS) {
+  for (const name of names) {
     const left = budgetMs - (deps.now() - startedAt);
     if (left <= 0 || (name === 'listings' && !titlesDone)) {
       lists[name] = null;
@@ -158,12 +173,13 @@ export async function runLists({ catalogUrl, cursors, titlesDone, startedAt, bud
         await deps.saveCursors(cursors); // so a re-read that ends before its first page isn't restarted every hour
       }
     }
-    let catalogLacksListings = false;
-    const fetchPage = !listings ? deps.fetchPage : async (url) => {
+    // Only the catalog's answer to a page counts: an error from the shop's own database is never taken for a missing stream.
+    let catalogLacksStream = false;
+    const fetchPage = !stream.optional ? deps.fetchPage : async (url) => {
       try {
         return await deps.fetchPage(url);
       } catch (err) {
-        catalogLacksListings = isMissingTable(err);
+        catalogLacksStream = isMissingTable(err, stream.path) || isMissingColumn(err);
         throw err;
       }
     };
@@ -182,7 +198,7 @@ export async function runLists({ catalogUrl, cursors, titlesDone, startedAt, bud
         },
       });
     } catch (err) {
-      if (!catalogLacksListings) throw err;
+      if (!catalogLacksStream) throw err;
       lists[name] = null;
     }
   }
@@ -198,8 +214,12 @@ export function summary(t, label) {
   return (label ? `${label}: ` : '') + parts.join(', ');
 }
 
-/** The titles' line and each list's, e.g. "3 new, 1 updated; Series list: 2 new, 0 updated", or null. */
-export function summaryAll(byStream) {
+/**
+ * The titles' line and each list's, e.g. "3 new, 1 updated; Series list: 2 new, 0 updated", then, when `moved` titles
+ * changed distributor, "Distributor choices: 3 titles moved". Null when nothing changed.
+ */
+export function summaryAll(byStream, moved = 0) {
   const lines = Object.entries(byStream).map(([name, t]) => t && summary(t, STREAMS[name].label)).filter(Boolean);
+  if (moved > 0) lines.push(`Distributor choices: ${moved} ${moved === 1 ? 'title' : 'titles'} moved`);
   return lines.length ? lines.join('; ') : null;
 }
