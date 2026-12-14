@@ -2,8 +2,8 @@
 -- before an owner can change which distributors the shop orders from.
 --  * A title that only changes order_state keeps its updated_at. Turning a distributor off and on again changes thousands of
 --    titles, and the home page's newest shelves and the admin's Titles list are sorted by it.
---  * A new title from the hourly copy starts in the state the shop's setting for its distributor gives it. Until now it was
---    orderable until the rule ran after the copy.
+--  * A new title from the hourly copy starts in the state the shop's setting for its distributor gives it, or
+--    orderable if it has no listing of its own. Until now every new title was orderable until the rule ran after the copy.
 -- The copy and apply_order_choices both take a distributor's state from _distributor_state, so they can't disagree.
 
 -- Titles first, as a save takes them.
@@ -125,6 +125,7 @@ declare
   v_listed   date;     -- its listing's
   v_release  date;     -- the one the status follows
   v_from     text;     -- the distributor a new title is inserted with
+  v_state    text;     -- and its order_state
 begin
   for r in
     select * from jsonb_to_recordset(p_rows) as x(
@@ -272,6 +273,12 @@ begin
       else
         v_status := case when r.status = 'canceled' then 'canceled' else v_status end;
         v_from := case when exists (select 1 from public.items o where o.distributor = r.distributor and o.sku = r.sku) then null else r.distributor end;
+        -- As the rule sees it: a title without a listing of its own is always orderable. Looked up before the insert, whose
+        -- trigger adds the listing: one that is there already is another title's.
+        v_state := case
+          when not v_rule or r.sku is null
+            or exists (select 1 from public.item_listings l where l.distributor = v_from and l.stock_code = r.sku) then 'order'
+          else public._distributor_state(v_from) end;
         insert into public.items (
           catalog_id, title, issue_number, variant, publisher, retail_price, foc_date, release_date, isbn, creators, mature,
           description, cover_url, cover_thumb_url, badges, category_id, status, arrived_on, upc, distributor, sku, catalog_canceled,
@@ -289,7 +296,7 @@ begin
           r.publisher_name, r.imprint_name, r.page_count, r.media_rating, r.adult, r.primary_format_type, r.series_type,
           r.series_frequency, r.max_issue,
           case when r.sku is not null then r.distributor end, case when r.distributor is not null then r.sku end, r.category_slug,
-          case when v_rule then public._distributor_state(v_from) else 'order' end);
+          v_state);
         v_ins := v_ins + 1;
       end if;
     exception when others then

@@ -102,6 +102,16 @@ begin
   perform pg_temp.add_title(7, 'lunar', 'L3');
   assert pg_temp.holds(7) = '- - order', 'the state follows the distributor inserted, not the row''s: ' || pg_temp.holds(7);
 
+  -- The rule has no listing for these two, so they are always orderable: no code, or a listing that is another title's.
+  perform pg_temp.add_title(11, 'lunar', null);
+  assert pg_temp.holds(11) = 'lunar - order', 'a new Lunar title without a code is order: ' || pg_temp.holds(11);
+  perform pg_temp.add_title(12, 'lunar', 'L12');
+  update public.items set sku = 'L12-NEW' where catalog_id = 12; -- its first listing stays with it
+  perform pg_temp.add_title(13, 'lunar', 'L12');
+  assert pg_temp.holds(13) = 'lunar L12 order', 'a new Lunar title whose listing is another title''s is order: ' || pg_temp.holds(13);
+  assert (select i.catalog_id from public.item_listings l join public.items i on i.id = l.item_id where l.stock_code = 'L12') = 12,
+    'setup: the listing is still the other title''s';
+
   update public.shop_distributors set mode = 'hide';
   perform pg_temp.add_title(8, 'lunar', 'L8');
   assert pg_temp.holds(8) = 'lunar L8 hide', 'on, Lunar hidden: a new Lunar title is hide: ' || pg_temp.holds(8);
@@ -120,6 +130,8 @@ begin
   perform public.refresh_order_choices();
   assert pg_temp.holds(9) = 'prh P9 order', 'after the rule it is ordered from PRH: ' || pg_temp.holds(9);
   assert pg_temp.holds(3) = 'lunar L3 ask', 'a title only Lunar lists agrees with the rule: ' || pg_temp.holds(3);
+  assert pg_temp.holds(11) = 'lunar - order', 'the rule agrees about a title without a code: ' || pg_temp.holds(11);
+  assert pg_temp.holds(13) = 'lunar L12 order', 'and about one whose listing is another title''s: ' || pg_temp.holds(13);
   -- T1 (order to ask) and T8 (hide to ask) changed state in the same run and kept their time.
   assert pg_temp.holds(1) = 'lunar L1 ask' and pg_temp.holds(8) = 'lunar L8 ask', 'the others follow the setting';
   assert pg_temp.touched() = 'T9', 'only the title that moved has a new updated_at: ' || coalesce(pg_temp.touched(), 'none');
