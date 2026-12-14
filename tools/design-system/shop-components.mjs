@@ -1,6 +1,7 @@
 // Storefront components: README + preview each. Markup follows the site's own templates (js/site.js, js/components.js,
 // js/catalog.js, js/pages/*); styles are css/site.css under .pw-shop in bundle.css.
 import { SOCIAL_ICONS } from '../../js/social-icons.js';
+import { askNote } from '../../js/order-state.js';
 const soc = (k) => `<li><a href="#" aria-label="${SOCIAL_ICONS[k].label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SOCIAL_ICONS[k].path}"/></svg></a></li>`;
 const G = (g) => `Storefront · ${g}`;
 const page = (title, body, cls = 'pw-shop pw-pad') => `<!doctype html>
@@ -22,8 +23,8 @@ const toolbar = (count, list) => `<div class="list-toolbar"><p class="results-co
 
 // Mirrors itemCard() in js/components.js: .card__info holds the text, .card__actions the buttons (under the text in a
 // grid, at the right of a list row).
-const card = ({ status, icon, label, title, variant, meta, chips, pick, top, foc, soon, foot = true, on = false, covers = false, follow = false }) => {
-  const actions = foot ? `<div class="card__foot">${on ? '<button class="btn btn--ghost" aria-pressed="true"><span aria-hidden="true">✓</span> On Your Pull List</button>' : '<button class="btn btn--primary" aria-pressed="false">Add to Pull List</button>'}${covers ? '<button class="btn btn--ghost" type="button">Add All Covers</button>' : ''}</div>${follow ? '<button class="follow-open" type="button">+ Follow<span class="follow-open__more"> Series / Artist</span></button>' : ''}` : '';
+const card = ({ status, icon, label, title, variant, meta, chips, pick, top, foc, soon, foot = true, on = false, covers = false, follow = false, ask = false }) => {
+  const actions = ask ? askNote(title) : foot ? `<div class="card__foot">${on ? '<button class="btn btn--ghost" aria-pressed="true"><span aria-hidden="true">✓</span> On Your Pull List</button>' : '<button class="btn btn--primary" aria-pressed="false">Add to Pull List</button>'}${covers ? '<button class="btn btn--ghost" type="button">Add All Covers</button>' : ''}</div>${follow ? '<button class="follow-open" type="button">+ Follow<span class="follow-open__more"> Series / Artist</span></button>' : ''}` : '';
   return `<article class="card">
   <div class="card__media${top ? ' has-top-badge' : ''}">
     ${ph}
@@ -303,7 +304,7 @@ The filter bar above a catalog grid: a search box and select or multi-select fil
 ${toolbar('48 titles', false)}`),
   },
   {
-    name: 'ShopTitleCard', group: G('Catalog'), height: 643, width: 960,
+    name: 'ShopTitleCard', group: G('Catalog'), height: 1123, width: 960,
     readme: `# ShopTitleCard
 
 A title in the catalog grid: cover, status, collector notes, title, meta, the order cutoff and the pull-list button.
@@ -312,6 +313,7 @@ A title in the catalog grid: cover, status, collector notes, title, meta, the or
 - Cover (\`.cover\`) at the comic trim ratio 6.625 / 10.25 on \`raised\`; no cover shows "Image coming soon" over a faint dot screen.
 - On the cover: **Staff Pick** (\`.pick-badge\`, \`shop-gold\` with \`shop-on-accent\` text), and the **Top 10** disc (\`.top-badge\`, white with a \`shop-brand-primary\` number) for the ten most reserved; with both, Staff Pick moves left.
 - Body order, always: status badge (ShopStatusBadge), collector chips (\`.chips\`: 1st Appearance, Key Issue…, \`shop-gold-text\` on \`raised\`), title (\`shop-type-card-title\`, a button that opens the details dialog), variant, meta (\`publisher · Out date · price\`), cutoff line (\`.foc\`, \`shop-error\` within two days), then the button.
+- A title the shop can't order (\`order_state\` \`ask\` or \`hide\`), unless it's canceled, shows **Ask in store** (\`.ask-note\`, \`askNote()\` in js/order-state.js) in place of the cutoff line, the buttons and the Follow link, on cards, list rows and in title details: a solid \`raised\` panel with a \`line\` edge, information and never a button.
 - Grid (\`.grid\`): 2 across, 3 from 600px, 4 from 800px, 6 from 1100px (tighter text). Series cards add a red "Series" band over the cover (\`.card__banner\`).
 - Consumer provides: the title record. Rendered by \`itemCard()\` in js/components.js.`,
     html: page('ShopTitleCard', `
@@ -319,6 +321,7 @@ A title in the catalog grid: cover, status, collector notes, title, meta, the or
 ${card({ status: 'pre_order', icon: '◷', label: 'Pre-Order', title: 'Absolute Batman #12', variant: 'Cover B Jock', meta: 'DC Comics · Out Nov 4 · $4.99', chips: ['Key Issue'], top: true, pick: true, foc: 'Add by Sat, Oct 31', soon: false })}
 ${card({ status: 'pre_order', icon: '◷', label: 'Pre-Order', title: 'Saga #71', meta: 'Image Comics · Out Nov 11 · $3.99', foc: 'Add by tomorrow night <span class="card__meta">(Sat, Oct 24)</span>', soon: true, on: true })}
 ${card({ status: 'just_arrived', icon: '★', label: 'Just Arrived', title: 'Monstress #60', meta: 'Image Comics · $3.99', chips: ['Final Issue'], foot: false })}
+${card({ status: 'pre_order', icon: '◷', label: 'Pre-Order', title: 'Starfall Rangers #4', variant: 'Cover A', meta: 'Indie Press · Out Nov 18 · $3.99', ask: true })}
 <article class="card"><div class="card__media">${ph}<span class="card__banner" aria-hidden="true">Series</span></div><div class="card__body"><h3 class="card__title">Transformers</h3><p class="card__meta">Series · 24 issues listed</p><button class="follow-open" type="button">+ Follow<span class="follow-open__more"> This Series</span></button></div></article>
 </div>`),
   },
