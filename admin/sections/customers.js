@@ -13,10 +13,12 @@ import { seriesFollowFacts, alsoText, staffAskText, NEVER_ADDED, followKindText,
 import { adminHash } from '../route.js';
 import { seenMessageId, seenTag } from './chat.js';
 import { followedSeries, discountFor, tiersFrom, totals } from '../../js/discount.js';
+import { confirmUnorderable, UNORDERABLE_NOTE } from '../unorderable.js';
+import { orderable } from '../../js/order-state.js';
 import { dollars, ageLabel, ACCOUNT_STATE, CADENCE_OPTIONS, standingChange, standingActions } from '../trust.js';
 
 const SOURCE = { manual: 'Customer', variant: 'Customer (all covers)', series: 'Series follow', artist: 'Artist follow', staff: 'Staff' };
-const ITEM_FIELDS = 'id,title,issue_number,variant,publisher,price,series_key,foc_date,release_date,status';
+const ITEM_FIELDS = 'id,title,issue_number,variant,publisher,price,series_key,foc_date,release_date,status,order_state';
 const PAGE = 25;
 let sb;
 let isOwner = false; // only owners can delete a customer
@@ -1155,6 +1157,8 @@ async function findUnlinked(c) {
 // Adding titles
 // ---------------------------------------------------------------------------
 
+const found = new Map(); // the titles the last search listed, by id: Add asks about the one it picked
+
 async function searchTitles(el, c, text) {
   const box = $('[data-results]', el);
   const match = titleFilter(text);
@@ -1168,10 +1172,12 @@ async function searchTitles(el, c, text) {
     .order('title').order('issue_number').order('variant')
     .limit(30);
   if (error) return void (box.innerHTML = `<p class="form-error">${esc(friendlyError(error))}</p>`);
+  found.clear();
+  for (const i of data) found.set(i.id, i);
   box.innerHTML = data.length
     ? `<ul class="cust-results">${data
         .map((i) => `<li>
-          <span><strong>${esc(itemName(i))}</strong><br><span class="card__meta">${esc([i.publisher, i.release_date && `Out ${fmtDate(i.release_date, { month: 'short', day: 'numeric' })}`, i.foc_date && `FOC ${fmtDate(i.foc_date, { month: 'short', day: 'numeric' })}`].filter(Boolean).join(' · '))}${cutoffPassed(i) ? ' <span class="cust-warn">cutoff passed</span>' : ''}</span></span>
+          <span><strong>${esc(itemName(i))}</strong><br><span class="card__meta">${esc([i.publisher, i.release_date && `Out ${fmtDate(i.release_date, { month: 'short', day: 'numeric' })}`, i.foc_date && `FOC ${fmtDate(i.foc_date, { month: 'short', day: 'numeric' })}`, !orderable(i) && UNORDERABLE_NOTE].filter(Boolean).join(' · '))}${cutoffPassed(i) ? ' <span class="cust-warn">cutoff passed</span>' : ''}</span></span>
           <span class="cust-results__act">
             <label class="visually-hidden" for="aq-${i.id}">Copies</label><input id="aq-${i.id}" class="cust-qty" type="number" min="1" max="100" value="1">
             <button class="btn btn--add btn--small" type="button" data-add="${i.id}" aria-label="Add ${esc(itemName(i))} to pull list">${solidIcon('add', 16)} Add</button>
@@ -1188,12 +1194,14 @@ async function addFromResult(el, c, e) {
   const itemId = Number(btn.dataset.add ?? btn.dataset.addall);
   const qty = Math.max(1, Math.round(Number($(`#aq-${itemId}`, el).value)) || 1);
   if (allCovers && !confirm(`Add every open cover of this issue to ${c.name || 'this customer'}'s pull list, ${qty} ${qty === 1 ? 'copy' : 'copies'} each?`)) return;
+  if (!confirmUnorderable(found.get(itemId) ?? {})) return; // nothing sent, the button stays usable
   btn.disabled = true;
   const { data, error } = await sb.rpc('staff_pull_list_add', { p_customer: c.id, p_item_id: itemId, p_quantity: qty, p_all_covers: allCovers });
   btn.disabled = false;
   if (error) return void toast(friendlyError(error), 'error');
-  const { added, skipped, closed } = data;
-  toast(`Added ${added} ${added === 1 ? 'title' : 'titles'}${skipped ? ` (${skipped} already on the list)` : ''}${closed ? ` — ${closed} past the order cutoff, check with the distributor order` : ''}`, closed ? 'error' : 'ok');
+  const { added, skipped, closed, unorderable } = data;
+  const left = allCovers && unorderable > 0 && orderable(found.get(itemId) ?? {}) ? `, ${unorderable} we don’t order from a distributor you use` : '';
+  toast(`Added ${added} ${added === 1 ? 'title' : 'titles'}${skipped ? ` (${skipped} already on the list)` : ''}${left}${closed ? ` — ${closed} past the order cutoff, check with the distributor order` : ''}`, closed ? 'error' : 'ok');
   loadOrders(el, c);
   loadLog(el, c);
 }

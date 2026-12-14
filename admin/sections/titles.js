@@ -7,6 +7,7 @@ import { imageField, uploadImage } from '../images.js';
 import { orderingFields, saveTitle } from '../title-save.js';
 import { price } from '../../js/util.js';
 import { LINE_STATUS, ITEM_BADGES } from '../../js/labels.js';
+import { confirmUnorderable } from '../unorderable.js';
 import { addDays, weekStart } from '../../js/dates.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, IS_CATALOG } from '../../js/config.js';
 import { prhApiItem } from '../../js/import/distributors.js';
@@ -427,7 +428,7 @@ async function whoOrdered(itemId, { onLeave = () => true } = {}) {
   const body = $('.dialog__body', d);
   try {
     const [item, lines, locations] = await Promise.all([
-      must(sb.from('items').select('id,title,issue_number,variant,publisher,foc_date,release_date,status,hidden').eq('id', itemId).single()),
+      must(sb.from('items').select('id,title,issue_number,variant,publisher,foc_date,release_date,status,hidden,order_state').eq('id', itemId).single()),
       fetchAll(() => sb.from('reservations').select('id,quantity,status,created_at,location_id,order:reservation_orders(id,name,phone,email,customer_id,customer:customers(id,name,first_name,last_name,phone,email))').eq('item_id', itemId).order('id')),
       listLocations(sb),
     ]);
@@ -527,6 +528,7 @@ function addToPullList(item, { onAdded = () => {} } = {}) {
     const customer = Number(btn.dataset.atlAdd);
     const who = btn.closest('li').querySelector('strong').textContent;
     const qty = Math.min(Math.max(Math.round(Number($(`#atl-qty-${customer}`, results).value)) || 1, 1), 100);
+    if (!confirmUnorderable(item)) return; // nothing sent, the button stays usable
     btn.disabled = true;
     const { data, error } = preorder
       ? await sb.rpc('staff_pull_list_add', { p_customer: customer, p_item_id: item.id, p_quantity: qty, p_all_covers: false })
