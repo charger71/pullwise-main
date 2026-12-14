@@ -31,8 +31,10 @@ export function seriesFollowFacts(preview, { label = 'this series', allCovers = 
 /** "#26, #27 and 3 more" */
 export const alsoText = (f) => [f.also.join(', '), f.alsoMore && `${f.alsoMore} more`].filter(Boolean).join(' and ');
 
-/** "2 more open issues: ask in store.", beside the issues a follow adds now. */
-export const askText = (f) => (f.ask ? `${f.ask} more open ${f.ask === 1 ? 'issue' : 'issues'}: ask in store.` : '');
+const moreOpen = (f) => `${f.ask} more open ${f.ask === 1 ? 'issue' : 'issues'}`;
+/** "2 more open issues: ask in store.", beside the issues a follow adds now. staffAskText is the staff dialog's wording. */
+export const askText = (f) => (f.ask ? `${moreOpen(f)}: ask in store.` : '');
+export const staffAskText = (f) => (f.ask ? `${moreOpen(f)} can’t be ordered from a distributor you use.` : '');
 
 export const NEVER_ADDED = 'Facsimiles and later printings are never added.';
 

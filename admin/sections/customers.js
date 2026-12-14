@@ -9,7 +9,7 @@
 import { $, $$, esc, uid, must, toast, setStatus, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, debounce, customerFilter, titleFilter, formatPhone, solidIcon, findGuestMatches, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, mountEmailForm, addLocationFilter, openDialog, loadScript, toListTop } from '../lib.js';
 import { LINE_STATUS, LINE_STATUS_SHORT, lineStatusChoices } from '../../js/labels.js';
 import { todayIn, stampIn, holdUntil as holdDate, cutoffPassed } from '../../js/dates.js';
-import { seriesFollowFacts, alsoText, askText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
+import { seriesFollowFacts, alsoText, staffAskText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
 import { adminHash } from '../route.js';
 import { seenMessageId, seenTag } from './chat.js';
 import { followedSeries, discountFor, tiersFrom, totals } from '../../js/discount.js';
@@ -1350,7 +1350,7 @@ async function confirmSeriesFollow(sb, c, key, allCovers) {
             </dl>
           </div>
         </div>
-        ${f.ask ? `<p class="admin-hint mt-8">${askText(f)}</p>` : ''}`;
+        ${f.ask ? `<p class="admin-hint mt-8">${staffAskText(f)}</p>` : ''}`;
   const d = openDialog(`Follow ${f.name}?`, `${issue}
     <p class="admin-hint mt-8">Later issues are added automatically until each order cutoff. ${NEVER_ADDED}</p>
     <div class="admin-actions"><button class="btn btn--primary" type="button" data-go>Follow${allCovers ? ' All Covers' : ''}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);

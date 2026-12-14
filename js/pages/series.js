@@ -72,7 +72,7 @@ function show(entry, items, state) {
         <div class="series-page__follow" data-follow-box>${follow()}</div>
       </div>
     </div>
-    ${open.length ? `<section class="series-page__issues" aria-labelledby="series-open-h"><h2 id="series-open-h">Open for Pre-Order</h2><div class="grid" data-grid="open"></div></section>` : ''}
+    ${open.length ? `<section class="series-page__issues" aria-labelledby="series-open-h"><h2 id="series-open-h">${openCovers ? 'Open for Pre-Order' : 'Coming Up'}</h2><div class="grid" data-grid="open"></div></section>` : ''}
     ${rest.length ? `<section class="series-page__issues" aria-labelledby="series-rest-h"><h2 id="series-rest-h">${open.length ? 'Earlier Issues' : 'Issues'}</h2><div class="grid" data-grid="rest"></div></section>` : ''}`;
 
   const byId = new Map(items.map((i) => [i.id, i]));
