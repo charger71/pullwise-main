@@ -105,6 +105,14 @@ begin
   perform pg_temp.check(o.waited, 'mark ordered, then Lunar off: the setting waits');
   perform pg_temp.check(pg_temp.holds('DC Marked') = 'lunar L-DC Marked hide', 'mark ordered, then Lunar off: the marked title keeps its distributor: ' || pg_temp.holds('DC Marked'));
   perform pg_temp.check(pg_temp.holds('DC Open') = 'prh P-DC Open order' and pg_temp.holds('Lunar One') = 'lunar L-Lunar One hide', 'mark ordered, then Lunar off: the others follow the setting');
+
+  -- The other way round: marking waits, then leaves out the title that can't be ordered any more (20270514000000_cant_order.sql).
+  perform pg_temp.run('one', pg_temp.set_lunar(null));
+  o := pg_temp.overlap(pg_temp.set_lunar('hide'),
+                       format('select (public.staff_mark_ordered(public.shop_today() + 10, ''lunar'', null, %L::jsonb) - ''submission_id'')::text',
+                              jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('DC Marked'), 'quantity', 2), jsonb_build_object('item_id', pg_temp.id('Lunar One'), 'quantity', 3))));
+  perform pg_temp.check(o.waited and (o.second::jsonb ->> 'titles')::int = 1 and (o.second::jsonb ->> 'skipped')::int = 1, 'Lunar off, then mark ordered: only the title sent before is marked: ' || o.second);
+  perform pg_temp.check(not exists (select 1 from public.order_submission_lines where item_id = pg_temp.id('Lunar One')), 'Lunar off, then mark ordered: nothing is sent for the other');
 end $$;
 
 -- Two settings at once: the second sees the first, in the titles and in the history.

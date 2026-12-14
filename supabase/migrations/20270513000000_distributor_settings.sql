@@ -13,12 +13,14 @@
 -- (20270505000000_order_choices.sql). So saves, the run after the hourly copy and Mark ordered take turns.
 
 -- Copies of a title were sent to a distributor and it isn't out yet: the latest order sent for some location has copies, read as
--- _title_locked reads it. Copies marked ordered by hand don't count.
+-- _title_locked reads it. Copies marked ordered by hand don't count. In plpgsql, as the order screens ask it for thousands of titles: an
+-- SQL function with a search_path is about ten times slower per call.
 create function public._title_sent(p_item bigint)
 returns boolean
-language sql stable set search_path = public
+language plpgsql stable set search_path = public
 as $$
-  select exists (select 1 from public.items i where i.id = p_item and i.status in ('pre_order', 'coming_soon', 'new_this_wednesday', 'canceled'))
+begin
+  return exists (select 1 from public.items i where i.id = p_item and i.status in ('pre_order', 'coming_soon', 'new_this_wednesday', 'canceled'))
      and exists (
        select 1 from (
          select distinct on (o.location_id) l.quantity
@@ -26,6 +28,7 @@ as $$
          where l.item_id = p_item
          order by o.location_id, o.submitted_at desc, o.id desc
        ) t where t.quantity > 0);
+end;
 $$;
 revoke execute on function public._title_sent(bigint) from public, anon, authenticated;
 
@@ -46,6 +49,21 @@ as $$
   group by k.key;
 $$;
 revoke execute on function public._publisher_names() from public, anon, authenticated;
+
+-- The publisher choices in effect, read as order_choices reads them: the shop's where it has one (set), else the catalog's default
+-- (fallback), which may have been taken back. choice is a distributor or ranked (the order of preference decides). A publisher
+-- without a row for trades uses its issues row.
+create function public._publisher_choices()
+returns table (key text, format text, set boolean, choice text, fallback text)
+language sql stable set search_path = public
+as $$
+  select coalesce(s.publisher_key, p.publisher_key), coalesce(s.format, p.format), s.publisher_key is not null,
+         case when s.publisher_key is not null then coalesce(s.distributor, 'ranked') else p.distributor end, p.distributor
+  from public.shop_publisher_choices s
+  full join public.distributor_publisher_defaults p on p.publisher_key = s.publisher_key and p.format = s.format
+  where s.publisher_key is not null or p.distributor is not null;
+$$;
+revoke execute on function public._publisher_choices() from public, anon, authenticated;
 
 -- Everything the Distributors tab shows. mode and rank are the ones in effect, set_mode and set_rank the shop's own or null. The
 -- distributors are in the order the rule tries them (order_choices). mode comes from _distributor_state, so a closed distributor
@@ -77,15 +95,11 @@ begin
       ) t on t.distributor = d.key
       where d.key <> 'other'),
     'publishers', (
-      with c as ( -- the shop's choice where it has one, else the catalog's default, which may have been taken back (null)
-        select coalesce(s.publisher_key, p.publisher_key) as key, coalesce(s.format, p.format) as format, s.publisher_key is not null as set,
-               coalesce(s.distributor, 'ranked') as chosen, p.distributor as fallback
-        from public.shop_publisher_choices s
-        full join public.distributor_publisher_defaults p on p.publisher_key = s.publisher_key and p.format = s.format
-        where s.publisher_key is not null or p.distributor is not null
+      with c as materialized (
+        select * from public._publisher_choices()
       ), p as (
         select f.key, jsonb_object_agg(f.format, jsonb_build_object(
-                 'choice', case when c.set then c.chosen else coalesce(c.fallback, f.none) end,
+                 'choice', coalesce(c.choice, f.none),
                  'default', coalesce(c.fallback, f.none), 'set', coalesce(c.set, false))) as choices
         from (select k.key, v.format, v.none from (select distinct key from c) k, (values ('issues', 'ranked'), ('trades', 'issues')) v (format, none)) f
         left join c on c.key = f.key and c.format = f.format
