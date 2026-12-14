@@ -1,6 +1,6 @@
 // node tools/order-rule.test.mjs
 import assert from 'node:assert/strict';
-import { orderRule, realSql, PREVIEW_SQL, READY_SQL, ENABLED_SQL, SET_ON_SQL, SET_OFF_SQL } from './order-rule.mjs';
+import { orderRule, realSql, PREVIEW_SQL, READY_SQL, ENABLED_SQL, SET_ON_SQL, SET_OFF_SQL, LATE_SQL } from './order-rule.mjs';
 
 const shops = { shops: [
   { id: 'catalog', projectRef: 'refcatalog', catalog: true },
@@ -8,7 +8,7 @@ const shops = { shops: [
 ] };
 
 /** A fake database. `rule` is what the switch holds now; `ready` the copied-listings measure; `stuck` makes the switch ignore a change. */
-function fake({ preview = [], ready = { total: 200, unmarked: 0 }, rule = false, stuck = false, moved = 2, fail } = {}) {
+function fake({ preview = [], ready = { total: 200, unmarked: 0 }, rule = false, stuck = false, moved = 2, late = [], fail } = {}) {
   const calls = [];
   const logs = [];
   const sql = async (ref, query) => {
@@ -16,6 +16,7 @@ function fake({ preview = [], ready = { total: 200, unmarked: 0 }, rule = false,
     if (fail && fail.test(query)) throw new Error('Supabase API: 400');
     if (query === PREVIEW_SQL) return preview;
     if (query === READY_SQL) return [ready];
+    if (query === LATE_SQL) return late;
     if (query === ENABLED_SQL) return [{ enabled: rule }];
     if (query === SET_ON_SQL) { if (!stuck) rule = true; return [{ set_order_rule: moved }]; }
     if (query === SET_OFF_SQL) { if (!stuck) rule = false; return [{ set_order_rule: moved }]; }
@@ -24,7 +25,7 @@ function fake({ preview = [], ready = { total: 200, unmarked: 0 }, rule = false,
   return { sql, log: (m) => logs.push(m), calls, logs };
 }
 const NAME = { prh: 'PRH', lunar: 'Lunar' };
-const row = (title, from, fromCode, to, toCode, extra = {}) => ({ title, from_distributor: from, from_code: fromCode, to_distributor: to, to_code: toCode, from_name: NAME[from], to_name: NAME[to], locked: false, hidden: false, leftover: false, ...extra });
+const row = (title, from, fromCode, to, toCode, extra = {}) => ({ title, from_distributor: from, from_code: fromCode, to_distributor: to, to_code: toCode, from_name: NAME[from], to_name: NAME[to], locked: false, hidden: false, leftover: false, own_cutoff: false, own_price: false, own_release: false, ...extra });
 const rejects = async (p, re) => assert.rejects(p, re);
 
 // The refusals make no call.
@@ -87,6 +88,31 @@ for (const [args, re] of [
   assert.match(out, /^Visible #1: PRH a → Lunar b$/m);
 }
 
+// A title without a distributor; cutoffs, prices and release dates of a title's own that the move replaces.
+{
+  const f = fake({ preview: [
+    { ...row('Coded #1', null, 'X-1', 'prh', 'P-1'), from_name: null },
+    { ...row('Bare #2', null, null, 'prh', 'P-2'), from_name: null },
+    row('One #3', 'lunar', 'a', 'prh', 'b', { own_cutoff: true }),
+    row('Two #4', 'lunar', 'c', 'prh', 'd', { own_cutoff: true, own_price: true }),
+    row('Three #5', 'lunar', 'e', 'prh', 'f', { own_cutoff: true, own_price: true, own_release: true, leftover: true }),
+    row('Hush #6', 'lunar', 'HUSH', 'prh', 'HUSH2', { own_price: true, hidden: true }),
+    row('Sent #7', 'lunar', 'g', 'prh', 'h', { own_price: true, locked: true }),
+  ] });
+  await orderRule({ shop: 'derby', action: 'preview' }, { sql: f.sql, log: f.log, shops });
+  const out = f.logs.join('\n');
+  assert.match(out, /^Coded #1: no distributor X-1 → PRH P-1$/m);
+  assert.match(out, /^Bare #2: no distributor → PRH P-2$/m);
+  assert.match(out, /^One #3: Lunar a → PRH b \(its own cutoff will be replaced\)$/m);
+  assert.match(out, /^Two #4: Lunar c → PRH d \(its own cutoff and price will be replaced\)$/m);
+  assert.match(out, /^Three #5: Lunar e → PRH f \(check this code: no distributor's file lists it\) \(its own cutoff, price and release date will be replaced\)$/m);
+  assert.match(out, /^4 of these have a cutoff, price or release date that differs from their distributor's \(1 is hidden\): the move replaces it, and switching off doesn't bring it back\.$/m);
+  assert.doesNotMatch(out, /null|Hush|HUSH|Sent/);
+  const g = fake({ preview: [row('One #3', 'lunar', 'a', 'prh', 'b', { own_release: true })] });
+  await orderRule({ shop: 'derby', action: 'preview' }, { sql: g.sql, log: g.log, shops });
+  assert.match(g.logs.join('\n'), /^1 of these has a cutoff, price or release date that differs from its distributor's: the move replaces it, and switching off doesn't bring it back\.$/m);
+}
+
 // Preview with the copy unfinished still prints, with the note.
 {
   const f = fake({ preview: [row('A #1', 'prh', 'a', 'lunar', 'b')], ready: { total: 100, unmarked: 40 } });
@@ -137,11 +163,40 @@ for (const ready of [{ total: 200, unmarked: 3 }, { total: 0, unmarked: 0 }]) {
 {
   const f = fake({ rule: true, moved: 3, ready: { total: 0, unmarked: 0 } });
   await orderRule({ shop: 'derby', action: 'off' }, { sql: f.sql, log: f.log, shops });
-  assert.deepEqual(f.calls.map((c) => c.query), [SET_OFF_SQL, ENABLED_SQL]);
+  assert.deepEqual(f.calls.map((c) => c.query), [LATE_SQL, SET_OFF_SQL, ENABLED_SQL]);
   assert.equal(SET_OFF_SQL, 'select public.set_order_rule(false)');
-  assert.match(f.logs.join('\n'), /off for derby\. 3 titles moved\./);
+  assert.deepEqual(f.logs, ['The distributor rule is off for derby. 3 titles moved.'], 'nothing goes back to a passed cutoff: nothing extra');
   const g = fake({ rule: true, stuck: true });
   await rejects(orderRule({ shop: 'derby', action: 'off' }, { sql: g.sql, log: g.log, shops }), /isn't off/);
+}
+
+// Off names the titles that go back to a cutoff that has passed: read before the switch, printed after it, hidden ones counted.
+{
+  const back = (title, extra = {}) => ({ title, home_name: 'Lunar', home_code: 'L-1', cutoff: '2026-12-10', hidden: false, ...extra });
+  const f = fake({ rule: true, late: [back('Back #1'), back('Hush #2', { hidden: true, home_code: 'HUSH' }), back('::error::Odd\n#3')] });
+  await orderRule({ shop: 'derby', action: 'off' }, { sql: f.sql, log: f.log, shops });
+  assert.match(f.logs[0], /off for derby/);
+  assert.equal(f.logs[1], 'Back #1: back to Lunar L-1, cutoff 2026-12-10');
+  assert.equal(f.logs.at(-1), '3 titles went back to a distributor that has closed orders for them (1 is hidden and not named here). Their cutoff has passed there: check them in Place Order.');
+  assert.doesNotMatch(f.logs.join('\n'), /Hush|HUSH|^::/m);
+  const g = fake({ rule: true, late: [back('Back #1')] });
+  await orderRule({ shop: 'derby', action: 'off' }, { sql: g.sql, log: g.log, shops });
+  assert.equal(g.logs.at(-1), '1 title went back to a distributor that has closed orders for it. Its cutoff has passed there: check it in Place Order.');
+  // The answer is lost but the switch is off: the list can't be read again, so it is printed before the run fails.
+  const h = fake({ late: [back('Back #1')], fail: /set_order_rule/ });
+  await rejects(orderRule({ shop: 'derby', action: 'off' }, { sql: h.sql, log: h.log, shops }), /switch is off/);
+  assert.match(h.logs.join('\n'), /^Back #1: back to Lunar L-1, cutoff 2026-12-10$/m);
+  // Still on: nothing went back.
+  const k = fake({ rule: true, late: [back('Back #1')], fail: /set_order_rule/ });
+  await rejects(orderRule({ shop: 'derby', action: 'off' }, { sql: k.sql, log: k.log, shops }), /switch is on/);
+  assert.deepEqual(k.logs, []);
+}
+
+// A refused request is named by its status, through the real sql too.
+{
+  const { fetched, sql } = (() => { const calls = []; return { fetched: calls, sql: realSql('t', async (url, init) => { calls.push(init); return /set_order_rule/.test(init.body) ? { ok: false, status: 400 } : { ok: true, status: 201, json: async () => [{ enabled: false, total: 200, unmarked: 0 }] }; }) }; })();
+  await rejects(orderRule({ shop: 'derby', action: 'on' }, { sql, log: () => {}, shops }), (e) => e.message.startsWith('The request failed (HTTP 400) while turning the rule on for derby.') && !/refused/.test(e.message));
+  assert.equal(fetched.length, 3);
 }
 
 // A database error is passed on as it is (the real sql never carries a response body).
@@ -189,4 +244,5 @@ for (const ready of [{ total: 200, unmarked: 3 }, { total: 0, unmarked: 0 }]) {
 assert.match(PREVIEW_SQL, /order_rule_preview\(\)/);
 assert.match(PREVIEW_SQL, /from_catalog = false/);
 assert.match(READY_SQL, /from_catalog/);
+assert.doesNotMatch(LATE_SQL, /set_order_rule|customer|reservations\b(?!_close)/);
 console.log('order-rule: ok');

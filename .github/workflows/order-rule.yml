@@ -5,7 +5,7 @@
 #            already ordered and would stay. Changes nothing. Titles hidden from customers are counted, not named.
 #   on       turns the rule on for that shop and moves those titles. Refused until the shop has finished copying the
 #            catalog's distributor listings (try again after the next hourly update).
-#   off      turns the rule off and puts the titles back.
+#   off      turns the rule off and puts the titles back, and lists the ones that went back to a cutoff that has passed.
 # The master catalog never uses the rule, and the run refuses it. Run preview first.
 #
 # Always runs main's version of the tool (starting it from another branch does nothing), one run per shop at a time.

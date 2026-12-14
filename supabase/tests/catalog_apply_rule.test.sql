@@ -495,6 +495,71 @@ begin
   assert pg_temp.lists('L40') = '40 lunar - -' and pg_temp.holds(40) = 'lunar L40 4.99 - 40', 'a cutoff gone from the listing: the title has none either: ' || pg_temp.holds(40);
 end $$;
 
+-- The switch off in a shop that never used it: a title can be with one distributor and remember another there too, when a
+-- hand-made title holds the code the catalog took it over with. It goes on following the catalog, on order or not.
+do $$
+declare
+  r jsonb; v_hand bigint;
+begin
+  update public.distributor_rule set enabled = false, changed_at = null;
+  perform pg_temp.titles(pg_temp.trow(90, 'prh', 'P90'));
+  perform pg_temp.listings(pg_temp.lrow(90, 'prh', 'P90'));
+  insert into public.items (title, issue_number, status, distributor, sku) values ('Hand Made', '1', 'pre_order', 'lunar', 'L90') returning id into v_hand;
+  insert into public.reservations (order_id, item_id, quantity, status) select o.id, (pg_temp.item(90)).id, 1, 'ordered' from public.reservation_orders o;
+  r := pg_temp.titles(pg_temp.trow(90, 'lunar', 'L90'));
+  assert pg_temp.holds(90) = 'prh P90 4.99 14 40' and (pg_temp.item(90)).home_distributor = 'lunar', 'never used: its code is taken, the catalog''s price and dates arrive: ' || pg_temp.holds(90);
+  assert public._title_locked((pg_temp.item(90)).id), 'setup: 90 is on order';
+  perform pg_temp.titles(pg_temp.trow(90, 'lunar', 'L90', jsonb_build_object('foc_date', pg_temp.day(16), 'release_date', pg_temp.day(44), 'retail_price', 6.5)));
+  assert pg_temp.holds(90) = 'prh P90 6.50 16 44', 'never used: and the next ones: ' || pg_temp.holds(90);
+  perform pg_temp.listings(pg_temp.lrow(90, 'prh', 'P90', jsonb_build_object('foc_date', pg_temp.day(25))));
+  assert pg_temp.holds(90) = 'prh P90 6.50 16 44', 'never used: a listing never writes the title: ' || pg_temp.holds(90);
+  update public.items set sku = 'L90-TYPED' where id = v_hand;
+  perform pg_temp.titles(pg_temp.trow(90, 'lunar', 'L90', '{"description": "Words"}'));
+  assert pg_temp.holds(90) = 'lunar L90 4.99 14 40', 'never used: the code is free, so the title follows the takeover: ' || pg_temp.holds(90);
+end $$;
+
+-- The switch off again after use: a title the rule moved stays with the distributor it is on order from, and takes that
+-- listing's price and dates, until its order is finished.
+do $$
+declare
+  r jsonb; row_91 jsonb := pg_temp.trow(91, 'lunar', 'L91', '{"description": "New words"}');
+begin
+  perform pg_temp.titles(pg_temp.trow(91, 'lunar', 'L91'), pg_temp.trow(92, 'lunar', 'L92'), pg_temp.trow(93, 'lunar', 'L93'));
+  perform pg_temp.listings(pg_temp.lrow(91, 'lunar', 'L91'), pg_temp.lrow(91, 'prh', 'P91'), pg_temp.lrow(92, 'lunar', 'L92'), pg_temp.lrow(92, 'prh', 'P92'),
+                           pg_temp.lrow(93, 'lunar', 'L93'));
+  perform public.set_order_rule(true);
+  insert into public.reservations (order_id, item_id, quantity, status)
+  select o.id, i.id, 1, 'ordered' from public.reservation_orders o, public.items i where i.catalog_id in (91, 92, 93);
+  perform public.set_order_rule(false);
+  assert pg_temp.holds(91) = 'prh P91 5.99 21 47' and (pg_temp.item(91)).home_distributor = 'lunar', 'setup: 91 is on order with PRH: ' || pg_temp.holds(91);
+
+  r := pg_temp.titles(row_91);
+  assert (r->>'updated')::int = 1 and (pg_temp.item(91)).description = 'New words', 'off, on order: the new description arrives: ' || r::text;
+  assert pg_temp.holds(91) = 'prh P91 5.99 21 47', 'off, on order: the distributor, code, price and dates stay: ' || pg_temp.holds(91);
+  perform pg_temp.age();
+  r := pg_temp.titles(row_91);
+  assert (r->>'unchanged')::int = 1 and pg_temp.written() is null, 'off, on order: the same row again writes nothing: ' || r::text;
+  perform pg_temp.listings(pg_temp.lrow(91, 'prh', 'P91', jsonb_build_object('foc_date', pg_temp.day(23), 'on_sale_date', pg_temp.day(50), 'price_usd', 6.99)));
+  assert pg_temp.holds(91) = 'prh P91 6.99 23 50', 'off, on order: its own listing brings price and dates: ' || pg_temp.holds(91);
+  perform pg_temp.listings(pg_temp.lrow(91, 'lunar', 'L91', jsonb_build_object('foc_date', pg_temp.day(12))));
+  assert pg_temp.holds(91) = 'prh P91 6.99 23 50', 'off, on order: the other distributor''s listing doesn''t: ' || pg_temp.holds(91);
+  -- 93 is on order too, but the rule never moved it: as in any shop.
+  perform pg_temp.listings(pg_temp.lrow(93, 'lunar', 'L93', jsonb_build_object('foc_date', pg_temp.day(12))));
+  assert pg_temp.holds(93) = 'lunar L93 4.99 14 40', 'off, on order at home: a listing never writes the title: ' || pg_temp.holds(93);
+  perform pg_temp.titles(pg_temp.trow(93, 'prh', 'P93'));
+  assert pg_temp.holds(93) = 'prh P93 5.99 21 47', 'off, on order at home: it follows the catalog: ' || pg_temp.holds(93);
+
+  -- The catalog itself goes over to PRH: the title is home, and the row brings the dates, as for any title.
+  perform pg_temp.titles(pg_temp.trow(92, 'prh', 'P92', jsonb_build_object('release_date', pg_temp.day(52))));
+  assert pg_temp.holds(92) = 'prh P92 5.99 21 52' and (pg_temp.item(92)).home_distributor = 'prh', 'off, on order: the catalog now has the title''s own distributor: ' || pg_temp.holds(92);
+
+  -- Its order is finished: the next catalog change takes it home.
+  update public.reservations set status = 'picked_up' where item_id = (pg_temp.item(91)).id;
+  assert not public._title_locked((pg_temp.item(91)).id), 'setup: nothing of 91 is on order any more';
+  perform pg_temp.titles(row_91 || '{"description": "Newer words"}');
+  assert pg_temp.holds(91) = 'lunar L91 4.99 14 40', 'off, order finished: it goes home: ' || pg_temp.holds(91);
+end $$;
+
 -- Starting the copy over reads the three lists from the start, and only those.
 do $$
 declare

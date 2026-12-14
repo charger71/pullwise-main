@@ -667,7 +667,7 @@ async function edit(listEl, id) {
   const cover = imageField($('[data-cover]', d), { folder: 'covers/manual', label: 'Cover image', maxSize: 1200, thumb: true });
   cover.set(item.cover_url, item.cover_thumb_url);
   const form = $('form', d);
-  const status = $('.admin-status', d);
+  const status = $('.sticky-actions .admin-status', d);
   // Following a name in Who Ordered leaves this screen, so it closes this dialog too (asking first if there are unsaved changes).
   let changed = false;
   form.addEventListener('input', () => (changed = true));

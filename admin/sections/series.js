@@ -183,7 +183,7 @@ export async function mount(el, ctx) {
       const field = imageField($('[data-cover-field]', d), { folder: 'series', crop: 'cover', maxSize: 700, label: 'Cover image', library: true, thumb: true });
       field.set(covers.get(key));
       $('[data-cover-save]', d).addEventListener('click', async () => {
-        const st = $('.admin-status', d);
+        const st = $('.sticky-actions .admin-status', d);
         setStatus(st, 'Saving…');
         try {
           await must(sb.rpc('staff_set_series_cover', { p_key: key, p_title: labels.get(key), p_url: field.get() }));

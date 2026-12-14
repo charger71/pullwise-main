@@ -112,7 +112,7 @@ async function edit(listEl, id) {
   const cover = imageField($('[data-cover]', d), { folder: 'posts', label: 'Cover image (optional)', maxSize: 1600 });
   cover.set(post.cover_url);
   const form = $('form', d);
-  const status = $('.admin-status', d);
+  const status = $('.sticky-actions .admin-status', d);
   const slugInput = form.elements.slug;
   const syncSlug = () => ($('[data-slug-preview]', d).textContent = slugInput.value.trim() || slugify(form.elements.title.value));
   form.elements.title.addEventListener('input', syncSlug);

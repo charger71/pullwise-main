@@ -196,6 +196,9 @@ none:
 4. None left → the title is **unorderable** for this shop, and its storefront treatment is the mode of the best
    listing it has (`ask_in_store` wins over `hide`).
 
+Until a title is out, it stays with the distributor it is with when the chosen listing's cutoff has passed, its own is
+later (or it has none) and the shop can still order it there.
+
 Everything uses this function: `_pull_list_problem()` refuses unorderable titles; series and artist follows skip
 them when adding new issues; the order screens, `_order_rows()` and the export files group titles by the chosen
 listing's distributor and use its code; the customer's "Add by" date and the order cutoff use the chosen listing's

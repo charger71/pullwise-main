@@ -491,4 +491,67 @@ begin
   delete from public.shop_publisher_choices;
 end $$;
 
+-- Until a title is out it never moves to a listing whose cutoff has passed while its own is later, or it has none. Each title
+-- here is Lunar's with its cutoff in 9 days unless it says otherwise; PRH, tried first, had its cutoff 2 days ago.
+select pg_temp.title(t, 'Image Comics', 'comics', 'lunar', 'L-' || t), pg_temp.listing(t, 'prh', 'P-' || t)
+from unnest(array['Late', 'Late Today', 'Late Yesterday', 'Late None', 'Late Canceled', 'Open Target', 'Own Earlier', 'Not Ours', 'Withdrawn Here', 'Late Out']) t;
+update public.item_listings set foc_date = public.shop_today() - 2
+where stock_code in ('P-Late', 'P-Late Today', 'P-Late Yesterday', 'P-Late None', 'P-Late Canceled', 'P-Own Earlier', 'P-Not Ours', 'P-Withdrawn Here', 'P-Late Out');
+update public.item_listings set foc_date = null where stock_code = 'P-Open Target';
+update public.items set foc_date = public.shop_today() + 9
+where title in ('Late', 'Late Canceled', 'Open Target', 'Not Ours', 'Withdrawn Here', 'Late Out');
+update public.items set foc_date = public.shop_today() where title = 'Late Today';
+update public.items set foc_date = public.shop_today() - 1 where title = 'Late Yesterday';
+update public.items set foc_date = null where title = 'Late None';
+update public.items set foc_date = public.shop_today() - 3 where title = 'Own Earlier';
+update public.items set status = 'canceled' where title = 'Late Canceled';
+update public.items set status = 'available' where title = 'Late Out';
+update public.item_listings set withdrawn_on = public.shop_today() where stock_code = 'L-Withdrawn Here';
+insert into public.reservations (order_id, item_id, quantity, status)
+select o.id, i.id, 3, 'open' from public.reservation_orders o, public.items i where o.name = 'Bo' and i.title = 'Late';
+create temp table late_before as select id, title, distributor, sku from public.items;
+create temp table late_preview as select * from public.order_rule_preview();
+do $$
+declare
+  n int;
+begin
+  n := public.set_order_rule(true);
+  assert pg_temp.holds('Late') = 'lunar L-Late 4.99 9 40', 'PRH''s cutoff has passed, Lunar''s has not: it stays: ' || pg_temp.holds('Late');
+  assert (pg_temp.item('Late')).status = 'pre_order' and (pg_temp.item('Late')).order_state = 'order', 'and stays open for pre-order';
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true); -- only staff see counted copies
+  assert (select customer_copies from public._order_rows(public.shop_today() + 9, 'lunar', null) where item_id = (pg_temp.item('Late')).id) = 3,
+    'and its copies are still in Lunar''s order';
+  perform set_config('request.jwt.claim.sub', '', true);
+  assert pg_temp.holds('Late Today') = 'lunar L-Late Today 4.99 0 40', 'no move on its own cutoff day: ' || pg_temp.holds('Late Today');
+  assert pg_temp.holds('Late Yesterday') = 'lunar L-Late Yesterday 4.99 -1 40', 'nor the day after: ' || pg_temp.holds('Late Yesterday');
+  assert pg_temp.holds('Late None') = 'lunar L-Late None 4.99 - 40', 'no cutoff of its own: it stays: ' || pg_temp.holds('Late None');
+  assert pg_temp.holds('Late Canceled') = 'lunar L-Late Canceled 4.99 9 40', 'canceled, not out: it stays, so it comes back as it was: ' || pg_temp.holds('Late Canceled');
+  assert pg_temp.holds('Open Target') = 'prh P-Open Target 5.99 - 47', 'PRH has no cutoff: it moves: ' || pg_temp.holds('Open Target');
+  assert pg_temp.holds('Own Earlier') = 'prh P-Own Earlier 5.99 -2 47', 'its own cutoff passed first: it moves: ' || pg_temp.holds('Own Earlier');
+  assert pg_temp.holds('Withdrawn Here') = 'prh P-Withdrawn Here 5.99 -2 47', 'Lunar withdrew it: it moves: ' || pg_temp.holds('Withdrawn Here');
+  assert pg_temp.holds('Late Out') = 'prh P-Late Out 4.99 9 40', 'already out: re-orders go to PRH: ' || pg_temp.holds('Late Out');
+
+  -- The preview said the same.
+  assert (select count(*) from late_preview where not locked) = n, 'the preview lists every title that moved';
+  assert not exists (
+    (select p.title, p.to_distributor, p.to_code from late_preview p where not p.locked)
+    except
+    (select b.title || ' #1', i.distributor, i.sku from late_before b join public.items i using (id) where (b.distributor, b.sku) is distinct from (i.distributor, i.sku))),
+    'and only those';
+  assert not exists (select 1 from late_preview where title like 'Late%' and title <> 'Late Out #1'), 'a title that stays is not in the preview, locked or not';
+
+  -- The shop stops ordering from Lunar: nothing keeps the title there.
+  assert pg_temp.holds('Not Ours') = 'lunar L-Not Ours 4.99 9 40', 'setup: it stayed: ' || pg_temp.holds('Not Ours');
+  insert into public.shop_distributors (distributor, mode) values ('lunar', 'ask_in_store');
+  assert public.apply_order_choices(array[(pg_temp.item('Not Ours')).id]) = 1, 'its own distributor is turned off: it moves';
+  assert pg_temp.holds('Not Ours') = 'prh P-Not Ours 5.99 -2 47', 'its own distributor is turned off: PRH''s: ' || pg_temp.holds('Not Ours');
+  delete from public.shop_distributors;
+
+  -- Out now: it follows the rule again, distributor and code only.
+  delete from public.reservations where item_id = (pg_temp.item('Late')).id;
+  update public.items set status = 'available' where title = 'Late';
+  assert public.apply_order_choices(array[(pg_temp.item('Late')).id]) = 1, 'once it is out it moves';
+  assert pg_temp.holds('Late') = 'prh P-Late 4.99 9 40', 'once it is out: PRH''s code: ' || pg_temp.holds('Late');
+end $$;
+
 rollback;

@@ -7,12 +7,17 @@
 --    to home_distributor / home_sku and to a listing; apply_order_choices, run after the copy, decides.
 --  * catalog_apply_listings (listings) writes to the title each of price, cutoff and release date that changed on the listing
 --    it is ordered from, and nothing else, so what the shop typed stays until the catalog changes that same field.
--- With it off, titles are copied as before; only home_*, catalog_category and the listings move.
+-- With it off, titles are copied as before; only home_*, catalog_category and the listings move. One exception, in a shop that
+-- has used the switch (changed_at): a title on order that isn't with its home distributor is still copied as with it on, until
+-- its order is finished. Elsewhere such a title can only be one whose home code another title holds, and it's copied as before.
 --
 -- Both read the switch without locking its row, and never call the rule: they hold titles, and the rule takes that row
 -- first and titles second, so either would make a deadlock possible.
 --
 -- The same migration runs in the catalog, whose titles have no catalog_id: they mirror their listings as before.
+
+-- Titles first, as a save takes them: this file locks their listings, and the other order could deadlock with a save.
+do $$ begin lock table public.items in access exclusive mode; end $$;
 
 -- Whose listing it is. Adding the column writes no rows, so updated_at stays and no shop copies the catalog's listings for it.
 alter table public.item_listings add column from_catalog boolean not null default false;
@@ -51,7 +56,7 @@ revoke execute on function public.items_mirror_listing() from public, anon, auth
 create index items_uncataloged_home_idx on public.items (home_distributor, home_sku, id) where catalog_id is null and home_sku is not null;
 
 -- The body from 20270503000000_catalog_apply_facts.sql, plus home_*, catalog_category, the match by home_*, and the
--- rule's switch (v_rule). A title the catalog has marked Canceled or brings back follows as before.
+-- rule's switch (v_rule, v_kept). A title the catalog has marked Canceled or brings back follows as before.
 create or replace function public.catalog_apply(p_rows jsonb)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -70,8 +75,10 @@ declare
   v_switch   boolean;
   v_found    boolean;
   v_rule     boolean := coalesce((select enabled from public.distributor_rule where id = 1), false); -- read, never locked
-  v_apart    boolean;  -- rule on: the title is ordered from a distributor this row isn't about
-  v_keep     boolean;  -- rule on: the title's own listing brings its price and dates, not this row
+  v_used     boolean := coalesce((select changed_at is not null from public.distributor_rule where id = 1), false); -- the shop has used the switch
+  v_kept     boolean;  -- the title keeps its distributor and code: rule on, or on order from where the rule moved it
+  v_apart    boolean;  -- v_kept: the title is ordered from a distributor this row isn't about
+  v_keep     boolean;  -- v_kept: the title's own listing brings its price and dates, not this row
   v_own      date;     -- the title's release date
   v_listed   date;     -- its listing's
   v_release  date;     -- the one the status follows
@@ -106,26 +113,33 @@ begin
       v_release := r.release_date;
       if v_id is not null then
         -- The catalog moved this title to another distributor (Lunar taking over a DC title PRH listed first): the
-        -- shop's copy follows, unless another of its titles already has that distributor and SKU. With the rule on it
-        -- doesn't: apply_order_choices decides, and only a title without a distributor or code takes the row's.
-        select r.sku is not null and i.sku is not null and i.distributor is distinct from r.distributor
+        -- shop's copy follows, unless another of its titles already has that distributor and SKU. A kept title doesn't:
+        -- apply_order_choices decides, and only a title without a distributor or code takes the row's. With the rule off
+        -- again, a title is kept while it's on order from another distributor than its home, before and after this row.
+        select k.kept, r.sku is not null and i.sku is not null and i.distributor is distinct from r.distributor
                and not exists (select 1 from public.items o where o.distributor = r.distributor and o.sku = r.sku and o.id <> i.id)
-               and (not v_rule or i.distributor is null),
+               and (not k.kept or i.distributor is null),
                -- The row's distributor is another real one; or the row names none (Other, or no code) and the title is on a
                -- listing of the catalog's. A code only the shop knows has nothing else to bring its dates.
-               v_rule and i.sku is not null and coalesce(i.distributor <> 'other', false) and case
+               k.kept and i.sku is not null and coalesce(i.distributor <> 'other', false) and case
                  when r.sku is null or coalesce(r.distributor, 'other') = 'other' then exists (
                    select 1 from public.item_listings l
                    where l.item_id = i.id and l.distributor = i.distributor and l.stock_code = i.sku and l.from_catalog)
                  else i.distributor <> r.distributor end,
                i.release_date
-          into v_switch, v_apart, v_own
-          from public.items i where i.id = v_id
+          into v_kept, v_switch, v_apart, v_own
+          from public.items i
+          cross join lateral (
+            select v_rule or (v_used and coalesce(
+                     i.home_distributor <> i.distributor
+                     and (r.distributor is null or r.sku is null or r.distributor <> i.distributor)
+                     and public._title_locked(i.id), false)) as kept) k
+          where i.id = v_id
           for no key update of i; -- decided from the title as it stays until the update; a customer's reservation doesn't wait for it
         -- On exactly the row's code, with the listing on this title: catalog_apply_listings brings what changed, so a
         -- price or date the shop typed stays. Looked up before the update, whose trigger may add the listing.
         v_keep := v_apart;
-        if v_rule and not v_apart then
+        if v_kept and not v_apart then
           select l.on_sale_date into v_listed
           from public.items i join public.item_listings l on l.item_id = i.id and l.distributor = i.distributor and l.stock_code = i.sku
           where i.id = v_id and i.distributor = r.distributor and i.sku = r.sku;
@@ -193,7 +207,7 @@ begin
                case when r.distributor is not null and r.sku is not null then r.sku else i.home_sku end, r.category_slug));
         v_found := found;
         -- The catalog's own listing, for the rule to choose from (a new title's comes from items_mirror_listing).
-        if v_rule and r.sku is not null then
+        if v_kept and r.sku is not null then
           insert into public.item_listings (item_id, distributor, stock_code, price_usd, foc_date, on_sale_date, from_catalog)
           select v_id, r.distributor, r.sku, r.retail_price, r.foc_date, r.release_date, true
           where exists (select 1 from public.distributors d where d.key = r.distributor)
@@ -251,7 +265,8 @@ grant execute on function public.catalog_apply(jsonb) to service_role;
 --   * Every listing it adds or updates is marked from_catalog. Marking alone never writes the title.
 --   * Switch on, and the title is ordered under this listing's code: each of price, cutoff and release date that differs
 --     between the stored listing and the row goes to the title too. As in apply_order_choices, a price or release date the
---     row doesn't have leaves the title's, and a missing cutoff clears it.
+--     row doesn't have leaves the title's, and a missing cutoff clears it. With the switch off, the same for a title that
+--     catalog_apply keeps where the rule moved it because it's on order.
 create or replace function public.catalog_apply_listings(p_rows jsonb)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -266,6 +281,7 @@ declare
   v_fail  int := 0;
   v_error text;
   v_rule  boolean := coalesce((select enabled from public.distributor_rule where id = 1), false); -- read, never locked
+  v_used  boolean := coalesce((select changed_at is not null from public.distributor_rule where id = 1), false);
 begin
   for r in
     select * from jsonb_to_recordset(p_rows) as x(
@@ -286,12 +302,13 @@ begin
         else
           -- Only what the catalog changed, so the rest stays as the shop typed it. The title before its listing, the order
           -- a title's own save takes them in.
-          if v_rule then
+          if v_rule or v_used then
             update public.items i set
               retail_price = case when l.price_usd is distinct from r.price_usd then coalesce(r.price_usd, i.retail_price) else i.retail_price end,
               foc_date = case when l.foc_date is distinct from r.foc_date then r.foc_date else i.foc_date end,
               release_date = case when l.on_sale_date is distinct from r.on_sale_date then coalesce(r.on_sale_date, i.release_date) else i.release_date end
             where i.id = v_item and i.distributor = r.distributor and i.sku = r.stock_code
+              and (v_rule or (i.home_distributor <> i.distributor and public._title_locked(i.id)))
               and ((l.price_usd is distinct from r.price_usd and i.retail_price is distinct from coalesce(r.price_usd, i.retail_price))
                 or (l.foc_date is distinct from r.foc_date and i.foc_date is distinct from r.foc_date)
                 or (l.on_sale_date is distinct from r.on_sale_date and i.release_date is distinct from coalesce(r.on_sale_date, i.release_date)));

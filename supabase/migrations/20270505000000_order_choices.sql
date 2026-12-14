@@ -6,7 +6,7 @@
 --  * order_choices() works out the answer, whether or not the switch is on. It writes nothing.
 --  * apply_order_choices() writes it onto titles while the switch is on. A title whose answer is what it already has is not
 --    written at all, so a cutoff or price the shop typed stays.
---  * A title with copies on order never moves (_title_locked).
+--  * A title with copies on order never moves (_title_locked), nor one that would go to a cutoff that has passed (_order_moves).
 --  * Everyone takes turns on the distributor_rule row: a run or the switch alone, marking an order together with other marking
 --    (_order_rule_hold), so a title can't move while its order is being marked sent.
 --  * set_order_rule() is the per-shop switch, order_rule_preview() what turning it on would move. Off puts titles back
@@ -92,9 +92,13 @@ $$;
 revoke execute on function public._title_locked(bigint) from public, anon, authenticated;
 
 -- The rule's answers next to what the titles hold, for apply_order_choices and order_rule_preview so they can't disagree.
--- differs: the rule gives another distributor or code, and no other title holds that pair. held: it gives another pair, but
--- another title holds it. Both false: the title is already on its pair, or the shop can't order it. locked: worked out only
--- where it matters, for a title that differs or that the shop can't order; null for the rest.
+-- differs: the rule gives another distributor or code, and the title can take it. held: it gives another pair, but the title
+-- stays where it is: another title holds that pair, or its cutoff has passed (late). Both false: the title is already on its
+-- pair, or the shop can't order it. locked: worked out only where it matters, for a title that differs or that the shop can't
+-- order; null for the rest.
+-- late: until a title is out, it doesn't move to a listing whose cutoff has passed while its own is later, or it has none, and
+-- the shop can still order it from the distributor it is with. Its own cutoff is compared with the listing's, not with today,
+-- or a title would change distributor on its own cutoff day, while staff are ordering it.
 create function public._order_moves(p_items bigint[])
 returns table (item_id bigint, distributor text, stock_code text, order_state text, differs boolean, held boolean, locked boolean)
 language sql stable set search_path = public
@@ -103,12 +107,23 @@ as $$
     select oc.item_id, oc.distributor, oc.stock_code, oc.order_state,
            oc.distributor is not null and (oc.distributor, oc.stock_code) is distinct from (i.distributor, i.sku) as other_pair,
            exists (select 1 from public.items o
-                   where o.distributor = oc.distributor and o.sku = oc.stock_code and o.id <> i.id) as taken
+                   where o.distributor = oc.distributor and o.sku = oc.stock_code and o.id <> i.id) as taken,
+           i.status in ('pre_order', 'coming_soon', 'new_this_wednesday', 'canceled') as not_out, i.foc_date, i.distributor as with_now
     from public.order_choices(p_items) oc join public.items i on i.id = oc.item_id
+  ), m as materialized (
+    select c.*, c.other_pair and (c.taken or (c.not_out
+             and exists (select 1 from public.item_listings l
+                         where l.distributor = c.distributor and l.stock_code = c.stock_code
+                           and l.foc_date <= (select public.reservations_close_through()) and (c.foc_date is null or c.foc_date > l.foc_date))
+             and exists (select 1 from public.item_listings l join public.distributors d on d.key = l.distributor
+                         left join public.shop_distributors s on s.distributor = d.key
+                         where l.item_id = c.item_id and l.distributor = c.with_now and l.withdrawn_on is null
+                           and d.key <> 'other' and d.status = 'active' and coalesce(s.mode, 'order') = 'order'))) as stays
+    from c
   )
-  select c.item_id, c.distributor, c.stock_code, c.order_state, c.other_pair and not c.taken, c.other_pair and c.taken,
-         case when (c.other_pair and not c.taken) or c.distributor is null then public._title_locked(c.item_id) end
-  from c;
+  select m.item_id, m.distributor, m.stock_code, m.order_state, m.other_pair and not m.stays, m.stays,
+         case when (m.other_pair and not m.stays) or m.distributor is null then public._title_locked(m.item_id) end
+  from m;
 $$;
 revoke execute on function public._order_moves(bigint[]) from public, anon, authenticated;
 
@@ -130,8 +145,8 @@ begin
   with m as materialized (
     select m.item_id, m.distributor, m.stock_code, m.differs and not m.locked as moves,
            i.status in ('pre_order', 'coming_soon', 'new_this_wednesday') as upcoming,
-           -- A title that has to stay (locked, or its pair is held) is orderable while the shop uses the distributor it is
-           -- with, whatever the others say.
+           -- A title that has to stay (locked or held) is orderable while the shop uses the distributor it is with, whatever
+           -- the others say.
            case when not (m.held or coalesce(m.locked, false)) then m.order_state
                 when i.distributor is null or (d.status = 'active' and coalesce(s.mode, 'order') = 'order') then 'order'
                 when s.mode = 'hide' then 'hide'

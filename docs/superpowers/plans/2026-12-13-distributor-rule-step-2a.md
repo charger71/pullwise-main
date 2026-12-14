@@ -327,7 +327,11 @@ Reviews changed these points; the text above is otherwise as planned.
   that no file or catalog vouches for. The preview flags codes corrected before this release.
 - **Imports with the rule on** also match a code stored as a listing, so a moved title isn't added twice.
 - **Older backups restore** with new columns at their defaults (`20270507000000_restore_older_backups.sql`).
-- **A title on order at switch-off** keeps the distributor it was ordered from.
+- **A title on order at switch-off** keeps the distributor it was ordered from until its order is finished, with that
+  listing's price and dates; the next catalog change after that takes it home. Only in a shop that has used the switch.
+- **A title never moves to a cutoff that has passed** while its own cutoff is later than that one, or it has none, and the shop can
+  still order it from the distributor it is with. Once it is out, it follows the rule again.
+- **Off says which titles go back to a passed cutoff.** They still go back; the button lists them, to check in Place Order.
 
 ## Release (after review, by the owner)
 

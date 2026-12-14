@@ -12,9 +12,13 @@
 -- Distributor names stop being fixed in checks: items.distributor becomes a foreign key to distributors, and the ordering
 -- checks accept any registered key (plus none and all).
 
+-- Titles first, as a save takes them: this file locks distributors too, and the other order could deadlock with a save.
+do $$ begin lock table public.items in access exclusive mode; end $$;
+
 alter table public.distributors
   add column default_rank int,
   add column updated_at timestamptz not null default now();
+comment on table public.distributors is 'The distributors a title can be listed with, and the catalog''s default order of preference. Titles and shops'' choices refer to them by key.';
 comment on column public.distributors.default_rank is 'The catalog''s default order of preference when a shop uses more than one distributor: 1 is tried first. Null means never chosen by default (Other).';
 comment on column public.distributors.updated_at is 'Moves only when another column changes. Shops copy distributors by it.';
 update public.distributors set default_rank = case key when 'prh' then 1 when 'lunar' then 2 end where key in ('prh', 'lunar');

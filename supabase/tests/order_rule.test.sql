@@ -6,6 +6,7 @@ set client_min_messages = warning;
 \set preview_q `node "$PULLWISE_ROOT/tools/order-rule.mjs" --sql preview`
 \set ready_q `node "$PULLWISE_ROOT/tools/order-rule.mjs" --sql ready`
 \set enabled_q `node "$PULLWISE_ROOT/tools/order-rule.mjs" --sql enabled`
+\set late_q `node "$PULLWISE_ROOT/tools/order-rule.mjs" --sql late`
 \if :{?preview_q}
 \else
   \set preview_q ''
@@ -15,9 +16,6 @@ select :'preview_q' = '' as skip \gset
 \echo skipped: node is not available
 \quit
 \endif
-begin;
-
-set client_min_messages = warning;
 begin;
 
 insert into auth.users (id, email) values
@@ -111,6 +109,70 @@ begin
   assert (select total = 4 and unmarked = 4 from ready1), 'four catalog titles, none marked yet';
   assert (select total = 4 and unmarked = 0 from ready2), 'all marked';
   assert (select enabled = false from enabled1), 'the switch reads off';
+end $$;
+
+-- A title's own cutoff, price and release date: flagged only where they differ from its present listing and the move changes them.
+select pg_temp.title(t, 'Image Comics', 'comics', 'lunar', 'L-' || t), pg_temp.listing(t, 'prh', 'P-' || t)
+from unnest(array['Typed Two', 'Typed Release', 'Typed Same', 'Typed Kept', 'Typed Out', 'Typed Hidden', 'Newer Listing', 'No Dist']) t;
+update public.items set foc_date = public.shop_today() + 10, retail_price = 3.5 where title = 'Typed Two';
+update public.items set release_date = public.shop_today() + 41 where title = 'Typed Release';
+update public.items set foc_date = public.shop_today() + 21, retail_price = 5.99 where title = 'Typed Same'; -- what PRH has anyway
+update public.items set retail_price = 3.5, release_date = public.shop_today() + 41 where title = 'Typed Kept';
+update public.item_listings set price_usd = null, on_sale_date = null where stock_code = 'P-Typed Kept';
+update public.items set foc_date = public.shop_today() + 10, status = 'available' where title = 'Typed Out';
+update public.items set retail_price = 3.5, hidden = true where title = 'Typed Hidden';
+update public.item_listings set foc_date = public.shop_today() + 16 where stock_code = 'L-Newer Listing';
+update public.items set distributor = null, home_distributor = null, home_sku = null where title = 'No Dist';
+create temp table preview2 as :preview_q;
+do $$
+declare
+  v_flags text := (select string_agg(title || concat(case when own_cutoff then ' cutoff' end, case when own_price then ' price' end, case when own_release then ' release' end), ', ' order by title)
+                   from preview2 where own_cutoff or own_price or own_release);
+begin
+  assert (select count(*) from preview2) = 12, 'setup: all eight more would move: ' || (select count(*) from preview2);
+  assert v_flags = 'Newer Listing #1 cutoff, Typed Hidden #1 price, Typed Release #1 release, Typed Two #1 cutoff price', 'what the move replaces: ' || v_flags;
+  assert (select from_name is null and from_code = 'L-No Dist' and to_code = 'P-No Dist' from preview2 where title = 'No Dist #1'), 'a title without a distributor still has its code';
+end $$;
+
+-- Off: the titles that go back to a cutoff that has passed.
+create temp table late0 as :late_q;
+select pg_temp.title(t, 'Image Comics', 'comics', 'lunar', 'L-' || t), pg_temp.listing(t, 'prh', 'P-' || t)
+from unnest(array['Back Late', 'Back Open', 'Back Hidden', 'Back Sent', 'Back Out', 'Back Taken', 'Back Earlier', 'Back Twin']) t;
+select pg_temp.title('Back Own', 'Image Comics', 'comics', 'lunar', 'L-Back Own', false), pg_temp.listing('Back Own', 'prh', 'P-Back Own');
+select public.set_order_rule(true);
+create temp table late1 as :late_q;
+update public.item_listings set foc_date = public.shop_today() - 2 where stock_code like 'L-Back%';
+update public.items set foc_date = null where title = 'Back Open';
+update public.items set hidden = true where title = 'Back Hidden';
+update public.items set status = 'available' where title = 'Back Out';
+update public.items set foc_date = public.shop_today() - 4 where title = 'Back Earlier';
+do $$ declare v_sub bigint; begin
+  insert into public.order_submissions (distributor, location_id, submitted_at) values ('prh', public.default_location_id(), now()) returning id into v_sub;
+  insert into public.order_submission_lines (submission_id, item_id, quantity) select v_sub, id, 3 from public.items where title = 'Back Sent';
+end $$;
+insert into public.items (title, status, distributor, sku) values ('Holder', 'pre_order', 'other', 'H'); -- then given the code below, past the listings
+update public.items set distributor = 'lunar', sku = 'L-Back Taken' where title = 'Holder';
+-- Two titles remember one pair: the first takes it, though the listing is on the other.
+update public.items set home_sku = 'L-Back Twin' where title = 'Typed Two';
+create temp table late2 as :late_q;
+create temp table held as select id, distributor, foc_date from public.items;
+select public.set_order_rule(false);
+create temp table late3 as :late_q;
+do $$
+declare
+  v_late text := (select string_agg(title, ', ' order by title) from late2);
+begin
+  assert not exists (select 1 from late0), 'the switch is off: nothing goes back';
+  assert not exists (select 1 from late1), 'no cutoff has passed: none';
+  assert v_late = 'Back Hidden #1, Back Late #1, Back Open #1, Back Own #1', 'the titles that go back to a passed cutoff: ' || v_late;
+  assert (select hidden from late2 where title = 'Back Hidden #1') and (select count(*) from late2 where hidden) = 1, 'a hidden one is flagged';
+  assert (select (home_name, home_code, cutoff) from late2 where title = 'Back Late #1') = ('Lunar'::text, 'L-Back Late'::text, (public.shop_today() - 2)::text), 'where it goes back to';
+  assert (select array_agg(id order by id) from late2) =
+         (select array_agg(i.id order by i.id) from public.items i join held h using (id)
+          where i.distributor is distinct from h.distributor and i.status in ('pre_order', 'coming_soon', 'new_this_wednesday')
+            and i.foc_date <= public.reservations_close_through() and (h.foc_date is null or h.foc_date > i.foc_date)),
+    'exactly the titles off took back to one';
+  assert not exists (select 1 from late3), 'off again: none';
 end $$;
 
 rollback;
