@@ -47,7 +47,10 @@ end;
 $$;
 revoke execute on function public.items_mirror_listing() from public, anon, authenticated;
 
--- The body from 20270503000000_catalog_apply_facts.sql, plus home_*, catalog_category, the match through a listing, and the
+-- For the match below by the code a shop's own title remembers.
+create index items_uncataloged_home_idx on public.items (home_distributor, home_sku, id) where catalog_id is null and home_sku is not null;
+
+-- The body from 20270503000000_catalog_apply_facts.sql, plus home_*, catalog_category, the match by home_*, and the
 -- rule's switch (v_rule). A title the catalog has marked Canceled or brings back follows as before.
 create or replace function public.catalog_apply(p_rows jsonb)
 returns jsonb
@@ -69,7 +72,9 @@ declare
   v_rule     boolean := coalesce((select enabled from public.distributor_rule where id = 1), false); -- read, never locked
   v_apart    boolean;  -- rule on: the title is ordered from a distributor this row isn't about
   v_keep     boolean;  -- rule on: the title's own listing brings its price and dates, not this row
-  v_release  date;
+  v_own      date;     -- the title's release date
+  v_listed   date;     -- its listing's
+  v_release  date;     -- the one the status follows
 begin
   for r in
     select * from jsonb_to_recordset(p_rows) as x(
@@ -85,10 +90,11 @@ begin
       if v_id is null and r.sku is not null then
         select id into v_id from public.items where catalog_id is null and distributor = r.distributor and sku = r.sku;
       end if;
-      -- The shop's own title, under another code now (the rule moved it, or staff retyped it).
+      -- The shop's own title, moved off this code by the rule. Never by a listing, which also stays when staff correct a code.
       if v_id is null and r.sku is not null then
-        select i.id into v_id from public.item_listings l join public.items i on i.id = l.item_id
-        where i.catalog_id is null and l.distributor = r.distributor and l.stock_code = r.sku;
+        select id into v_id from public.items
+        where catalog_id is null and home_distributor = r.distributor and home_sku = r.sku and distributor is distinct from home_distributor
+        order by id limit 1;
       end if;
       if v_id is null and r.upc is not null then
         select id into v_id from public.items where catalog_id is null and upc = r.upc;
@@ -111,15 +117,22 @@ begin
                  when r.sku is null or coalesce(r.distributor, 'other') = 'other' then exists (
                    select 1 from public.item_listings l
                    where l.item_id = i.id and l.distributor = i.distributor and l.stock_code = i.sku and l.from_catalog)
-                 else i.distributor <> r.distributor end
-          into v_switch, v_apart
-          from public.items i where i.id = v_id;
+                 else i.distributor <> r.distributor end,
+               i.release_date
+          into v_switch, v_apart, v_own
+          from public.items i where i.id = v_id
+          for no key update of i; -- decided from the title as it stays until the update; a customer's reservation doesn't wait for it
         -- On exactly the row's code, with the listing on this title: catalog_apply_listings brings what changed, so a
         -- price or date the shop typed stays. Looked up before the update, whose trigger may add the listing.
-        v_keep := v_apart or (v_rule and exists (
-          select 1 from public.items i join public.item_listings l on l.item_id = i.id and l.distributor = i.distributor and l.stock_code = i.sku
-          where i.id = v_id and i.distributor = r.distributor and i.sku = r.sku));
-        if v_apart then select i.release_date into v_release from public.items i where i.id = v_id; end if;
+        v_keep := v_apart;
+        if v_rule and not v_apart then
+          select l.on_sale_date into v_listed
+          from public.items i join public.item_listings l on l.item_id = i.id and l.distributor = i.distributor and l.stock_code = i.sku
+          where i.id = v_id and i.distributor = r.distributor and i.sku = r.sku;
+          v_keep := found;
+        end if;
+        -- The date the status follows is the one the title keeps: its own, unless its listing is about to bring the row's.
+        if v_apart or (v_keep and v_listed is not distinct from r.release_date) then v_release := v_own; end if;
       end if;
 
       -- The status a first import gives (js/import/apply.js initialStatus).

@@ -53,8 +53,8 @@
 --   The refill gives every title with a distributor and code the listing it missed, titles from the catalog too. The last
 --   statement brings listings that already existed up to their title's price and dates: without it they would stay
 --   behind, because the imports leave unchanged titles alone. It leaves out titles from the catalog (catalog_id): their
---   listings kept being copied, and a price or date the shop typed must not reach them. Codes on order lines marked sent while the trigger was out do NOT come back (they stay
---   null).
+--   listings kept being copied, and a price or date the shop typed must not reach them. Codes on order lines marked
+--   sent while the trigger was out do NOT come back (they stay null).
 
 drop trigger if exists items_mirror_listing on public.items;
 drop trigger if exists order_submission_lines_stock_code on public.order_submission_lines;

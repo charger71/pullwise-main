@@ -136,15 +136,17 @@ begin
   update public.items set sku = 'L2-TYPED' where catalog_id = 2;
   assert pg_temp.lists('L2-TYPED') = '2 lunar 4.99 10 40', 'a missing listing is still added: ' || pg_temp.lists('L2-TYPED');
 
-  -- The shop's own title mirrors as before, and is found through a listing it no longer carries the code of.
+  -- The shop's own title mirrors as before, and isn't matched by a code staff corrected: that code can be another book's.
   insert into public.items (title, issue_number, status, distributor, sku, retail_price, foc_date, release_date)
   values ('Own', '1', 'pre_order', 'lunar', 'L3', 4.99, public.shop_today() + 14, public.shop_today() + 40) returning id into v_own;
   update public.items set foc_date = public.shop_today() + 9 where id = v_own;
   assert (select foc_date from public.item_listings where stock_code = 'L3') = public.shop_today() + 9, 'the shop''s own title still mirrors its dates';
   update public.items set sku = 'L3-TYPED' where id = v_own;
   r := pg_temp.titles(pg_temp.trow(3, 'lunar', 'L3'));
-  assert (r->>'updated')::int = 1 and (pg_temp.item(3)).id = v_own, 'an unlinked title is matched through its listing: ' || r::text;
-  assert pg_temp.holds(3) = 'lunar L3-TYPED 4.99 14 40', 'and keeps the code the shop typed: ' || pg_temp.holds(3);
+  assert (r->>'inserted')::int = 1 and (pg_temp.item(3)).id <> v_own, 'off: a corrected code is not a match, a new title is added: ' || r::text;
+  assert pg_temp.holds(3) = 'lunar L3 4.99 14 40', 'off: the new title has the code: ' || pg_temp.holds(3);
+  assert (select title = 'Own' and catalog_id is null and distributor = 'lunar' and sku = 'L3-TYPED' and foc_date = public.shop_today() + 9
+          from public.items where id = v_own), 'off: the shop''s title is untouched';
 end $$;
 
 -- Listings the catalog has are marked (from_catalog) by the copy, once, whatever the switch says, and nothing else is written.
@@ -376,6 +378,72 @@ begin
   assert not pg_temp.marked('TYPED51'), 'setup: the typed code is the shop''s';
   r := pg_temp.titles(pg_temp.trow(51, 'other', null, v_more));
   assert pg_temp.holds(51) = 'lunar TYPED51 7.00 50 80', 'under Other, the title on a code the shop typed: the row''s price and dates, as today: ' || pg_temp.holds(51);
+end $$;
+
+-- The shop's own titles, matched only by a code the rule moved them off.
+do $$
+declare
+  r jsonb; v_typo bigint; v_moved bigint; v_second bigint; v_back bigint;
+begin
+  insert into public.items (title, issue_number, status, publisher, distributor, sku, retail_price, foc_date, release_date)
+  values ('Shop Book', '1', 'pre_order', 'Image Comics', 'lunar', 'WRONG1', 4.99, public.shop_today() + 14, public.shop_today() + 40) returning id into v_typo;
+  update public.items set sku = 'RIGHT1' where id = v_typo;
+  r := pg_temp.titles(pg_temp.trow(80, 'lunar', 'WRONG1'));
+  assert (r->>'inserted')::int = 1 and (pg_temp.item(80)).id <> v_typo and pg_temp.holds(80) = 'lunar WRONG1 4.99 14 40', 'on: a corrected code is not a match, a new title is added: ' || r::text;
+  assert (select title = 'Shop Book' and catalog_id is null and sku = 'RIGHT1' from public.items where id = v_typo), 'on: the shop''s title is untouched';
+
+  -- Moved from Lunar to PRH by the rule, then the catalog lists its Lunar code. A second title that remembers the same pair is left alone.
+  insert into public.items (title, issue_number, status, publisher, distributor, sku, retail_price, foc_date, release_date)
+  values ('Shop Moved', '1', 'pre_order', 'Image Comics', 'lunar', 'L81', 4.99, public.shop_today() + 14, public.shop_today() + 40) returning id into v_moved;
+  insert into public.item_listings (item_id, distributor, stock_code, price_usd, foc_date, on_sale_date)
+  values (v_moved, 'prh', 'P81', 5.99, public.shop_today() + 21, public.shop_today() + 47);
+  assert public.apply_order_choices(array[v_moved]) = 1, 'setup: the rule moves the shop''s title';
+  insert into public.items (title, issue_number, status, distributor, sku, home_distributor, home_sku)
+  values ('Shop Moved Too', '1', 'pre_order', 'prh', 'P81B', 'lunar', 'L81') returning id into v_second;
+  r := pg_temp.titles(pg_temp.trow(81, 'lunar', 'L81'));
+  assert (r->>'updated')::int = 1 and (pg_temp.item(81)).id = v_moved, 'a title the rule moved is matched by the code it remembers, the lowest id first: ' || r::text;
+  assert pg_temp.holds(81) = 'prh P81 5.99 21 47', 'and stays with the distributor it is ordered from: ' || pg_temp.holds(81);
+  assert (select catalog_id is null and title = 'Shop Moved Too' from public.items where id = v_second), 'and the other is untouched';
+
+  -- Back with the distributor it remembers, and its code corrected since: the remembered code is the mistake.
+  insert into public.items (title, issue_number, status, distributor, sku, home_distributor, home_sku)
+  values ('Shop Back', '1', 'pre_order', 'lunar', 'RIGHT82', 'lunar', 'WRONG82') returning id into v_back;
+  r := pg_temp.titles(pg_temp.trow(82, 'lunar', 'WRONG82'));
+  assert (r->>'inserted')::int = 1 and (select title from public.items where id = v_back) = 'Shop Back', 'a title back with its own distributor is not matched by a code corrected since: ' || r::text;
+end $$;
+
+-- Back from Canceled, on exactly the row's code: the title's own release date unless the row brings a new one.
+do $$
+declare
+  row_83 jsonb := pg_temp.trow(83, 'lunar', 'L83');
+begin
+  perform pg_temp.titles(row_83);
+  perform pg_temp.listings(pg_temp.lrow(83, 'lunar', 'L83'));
+  update public.items set release_date = public.shop_today() - 60 where catalog_id = 83;
+  perform pg_temp.titles(row_83 || '{"status": "canceled"}');
+  perform pg_temp.titles(row_83);
+  assert (pg_temp.item(83)).status = 'available' and (pg_temp.item(83)).arrived_on = public.shop_today() - 60, 'back from Canceled: the status agrees with the hand-typed release date: ' || (pg_temp.item(83)).status;
+  update public.items set release_date = public.shop_today() + 40, status = 'pre_order', arrived_on = null where catalog_id = 83;
+  perform pg_temp.titles(row_83 || '{"status": "canceled"}');
+  row_83 := row_83 || jsonb_build_object('release_date', pg_temp.day(-50));
+  perform pg_temp.titles(row_83);
+  assert (pg_temp.item(83)).status = 'available' and (pg_temp.item(83)).arrived_on = public.shop_today() - 50, 'back from Canceled with a new release date: the status is the row''s: ' || (pg_temp.item(83)).status;
+  perform pg_temp.listings(pg_temp.lrow(83, 'lunar', 'L83', jsonb_build_object('on_sale_date', pg_temp.day(-50))));
+  assert (pg_temp.item(83)).release_date = public.shop_today() - 50, 'and its listing then brings the date';
+end $$;
+
+-- Under Other with a code, and with a code but no distributor, when the row names a real distributor.
+do $$
+declare
+  r jsonb;
+begin
+  perform pg_temp.titles(pg_temp.trow(84, 'other', 'O84'), pg_temp.trow(85, null, null));
+  update public.items set sku = 'X85' where catalog_id = 85;
+  r := pg_temp.titles(pg_temp.trow(84, 'lunar', 'L84', jsonb_build_object('retail_price', 7, 'foc_date', pg_temp.day(50), 'release_date', pg_temp.day(80))),
+                      pg_temp.trow(85, 'lunar', 'L85', jsonb_build_object('retail_price', 7, 'foc_date', pg_temp.day(50), 'release_date', pg_temp.day(80))));
+  assert pg_temp.holds(84) = 'other O84 7.00 50 80', 'under Other with a code: it keeps the code and takes the row''s price and dates: ' || pg_temp.holds(84);
+  assert pg_temp.lists('L84') = '84 lunar 7 50 80' and (pg_temp.item(84)).home_distributor = 'lunar', 'under Other with a code: the row''s listing is there for the rule: ' || pg_temp.lists('L84');
+  assert pg_temp.holds(85) = 'lunar L85 7.00 50 80', 'a code but no distributor: it takes the row''s pair, price and dates: ' || pg_temp.holds(85);
 end $$;
 
 -- A title already out takes the new distributor and code only, and the new listing keeps its own price and dates.
