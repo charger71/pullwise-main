@@ -400,7 +400,7 @@ async function run(mode: string, customerId: number | undefined, staffEmail: str
   for (let offset = 0; ; offset += 1000) {
     const { data, error: lErr } = await admin
       .from('reservations')
-      .select('id,quantity,status,arrived_on,source,created_at,canceled_at,cancel_emailed_at,delayed_from,delayed_at,delay_emailed_at,item:items(title,issue_number,variant,release_date,foc_date,price,series_key,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
+      .select('id,quantity,status,arrived_on,source,created_at,canceled_at,cancel_emailed_at,delayed_from,delayed_at,delay_emailed_at,item:items(title,issue_number,variant,release_date,foc_date,price,series_key,cover_url,cover_thumb_url,order_state),order:reservation_orders!inner(customer_id)')
       .in('status', [...ACTIVE, 'title_canceled'])
       .not('order.customer_id', 'is', null)
       .order('id')

@@ -52,6 +52,23 @@ assert.equal(sec.later[0].changeBy, null); // FOC Oct 5 has passed, nothing left
   assert.ok(!/Skip this one/.test(none.html + none.text), 'a test or preview (no link maker) has no Skip');
 }
 
+// A title the shop can't order: the note on a line not ordered yet, nowhere else
+{
+  const ask = (status, source, extra = {}) => ({ id: 1, quantity: 1, status, source, arrived_on: '2026-10-07', item: it('NOPE', '3', '2026-11-04', '2026-10-12', { order_state: 'ask', ...extra }) });
+  const noteOf = (l) => { const s = sections([l], { today }); return [...s.ready, ...s.soon, ...s.later][0].note; };
+  assert.equal(noteOf(ask('open', 'manual')), 'ask in store: we don’t order this online');
+  assert.equal(noteOf(ask('open', 'series')), 'from a series you follow · ask in store: we don’t order this online');
+  assert.equal(noteOf(ask('open', 'manual', { order_state: 'hide' })), 'ask in store: we don’t order this online', 'a hidden title on an open line says the same');
+  assert.equal(noteOf(ask('ordered', 'manual')), null);
+  assert.equal(noteOf(ask('reordered', 'series')), 'from a series you follow');
+  assert.equal(noteOf(ask('arrived', 'manual')), null);
+  assert.equal(noteOf(ask('open', 'manual', { order_state: 'order' })), null);
+  assert.equal(noteOf(ask('open', 'manual', { order_state: undefined })), null, 'no order_state counts as order');
+  const mail = build({ customer: { first_name: 'Jo' }, sections: sections([ask('open', 'series')], { today }), shop: { shop_name: 'S', colors: {} }, today, manageUrl: 'https://example.com/account.html', unsubscribeUrl: 'https://example.com/u' });
+  assert.ok(mail.html.includes('from a series you follow · ask in store: we don’t order this online'), 'in the HTML');
+  assert.ok(mail.text.includes('from a series you follow · ask in store: we don’t order this online'), 'in the plain text');
+}
+
 assert.equal(sections([{ quantity: 1, status: 'picked_up', item: it('A', '1') }], { today }), null);
 assert.equal(sections([], { today }), null);
 
