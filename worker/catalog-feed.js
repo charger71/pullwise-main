@@ -86,6 +86,7 @@ export function itemsQuery(f, today) {
   const p = new URLSearchParams();
   p.set('select', SELECT);
   p.set('hidden', 'eq.false');
+  p.set('order_state', 'neq.hide'); // a title the shop doesn't order or show
   p.set('status', 'eq.pre_order');
   p.set('or', `(foc_date.is.null,foc_date.gte.${today})`);
   if (f.foc) p.set('foc_date', `eq.${f.foc}`);

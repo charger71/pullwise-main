@@ -5,6 +5,8 @@
 import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
 import { LINE_STATUS, lineStatusChoices } from '../../js/labels.js';
 import { addDays, todayIn, dayIn, stampIn, holdUntil as holdDate } from '../../js/dates.js';
+import { confirmUnorderable, UNORDERABLE_NOTE } from '../unorderable.js';
+import { orderable } from '../../js/order-state.js';
 import { orderHead, titleCell, aboutCells } from '../order-columns.js';
 import { renderStoreOrder } from './store-order.js';
 import { generalGroups, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
@@ -1405,7 +1407,8 @@ function hookToOrderRefresh() {
 // Customer lines are reservations with reorder = true; shelf copies are stock_reorders rows.
 // ---------------------------------------------------------------------------
 
-const REORDER_ITEM = `${ORDER_ITEM},status`;
+const REORDER_ITEM = `${ORDER_ITEM},status,order_state`;
+const reorderFound = new Map(); // the titles the last Re-order search listed, by id: Re-order asks about the one it picked
 // Who the next re-order is for: null is the shelf, else { id, name } (kept while staff switch tabs).
 let reorderFor = null;
 
@@ -1479,10 +1482,12 @@ async function renderReorders(body) {
     // Pre-orders go through Place Order (customers reserve them before the cutoff), so they're left out here.
     const { data, error } = await sb.from('items').select(REORDER_ITEM).neq('status', 'pre_order').or(match).order('title').order('issue_number').order('variant').limit(30);
     if (error) return void (results.innerHTML = `<p class="form-error">${esc(friendlyError(error))}</p>`);
+    reorderFound.clear();
+    for (const i of data) reorderFound.set(i.id, i);
     results.innerHTML = data.length
       ? `<ul class="cust-results">${data
           .map((i) => `<li>
-          <span><strong>${esc(itemName(i))}</strong><br><span class="card__meta">${esc([i.publisher, i.release_date && `${i.release_date > today() ? 'Out' : 'Released'} ${fmtDate(i.release_date, { month: 'short', day: 'numeric', year: 'numeric' })}`, STATUS_LABELS[i.status], distributorName(i.distributor ?? null), i.upc || i.isbn || i.sku].filter(Boolean).join(' · '))}</span></span>
+          <span><strong>${esc(itemName(i))}</strong><br><span class="card__meta">${esc([i.publisher, i.release_date && `${i.release_date > today() ? 'Out' : 'Released'} ${fmtDate(i.release_date, { month: 'short', day: 'numeric', year: 'numeric' })}`, STATUS_LABELS[i.status], distributorName(i.distributor ?? null), i.upc || i.isbn || i.sku, !orderable(i) && UNORDERABLE_NOTE].filter(Boolean).join(' · '))}</span></span>
           <span class="cust-results__act">
             <label class="visually-hidden" for="rq-${i.id}">Copies</label><input id="rq-${i.id}" class="cust-qty" type="number" min="1" max="100" value="1">
             <button class="btn btn--add btn--small" type="button" data-ro-add="${i.id}" aria-label="Re-order ${esc(itemName(i))}">${solidIcon('add', 16)} Re-order</button>
@@ -1523,6 +1528,9 @@ async function renderReorders(body) {
     if (!btn) return;
     const id = Number(btn.dataset.roAdd);
     const qty = Math.min(Math.max(Math.round(Number($(`#rq-${id}`, results).value)) || 1, 1), 100);
+    const item = reorderFound.get(id);
+    if (!item) return void toast('Search again, then add the title.', 'error'); // never guess that an unknown title can be ordered
+    if (!confirmUnorderable(item)) return; // nothing sent, the button stays usable
     btn.disabled = true;
     const { error } = await sb.rpc('staff_reorder', { p_item_id: id, p_quantity: qty, p_customer: reorderFor?.id ?? null, p_location: state.location ? Number(state.location) : null });
     btn.disabled = false;

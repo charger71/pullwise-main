@@ -7,10 +7,11 @@ import { nameFromKey } from './follow-link.js';
 const day = (iso) => localDate(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 /**
- * preview: { label, issues, next, more } from series_follow_preview(), or null when it couldn't be loaded.
+ * preview: { label, issues, next, more, ask } from series_follow_preview(), or null when it couldn't be loaded.
  * label: the series name to use when there's no preview. Returns
- *   { name, loaded, next: { title, covers, orderBy, foc, coverUrl, thumbUrl } | null, also: ['#26', …], alsoMore }
- *   also: the other open issues added now (up to six); alsoMore: how many more beyond those.
+ *   { name, loaded, next: { title, covers, orderBy, foc, coverUrl, thumbUrl } | null, also: ['#26', …], alsoMore, ask }
+ *   also: the other open issues added now (up to six); alsoMore: how many more beyond those;
+ *   ask: how many open issues the shop can't order (0 from a database that doesn't count them yet).
  */
 export function seriesFollowFacts(preview, { label = 'this series', allCovers = false } = {}) {
   const name = preview?.label || label;
@@ -24,11 +25,16 @@ export function seriesFollowFacts(preview, { label = 'this series', allCovers = 
     thumbUrl: n.cover_thumb_url || n.cover_url || '',
   } : null;
   const also = (preview?.more ?? []).map((m) => (m.issue_number ? `#${m.issue_number}` : '')).filter(Boolean);
-  return { name, loaded: !!preview, next, also, alsoMore: Math.max(0, (preview?.issues ?? 0) - 1 - also.length) };
+  return { name, loaded: !!preview, next, also, alsoMore: Math.max(0, (preview?.issues ?? 0) - 1 - also.length), ask: preview?.ask ?? 0 };
 }
 
 /** "#26, #27 and 3 more" */
 export const alsoText = (f) => [f.also.join(', '), f.alsoMore && `${f.alsoMore} more`].filter(Boolean).join(' and ');
+
+const moreOpen = (f) => `${f.ask} more open ${f.ask === 1 ? 'issue' : 'issues'}`;
+/** "2 more open issues: ask in store.", beside the issues a follow adds now. staffAskText is the staff dialog's wording. */
+export const askText = (f) => (f.ask ? `${moreOpen(f)}: ask in store.` : '');
+export const staffAskText = (f) => (f.ask ? `${moreOpen(f)} can’t be ordered from a distributor you use.` : '');
 
 export const NEVER_ADDED = 'Facsimiles and later printings are never added.';
 

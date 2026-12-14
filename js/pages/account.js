@@ -13,6 +13,7 @@ import { thumbOf, thumbFallback, artistMeta, btnIcon } from '../util.js';
 import * as pull from '../customer.js';
 import { confirmSeriesFollow } from '../follow-confirm.js';
 import { followKindText, followName } from '../series-follow.js';
+import { askNote, lineNote, followNote } from '../order-state.js';
 import { FOLLOW_PARAM, followKeyIn, nameFromKey, keepPending, peekPending, takePending } from '../follow-link.js';
 import * as guest from '../reservation-list.js';
 import { followedSeries, discountFor, totals, tiersFrom } from '../discount.js';
@@ -569,6 +570,8 @@ const PAST_SHOWN = 100; // picked up, released and so on: the most recent
 
 // Open lines can be changed until the order cutoff (the close day and time before FOC, settings); after that, call the shop.
 const canEdit = (r) => r.status === 'open' && !cutoffPassed(r.item);
+// A title the shop can't order can be lowered or removed, never raised (pull_list_set_quantity refuses it).
+const maxCopiesOf = (r, limit) => (lineNote(r) ? Math.min(r.quantity, limit) : limit);
 
 /** Say what just happened on the list (a polite live region that isn't redrawn with it). */
 const announce = (text) => announceIn($('[data-orders-status]', root), text);
@@ -584,7 +587,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
   const lineQuery = () =>
     sb
       .from('reservations')
-      .select('id,quantity,status,source,arrived_on,created_at,updated_at,updated_via,item:items(id,title,issue_number,variant,publisher,price,series_key,release_date,foc_date,status,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
+      .select('id,quantity,status,source,arrived_on,created_at,updated_at,updated_via,item:items(id,title,issue_number,variant,publisher,price,series_key,release_date,foc_date,status,order_state,cover_url,cover_thumb_url),order:reservation_orders!inner(customer_id)')
       .eq('order.customer_id', customerId)
       .order('created_at', { ascending: false });
   const [current, history, notice] = await Promise.all([
@@ -669,6 +672,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
   const pageRow = (r) => {
     const editable = canEdit(r);
     const note = SOURCE_NOTE[r.source];
+    const ask = lineNote(r);
     const added = isNew(r);
     const id = r.item.id;
     return `
@@ -679,13 +683,14 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
           <strong class="account-line__title">${id ? `<button class="card__title-open" type="button" data-title-open="${id}">${esc(itemTitle(r.item))}<span class="visually-hidden"> (details)</span></button>` : esc(itemTitle(r.item))}</strong>
           ${r.item.variant ? `<span class="card__variant">${esc(r.item.variant)}</span>` : ''}
           <span class="card__meta">${esc([r.item.publisher, price(r.item.price), note].filter(Boolean).join(' · '))}</span>
+          ${ask ? `<span class="card__meta">${ask}</span>` : ''}
           ${r.updated_via === 'staff' ? `<span class="card__meta">Updated by the shop · ${esc(whenLabel(r.updated_at, settings.timezone))}</span>` : ''}
-          <span class="account-line__status account-line__status--${esc(r.status)}">${esc(LINE_STATUS[r.status] ?? r.status)}${r.status === 'open' && !editable ? ' — order is in, call the shop to change' : ''}${r.status === 'not_ordered' ? ' — call the shop if you have questions' : ''}</span>
+          <span class="account-line__status account-line__status--${esc(r.status)}">${esc(LINE_STATUS[r.status] ?? r.status)}${r.status === 'open' && !editable ? ` — ${ask ? '' : 'order is in, '}call the shop to change` : ''}${r.status === 'not_ordered' ? ' — call the shop if you have questions' : ''}</span>
         </div>
         ${editable
           ? `<div class="list-line__controls">
               <label class="visually-hidden" for="pq-${r.id}">Copies of ${esc(itemFullTitle(r.item))}</label>
-              <input class="list-line__qty" id="pq-${r.id}" type="number" inputmode="numeric" min="1" max="${settings.max_copies_per_title}" value="${r.quantity}" data-qty="${r.id}">
+              <input class="list-line__qty" id="pq-${r.id}" type="number" inputmode="numeric" min="1" max="${maxCopiesOf(r, settings.max_copies_per_title)}" value="${r.quantity}" data-qty="${r.id}">
               <button class="list-line__remove" type="button" data-remove="${r.id}">Remove<span class="visually-hidden"> ${esc(itemFullTitle(r.item))}</span></button>
             </div>`
           : `<span class="account-line__qty">${r.quantity > 1 ? `${r.quantity} copies` : '1 copy'}</span>`}
@@ -696,6 +701,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
   const appRow = (r) => {
     const editable = canEdit(r);
     const note = SOURCE_NOTE[r.source];
+    const ask = lineNote(r);
     const added = isNew(r);
     const id = r.item.id;
     const name = esc(itemFullTitle(r.item));
@@ -708,12 +714,13 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
           <strong class="account-line__title">${id ? `<button class="card__title-open" type="button" data-title-open="${id}">${esc(itemTitle(r.item))}<span class="visually-hidden"> (details)</span></button>` : esc(itemTitle(r.item))}</strong>
           ${r.item.variant ? `<span class="card__variant">${esc(r.item.variant)}</span>` : ''}
           <span class="card__meta">${esc([r.item.publisher, price(r.item.price), note].filter(Boolean).join(' · '))}</span>
+          ${ask ? `<span class="card__meta">${ask}</span>` : ''}
           ${r.updated_via === 'staff' ? `<span class="card__meta">Updated by the shop · ${esc(whenLabel(r.updated_at, settings.timezone))}</span>` : ''}
-          ${r.status === 'open' && editable ? '' : `<span class="account-line__status account-line__status--${esc(r.status)}">${r.status === 'open' ? 'Order is in, call the shop to change' : esc(LINE_STATUS[r.status] ?? r.status)}${r.status === 'not_ordered' ? ' — call the shop if you have questions' : ''}</span>`}
+          ${r.status === 'open' && editable ? '' : `<span class="account-line__status account-line__status--${esc(r.status)}">${r.status === 'open' ? (ask ? 'Call the shop to change' : 'Order is in, call the shop to change') : esc(LINE_STATUS[r.status] ?? r.status)}${r.status === 'not_ordered' ? ' — call the shop if you have questions' : ''}</span>`}
           ${editable
             ? `<div class="account-line__controls">
                 <label class="account-line__qty-label" for="pq-${r.id}">Qty<span class="visually-hidden"> of ${name}</span></label>
-                <input class="list-line__qty" id="pq-${r.id}" type="number" inputmode="numeric" min="1" max="${settings.max_copies_per_title}" value="${r.quantity}" data-qty="${r.id}">
+                <input class="list-line__qty" id="pq-${r.id}" type="number" inputmode="numeric" min="1" max="${maxCopiesOf(r, settings.max_copies_per_title)}" value="${r.quantity}" data-qty="${r.id}">
                 <button class="account-line__remove" type="button" data-remove="${r.id}" aria-label="Remove ${name}" title="Remove from my pull list"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg></button>
               </div>`
             : `<span class="account-line__qty">${r.quantity > 1 ? `${r.quantity} copies` : '1 copy'}</span>`}
@@ -768,7 +775,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
     const input = e.target.closest('[data-qty]');
     if (!input) return;
     const id = Number(input.dataset.qty);
-    const q = Math.min(Math.max(Math.round(Number(input.value)) || 1, 1), settings.max_copies_per_title);
+    const q = Math.min(Math.max(Math.round(Number(input.value)) || 1, 1), maxCopiesOf(data.find((r) => r.id === id), settings.max_copies_per_title));
     try {
       await pull.setQuantity(id, q);
       await reload([`[data-qty="${id}"]`]);
@@ -924,6 +931,27 @@ async function setupFollowing(sb, customerId, seenBefore) {
   // set_follow_quantity refuses more than the copy limit (every new issue would be over it).
   const maxCopies = (await getSettings().catch(() => null))?.max_copies_per_title ?? 100;
 
+  // "New issues: Ask in store" under a follow's kind. Put into the drawn list, so a quantity being typed isn't lost.
+  let notes = new Map(); // follow id → 'all' | 'some'
+  const showNotes = () => {
+    list.querySelectorAll('[data-follow-note]').forEach((el) => el.remove());
+    for (const btn of list.querySelectorAll('[data-unfollow]')) {
+      const text = followNote(notes.get(Number(btn.dataset.unfollow)));
+      if (text) btn.closest('li').querySelector('.card__meta').insertAdjacentHTML('afterend', `<span data-follow-note><br><span class="card__meta">${text}</span></span>`);
+    }
+  };
+  const followsNow = () => pull.getSubscriptions().map((f) => `${f.id}:${f.all_covers}`).join();
+  let notesFor = null; // the follows the notes were last asked for
+  const loadNotes = async () => {
+    const follows = followsNow();
+    if (signal.aborted || follows === notesFor) return;
+    notesFor = follows;
+    const found = follows ? await pull.followNotes() : new Map();
+    if (notesFor !== follows) return; // they changed meanwhile: the newer answer is on its way
+    notes = found;
+    showNotes();
+  };
+
   const renderFollows = () => {
     const subs = pull.getSubscriptions();
     // Keep keyboard focus on the same follow's control after the redraw (or the next one, if it was unfollowed).
@@ -947,10 +975,13 @@ async function setupFollowing(sb, customerId, seenBefore) {
       : `<p class="empty">You aren’t following anything yet.</p>`;
     const count = $('[data-follow-count]', root);
     if (count) count.textContent = followCount(subs);
+    showNotes();
     if (li) (($(keep, list) ?? near.map((id) => $(`[data-unfollow="${id}"]`, list)).find(Boolean)) ?? input)?.focus();
   };
   renderFollows();
   pull.onChange(renderFollows);
+  loadNotes();
+  pull.onChange(loadNotes);
   pull.onChange(() => lastResults && renderResults()); // an unfollow shows "Follow" again in the search results
 
   // Messages go above the results so the list of matches stays open while following several things.
@@ -989,7 +1020,7 @@ async function setupFollowing(sb, customerId, seenBefore) {
       const each = `${q} ${q === 1 ? 'copy' : 'copies'} of each issue`;
       note(
         `${each}. ${updated ? `${updated} ${updated === 1 ? 'title' : 'titles'} not ordered yet ${updated === 1 ? 'was' : 'were'} updated.` : 'Nothing else on your list needed changing.'}` +
-          (skipped ? ` ${skipped} ${skipped === 1 ? 'title is' : 'titles are'} over the copy limit and kept ${skipped === 1 ? 'its' : 'their'} old quantity.` : ''),
+          (skipped ? ` ${skipped} ${skipped === 1 ? 'title' : 'titles'} couldn’t be changed and kept ${skipped === 1 ? 'its' : 'their'} old quantity.` : ''),
       );
       loadOrders(sb, customerId, seenBefore);
     } catch (err) {
@@ -1017,6 +1048,7 @@ async function setupFollowing(sb, customerId, seenBefore) {
   const seriesRow = (r) => `<li><span class="follow-item">${r.cover_url ? `<img class="follow-thumb" src="${esc(thumbOf(r.cover_url))}" ${thumbFallback(r.cover_url)} alt="Cover of ${esc(r.label)}" loading="lazy">` : ''}<span><strong>${esc(r.label)}</strong><br><span class="card__meta">${r.issues ? `${r.issues} ${r.issues === 1 ? 'issue' : 'issues'}` : 'Ongoing series · new issues are added as they’re announced'}</span></span></span>
       <span class="follow-results__act">${pull.findSubscription('series', r.key)
         ? following(pull.findSubscription('series', r.key).all_covers ? 'Following All Covers' : 'Following')
+        : (r.order_state ?? 'order') !== 'order' ? askNote(r.label)
         : `<button class="btn btn--primary btn--small" type="button" data-fs="${esc(r.key)}">${btnIcon('follow')}Follow<span class="visually-hidden"> ${esc(r.label)}</span></button>
            <button class="btn btn--ghost btn--small" type="button" data-fs="${esc(r.key)}" data-covers="all">${btnIcon('covers')}<span class="visually-hidden">Follow </span>All Covers<span class="visually-hidden"> of ${esc(r.label)}</span></button>`}</span></li>`;
   // issues = 0: named only in cover text (a variant cover artist), so there are no books to follow.

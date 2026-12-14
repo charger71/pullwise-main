@@ -9,6 +9,7 @@ import { titleUrl, releaseIcs, releaseGoogleLink } from './ics.js';
 import { $, esc, badge, price, fmtDate, itemTitle, cover, CANCELED_BAR, cutoffPassed, shopToday, isPhone, focusBackOnClose, motionMs } from './site.js';
 import { prefersReducedMotion } from './util.js';
 import * as pull from './customer.js';
+import { orderable, asksInStore, askNote } from './order-state.js';
 import { buzzOnCross, haptic } from './app-device.js';
 import { enableReservations, seenItems, focLabel, reserveButton, variantsButton, followButton, creatorNames, collectorBadges, topBadge } from './components.js';
 
@@ -20,7 +21,7 @@ let alertOn = null; // the shown title: true/false once known whether the custom
 // "Tell me when it's in": in the app, signed in, for a title that can't be reserved and isn't on the shelf now (and
 // that the customer can't simply order a copy of instead).
 const APP = document.body.dataset.page === 'app';
-const canAlert = (item) => APP && pull.isSignedIn() && ['sold_out', 'backorder', 'coming_soon'].includes(item.status) && !canReorder(item);
+const canAlert = (item) => APP && orderable(item) && pull.isSignedIn() && ['sold_out', 'backorder', 'coming_soon'].includes(item.status) && !canReorder(item);
 const pushOff = () => !('Notification' in window) || Notification.permission !== 'granted';
 const alertHtml = (item) => {
   if (!canAlert(item) || alertOn == null) return '';
@@ -36,7 +37,7 @@ const REORDER_SLUGS = ['trades', 'omnibuses'];
 let reorderCats = null; // category id → slug for those, once loaded
 const UPCOMING = ['pre_order', 'coming_soon']; // not out yet
 const AVAILABILITY = 'Anything ordered after the pre-order depends on the publisher’s availability, so we can’t promise a copy.';
-const canReorder = (item) => Boolean(reorderCats?.get(item.category_id)) && !['pre_order', 'canceled'].includes(item.status);
+const canReorder = (item) => orderable(item) && Boolean(reorderCats?.get(item.category_id)) && !['pre_order', 'canceled'].includes(item.status);
 const reorderHtml = (item) => {
   const action = !pull.isSignedIn()
     ? `<a class="btn btn--primary" href="account.html">Sign In to Order a Copy</a>`
@@ -75,6 +76,7 @@ const paragraphs = (text) =>
 function details(item) {
   const open = item.status === 'pre_order' && !cutoffPassed(item);
   const canceled = item.status === 'canceled';
+  const ask = asksInStore(item); // the note stands in for the cutoff, the buttons and the notices below
   const people = creatorNames(item).slice(0, 10);
   const meta = [item.publisher, price(item.price), item.mature && 'Mature readers'].filter(Boolean);
   const when = item.release_date ? fmtDate(item.release_date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
@@ -87,10 +89,10 @@ function details(item) {
     ${item.series_key && item.issue_number ? `<p class="title-modal__series"><a href="${esc(seriesHref(item.series_key))}">See every issue of this series</a></p>` : ''}
     ${when && !canceled ? `<p class="title-modal__when"><strong>${item.release_date > shopToday() ? 'Out' : 'Released'}</strong> ${esc(when)}</p>` : ''}
     ${item.release_date > shopToday() && !canceled ? `<p class="title-modal__cal"><span>Add to calendar:</span> <a href="#" data-title-ics>Apple / .ics</a> <a href="${esc(releaseGoogleLink(item, shopName))}" target="_blank" rel="noopener">Google</a></p>` : ''}
-    ${UPCOMING.includes(item.status) ? focLabel(item) : ''}
-    ${open ? `<div class="card__foot">${reserveButton(item)}${variantsButton(item)}</div>${followButton(item)}` : ''}
+    ${ask ? askNote() : UPCOMING.includes(item.status) ? focLabel(item) : ''}
+    ${open && !ask ? `<div class="card__foot">${reserveButton(item)}${variantsButton(item)}</div>${followButton(item)}` : ''}
     ${alertHtml(item)}
-    ${canceled ? '<p class="notice">Canceled by the publisher. This title won’t be coming out.</p>' : canReorder(item) ? reorderHtml(item) : item.status === 'coming_soon' ? `<p class="notice">Missed the pre-order? Ask us and we’ll try to order a copy for you. ${AVAILABILITY}</p>` : !UPCOMING.includes(item.status) ? '<p class="notice">In-store titles can’t be held or reserved: first to pay gets it. Want a guaranteed copy of something upcoming? <a href="pre-orders.html">Pre-order it</a>.</p>' : ''}
+    ${canceled ? '<p class="notice">Canceled by the publisher. This title won’t be coming out.</p>' : ask ? '' : canReorder(item) ? reorderHtml(item) : item.status === 'coming_soon' ? `<p class="notice">Missed the pre-order? Ask us and we’ll try to order a copy for you. ${AVAILABILITY}</p>` : !UPCOMING.includes(item.status) ? '<p class="notice">In-store titles can’t be held or reserved: first to pay gets it. Want a guaranteed copy of something upcoming? <a href="pre-orders.html">Pre-order it</a>.</p>' : ''}
     ${item.description ? `<div class="title-modal__desc">${paragraphs(item.description)}</div>` : ''}
     ${people.length ? `<ul class="chips" aria-label="Creators">${people.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>` : ''}
     ${item.isbn ? `<p class="card__meta">ISBN ${esc(item.isbn)}</p>` : ''}

@@ -1,6 +1,6 @@
 // node worker/shop-page.test.js
 import assert from 'node:assert/strict';
-import { bodyLayoutAttrs, assetLinks, findShop, siteUrl, hasApp, hasLocations, appRedirect, appManifest, appSplash, configJs, fileOf, pageTitle, headTags, hero, sitemapXml, robotsTxt, seriesPreview, seriesPreviewTags } from './shop-page.js';
+import { bodyLayoutAttrs, assetLinks, findShop, siteUrl, hasApp, hasLocations, appRedirect, appManifest, appSplash, configJs, fileOf, pageTitle, headTags, hero, sitemapXml, robotsTxt, seriesPreview, seriesPreviewTags, readSeries } from './shop-page.js';
 
 const shops = [
   { id: 'a', domains: ['a-comics.com', 'www.a-comics.com'], supabaseUrl: 'https://aaa.supabase.co', anonKey: 'key-a', gaMeasurementId: 'G-1', app: true },
@@ -210,6 +210,31 @@ assert.equal(listed.description, "ABSOLUTE JUSTICE from DC at Pop's Comics. Foll
 assert.equal(listed.image, `https://abc.supabase.co/storage/v1/render/image/public/media/a.jpg?width=600&height=2500&resize=contain&quality=75`, 'main cover, resized');
 assert.equal(seriesPreview({ entry: { title: 'X', cover_url: 'https://cdn.test/series.jpg' }, items: [{ title: 'X', cover_url: `${SB}/a.jpg` }] }, pops).image, 'https://cdn.test/series.jpg', "the Series list's cover wins");
 assert.equal(seriesPreview({ entry: { title: 'X', cover_url: 'http://insecure.test/a.jpg' } }, pops).image, '', 'http pictures are left out');
+// A series the shop can't order: no invitation to follow it; one it doesn't show has no preview unless titles are listed.
+const example = { shop_name: 'Example Comics' };
+const asked = seriesPreview({ entry: { title: 'X', publisher: 'DC' }, items: [], state: 'ask' }, example);
+assert.equal(asked.description, "X from DC at Example Comics.");
+assert.equal(seriesPreview({ entry: { title: 'X' }, items: [], state: 'hide' }, example), null, 'hidden with nothing to show: as if not found');
+assert.equal(seriesPreview({ entry: null, items: [{ title: 'X' }], state: 'hide' }, example).description, "X at Example Comics.");
+assert.deepEqual(seriesPreview({ entry: { title: 'X' }, state: 'order' }, example), seriesPreview({ entry: { title: 'X' } }, example), 'no state counts as order');
+// What the preview reads: the state comes with the other two reads, and 'order' stands in when it can't be had.
+const seriesReads = (state) => {
+  const paths = [];
+  const get = async (path) => {
+    paths.push(path);
+    if (path.startsWith('series_catalog?')) return [{ title: 'X' }];
+    if (path.startsWith('items?')) return [{ title: 'X #1' }];
+    return state();
+  };
+  return { paths, get };
+};
+const read = seriesReads(() => 'ask');
+assert.deepEqual(await readSeries(read.get, 'x & y'), { entry: { title: 'X' }, items: [{ title: 'X #1' }], state: 'ask' });
+assert.equal(read.paths.length, 3);
+assert.ok(read.paths.includes('rpc/series_order_state?p_key=x%20%26%20y'), 'asked by key, escaped');
+assert.equal((await readSeries(seriesReads(() => { throw new Error('404'); }).get, 'x')).state, 'order', 'the function is missing or slow');
+assert.equal((await readSeries(seriesReads(() => null).get, 'x')).state, 'order');
+await assert.rejects(readSeries(async (path) => { if (path.startsWith('items?')) throw new Error('down'); return []; }, 'x'), /down/, 'the other reads still fail as before');
 const seriesTags = seriesPreviewTags({ title: 'A "quoted" <name>', description: 'd', image: 'https://cdn.test/c.jpg' }, 'https://pops.test/series.html?s=a');
 assert.ok(seriesTags.includes('<meta property="og:title" content="A &quot;quoted&quot; &lt;name&gt;">'), 'escaped');
 assert.ok(seriesTags.includes('<meta property="og:image" content="https://cdn.test/c.jpg">'));

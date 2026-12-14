@@ -2,10 +2,11 @@
 // that goes on the pull list first (cover, title, order-by and FOC dates) and the other open issues that come with it.
 import { esc } from './util.js';
 import { seriesFollowPreview } from './customer.js';
-import { seriesFollowFacts, alsoText, NEVER_ADDED } from './series-follow.js';
+import { seriesFollowFacts, alsoText, askText, NEVER_ADDED } from './series-follow.js';
 
 function issueHtml(f) {
   if (!f.loaded) return '<p class="follow-confirm__empty">New issues will be added to your pull list automatically.</p>';
+  if (!f.next && f.ask) return '<p class="follow-confirm__empty">This shop doesn’t order the open issues online: ask in store. Any later issue it can order goes on your pull list.</p>';
   if (!f.next) return '<p class="follow-confirm__empty">No issue is open for ordering right now. The next one goes on your pull list as soon as the shop lists it.</p>';
   const n = f.next;
   const pic = n.thumbUrl
@@ -21,7 +22,8 @@ function issueHtml(f) {
         ${n.orderBy ? `<p class="follow-confirm__date">Order by <strong>${esc(n.orderBy)}</strong></p><p class="follow-confirm__foc">FOC ${esc(n.foc)}</p>` : '<p class="follow-confirm__foc">Order cutoff not set yet</p>'}
       </div>
     </div>
-    ${also ? `<p class="follow-confirm__also"><strong>Also added:</strong> ${esc(also)}</p>` : ''}`;
+    ${also ? `<p class="follow-confirm__also"><strong>Also added:</strong> ${esc(also)}</p>` : ''}
+    ${f.ask ? `<p class="follow-confirm__also">${askText(f)}</p>` : ''}`;
 }
 
 /** Ask before following a series. Resolves true to go ahead, false if the customer cancels. */

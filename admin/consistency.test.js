@@ -365,6 +365,17 @@ check('every admin screen has a How this works under its title', () => {
   assert.equal(missing.length, 0, `No How this works under the title: ${missing.join(', ')}`);
 });
 
+// Every staff Add asks before adding a title the shop can't order, which it can only do when the item carries order_state.
+check('the queries behind a staff Add select order_state', () => {
+  const lists = [
+    ['customers.js', sections['customers.js'].match(/const ITEM_FIELDS = '([^']*)'/)?.[1], 'ITEM_FIELDS'],
+    ['reservations.js', sections['reservations.js'].match(/const REORDER_ITEM = `([^`]*)`/)?.[1], 'REORDER_ITEM'],
+    ['titles.js', sections['titles.js'].match(/select\('([^']*)'\)\.eq\('id', itemId\)/)?.[1], 'the Who Ordered item query'],
+  ];
+  const bad = lists.filter(([, cols]) => !cols || !cols.split(',').includes('order_state')).map(([f, , what]) => `${f}: ${what} must select order_state (staff's Add asks about a title the shop can't order only when the item has it)`);
+  assert.equal(bad.length, 0, bad.join('\n'));
+});
+
 if (failures) {
   console.error(`\n${failures} admin consistency check${failures === 1 ? '' : 's'} failed`);
   process.exit(1);

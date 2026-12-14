@@ -11,6 +11,7 @@ import { confirmSeriesFollow } from './follow-confirm.js';
 import { followHref, seriesHref, nameFromKey } from './follow-link.js';
 import { followName } from './series-follow.js';
 import { nudge } from './push-nudge.js';
+import { asksInStore, askNote } from './order-state.js';
 import { haptic } from './app-device.js';
 
 export function focLabel(item) {
@@ -200,9 +201,10 @@ const listTags = (item) =>
 export function itemCard(item, { reservable = false, level = 3, followSeries = false } = {}) {
   seenItems.set(item.id, item);
   const meta = [item.publisher, item.release_date && item.status !== 'canceled' && `Out ${fmtDate(item.release_date)}`, price(item.price), item.mature && 'Mature readers'].filter(Boolean);
+  const ask = asksInStore(item); // the note takes the place of the cutoff and the buttons
   const open = reservable && item.status === 'pre_order' && !cutoffPassed(item);
   // The buttons: under the text on a grid card, at the right of a list row (.card__actions in site.css).
-  const actions = open ? `<div class="card__foot">${reserveButton(item)}${variantsButton(item)}</div>${followButton(item)}` : followSeries ? seriesFollowLink(item) : '';
+  const actions = ask ? askNote(itemTitle(item)) : open ? `<div class="card__foot">${reserveButton(item)}${variantsButton(item)}</div>${followButton(item)}` : followSeries ? seriesFollowLink(item) : '';
   return `
     <article class="card">
       <div class="card__media${item.top10 ? ' has-top-badge' : ''}">
@@ -217,7 +219,7 @@ export function itemCard(item, { reservable = false, level = 3, followSeries = f
           <h${level} class="card__title"><button class="card__title-open" type="button" data-title-open="${item.id}">${esc(itemTitle(item))}<span class="visually-hidden"> (details)</span></button></h${level}>
           ${item.variant ? `<p class="card__variant">${esc(item.variant)}</p>` : ''}
           <p class="card__meta">${meta.map(esc).join(' · ')}</p>
-          ${reservable && item.status !== 'canceled' ? focLabel(item) : ''}
+          ${reservable && !ask && item.status !== 'canceled' ? focLabel(item) : ''}
         </div>
         ${actions ? `<div class="card__actions">${actions}</div>` : ''}
       </div>
@@ -228,11 +230,13 @@ export function itemCard(item, { reservable = false, level = 3, followSeries = f
 /**
  * Follow a series: "+ Follow this series" and "+ Follow all covers", "✓ Following" once followed, or a sign-in link
  * that comes back to follow it (js/follow-link.js). Wired by enableSeriesFollow; `label` is for screen readers.
+ * `state` is the series' order state: one the shop can't order shows the Ask in store note, unless they follow it already.
  */
-export function seriesFollowActions(key, label) {
-  if (!pull.isSignedIn()) return `<a class="follow-open" href="${esc(followHref(key))}">+ Sign In to Follow<span class="visually-hidden"> ${esc(label)}</span></a>`;
+export function seriesFollowActions(key, label, state = 'order') {
   const sub = pull.findSubscription('series', key);
   if (sub) return `<span class="follow-open follow-open--on">✓ Following This Series${sub.all_covers ? ' · All Covers' : ''}</span>`;
+  if (state !== 'order') return askNote(label);
+  if (!pull.isSignedIn()) return `<a class="follow-open" href="${esc(followHref(key))}">+ Sign In to Follow<span class="visually-hidden"> ${esc(label)}</span></a>`;
   return `<button class="follow-open" type="button" data-follow="${esc(key)}">+ Follow<span class="follow-open__more"> This Series</span><span class="visually-hidden"> ${esc(label)}</span></button>
     <button class="follow-open" type="button" data-follow="${esc(key)}" data-covers="all">+ Follow All Covers<span class="visually-hidden"> of ${esc(label)}</span></button>`;
 }
@@ -245,7 +249,7 @@ export function seriesCards(rows) {
         <div class="card__body">
           <h3 class="card__title"><a class="card__title-open" href="${esc(seriesHref(r.key))}">${esc(r.label)}</a></h3>
           <p class="card__meta">${r.issues ? `Series · ${r.issues} ${r.issues === 1 ? 'issue' : 'issues'} listed` : 'Ongoing series · new issues are added as they’re announced'}</p>
-          ${seriesFollowActions(r.key, r.label)}
+          ${seriesFollowActions(r.key, r.label, r.order_state)}
           <p class="card__meta" role="status" data-msg></p>
         </div></article>`,
     )

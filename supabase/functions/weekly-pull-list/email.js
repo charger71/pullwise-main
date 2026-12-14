@@ -61,10 +61,12 @@ export const dayLabel = (iso, opts = { weekday: 'short', month: 'short', day: 'n
 const titleOf = (item) => [item.title, item.issue_number && `#${item.issue_number}`].filter(Boolean).join(' ');
 
 const SOURCE_NOTE = { variant: 'all covers', series: 'from a series you follow', artist: 'from an artist you follow' };
+// Joined mid-line with the other notes, so it starts lower case (js/order-state.js has the site's wording).
+const ASK_NOTE = 'ask in store: we don’t order this online';
 
 /**
  * Sort a customer's active lines into the email's sections.
- * `lines`: [{ id, quantity, status, arrived_on, source, created_at, delayed_from, item: { title, issue_number, variant, release_date, foc_date, price, cover_url } }]
+ * `lines`: [{ id, quantity, status, arrived_on, source, created_at, delayed_from, item: { title, issue_number, variant, release_date, foc_date, price, cover_url, order_state } }]
  * delayed_from: the release date the customer was last told, on a line whose title has since moved later; the caller
  * passes it only for delays to tell about now (index.ts tellDelayed). Each such entry gets `delayedFrom` and its `id`.
  * closeDay: the day reservations close (settings reservations_close_day, 0 = Sunday … 6 = Saturday).
@@ -85,7 +87,8 @@ export function sections(lines, { today, holdDays = 30, follows = [], closeDay =
       quantity: l.quantity,
       price: l.item.price,
       out: l.item.release_date,
-      note: SOURCE_NOTE[l.source] ?? null,
+      // Only a line not ordered yet says it: copies on order or ready for pickup never do. A missing order_state counts as 'order'.
+      note: [SOURCE_NOTE[l.source], l.status === 'open' && ['ask', 'hide'].includes(l.item.order_state) && ASK_NOTE].filter(Boolean).join(' · ') || null,
       cover: l.item.cover_url ?? null,
       coverThumb: l.item.cover_thumb_url ?? null,
       isNew: ['series', 'artist', 'variant', 'staff'].includes(l.source) && String(l.created_at ?? '').slice(0, 10) >= weekAgo,
