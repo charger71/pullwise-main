@@ -37,6 +37,14 @@ runs:
         supabase link --project-ref "$REF"
         echo "::group::Migrations for $SHOP"
         supabase db push --linked --include-seed --yes
+        if [ -z "$CATALOG_URL" ]; then
+          # This is the master catalog: only it may change the distributor defaults (catalog_defaults migration).
+          # Through the Management API query endpoint, as tools/order-rule.mjs runs SQL; the body is not printed.
+          curl -sS -f -o /dev/null -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"query":"select public.mark_catalog();"}'
+          echo "Marked the master catalog"
+        fi
         echo "::endgroup::"
         echo "::group::Edge Functions for $SHOP"
         supabase functions deploy --project-ref "$REF" --use-api
