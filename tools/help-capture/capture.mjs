@@ -28,7 +28,7 @@ const MEDIA = join(ROOT, 'admin', 'help', 'media');
 
 /** Database functions the admin calls only to read. Anything else (and every insert, update or delete) is stopped. */
 export const READ_RPCS = new Set([
-  'is_owner', 'staff_health', 'staff_list', 'staff_pickup_summary', 'staff_order_rows', 'staff_order_cutoffs', 'staff_past_cutoffs',
+  'admin_startup', 'is_owner', 'staff_health', 'staff_list', 'staff_pickup_summary', 'staff_order_rows', 'staff_order_cutoffs', 'staff_past_cutoffs',
   'staff_line_summary', 'staff_item_week_counts', 'staff_over_cap_lines', 'staff_waiting_accounts', 'staff_waiting_guest_orders',
   'staff_list_series', 'staff_list_artists', 'staff_series_catalog_count', 'staff_artist_titles', 'staff_import_find_series',
   'series_follow_preview', 'unfollow_preview', 'search_series', 'search_artists', 'top_reserved_items', 'rank_by_pulls',
