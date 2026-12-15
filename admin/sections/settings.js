@@ -1,10 +1,11 @@
 // Shop settings: everything customer pages read from the settings row — name,
 // contact, hours, socials, map, logo, colors and fonts, and the reservation rules — plus the pickup and new-account
-// rules (trust_settings, staff-only, so not on the public settings row). The Distributors tab is settings-distributors.js.
+// rules (trust_settings, staff-only, so not on the public settings row). The Distributors tab is settings-distributors.js, or
+// catalog-defaults.js in the master catalog.
 
 import { SOCIAL_ICONS } from '../../js/social-icons.js';
 import { tiersFrom } from '../../js/discount.js';
-import { SUPABASE_URL, APP_ENABLED } from '../../js/config.js';
+import { SUPABASE_URL, APP_ENABLED, IS_CATALOG } from '../../js/config.js';
 import { putMedia } from '../../js/media-store.js';
 import { contrast, colorVars, FONT_LIBRARY, FONT_SLOTS, SPACING, SIZES, letterSpacing, sizeScale, fontScale, isFontUpload } from '../../js/theme-vars.js';
 import { $, $$, esc, must, toast, setStatus, settingsField, formReaders, solidIcon, friendlyError, setupTabs, fmtTime, fmtDateTime, uid, db, slugify, switchHtml, hintSlot } from '../lib.js';
@@ -12,6 +13,7 @@ import { imageField } from '../images.js';
 import { capField, trustRowFrom, settingChange, DAY_FIELDS } from '../trust.js';
 import { holidayEditor } from '../holiday-hours.js';
 import { mountDistributors, changeWaiting } from './settings-distributors.js';
+import { mountCatalogDefaults } from './catalog-defaults.js';
 import { LAYOUTS, layoutOf } from '../../js/layouts.js';
 import { setShopCloseDay, knownCloseDay, knownCloseTime } from '../../js/dates.js';
 
@@ -205,13 +207,15 @@ export async function mount(el, { sb }) {
     form.hidden = tab === 'distributors'; // and Save Settings with it
     if (tab !== 'distributors' || distributorsOpened) return;
     distributorsOpened = true;
-    mountDistributors($('[data-tabpane="distributors"]', el), { sb });
+    (IS_CATALOG ? mountCatalogDefaults : mountDistributors)($('[data-tabpane="distributors"]', el), { sb });
   }, {
     shop: 'The shop’s name, contact details, address, opening and holiday hours and map, as customers see them on the website. The Admin Notice at the top is for staff only. Press Save settings when you’re done; it saves every tab except Distributors, which saves each change as you make it.',
     look: 'The logo, colors and fonts of the website. Text colors are checked so they stay readable. Press Save settings when you’re done.',
     online: 'Links to the shop’s social media, Google Analytics, live chat and any extra code for the footer. Press Save settings when you’re done.',
     stock: 'How pre-orders and stock work for customers, and the discount pull list customers get. Press Save settings when you’re done.',
-    distributors: 'Which distributors the shop orders from, what customers see for titles from the others, and where each publisher’s books come from. Each change saves as soon as you make it; a menu changed with the keyboard saves when you press Enter or leave it.',
+    distributors: IS_CATALOG
+      ? 'The defaults every shop follows unless its owner changed that setting. Changes wait until you check their reach and apply them.'
+      : 'Which distributors the shop orders from, what customers see for titles from the others, and where each publisher’s books come from. Each change saves as soon as you make it; a menu changed with the keyboard saves when you press Enter or leave it.',
     trust: 'Keeps the shop from ordering books for customers who don’t pick up, and for fake accounts. Customers never see any of this. Press Save settings when you’re done.',
   });
   setupTrustPane(form);

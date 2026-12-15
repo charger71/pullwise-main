@@ -1549,6 +1549,14 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
 /* Saving…, Saved: in view however far down the changed control is. */
 .dist-status { position: sticky; bottom: 0; z-index: var(--z-sticky); margin: 0; padding: var(--sp-12) 0; background: var(--paper); }
 .dist-status:empty { padding: 0; }
+/* The master catalog's tab: changes that wait for Apply, and what they would do in each shop. */
+.draft-bar { margin-top: var(--sp-24); padding: var(--sp-14) var(--sp-16); border: var(--border); border-radius: var(--radius); background: var(--head-bg); }
+.draft-bar > p { margin: 0 0 var(--sp-8); }
+.draft-bar__count { font-weight: 700; }
+.draft-bar__changes { margin: 0 0 var(--sp-12); padding-left: var(--sp-20); overflow-wrap: anywhere; }
+.draft-bar .admin-actions { flex-wrap: wrap; gap: var(--sp-8); }
+.draft-bar .admin-table-wrap { margin-bottom: var(--sp-12); background: var(--surface); }
+.draft-bar > .reach-total { font-weight: 700; margin-bottom: var(--sp-4); }
 
 /* ---------- Content sections on phones (Media, Pages, News, FAQ, Surveys, QR Codes, Series) ----------
    Mostly the shared pieces: `cards` lists, `form-grid--pairs`, `sticky-actions`, `hintFold`. What is here is what those

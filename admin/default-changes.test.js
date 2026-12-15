@@ -1,6 +1,7 @@
 // node admin/default-changes.test.js
 import assert from 'node:assert/strict';
-import { defaultChanges, noteText, reachState, reachRow } from './default-changes.js';
+import { changeText } from './distributors.js';
+import { activeRanks, changeAudit, defaultChanges, noteText, reachState, reachRow, reachTotal, withPublisher } from './default-changes.js';
 
 const base = { ranks: { prh: 1, lunar: 2 }, publishers: { 'dc:issues': 'lunar', 'dc:trades': null } };
 
@@ -81,3 +82,31 @@ assert.deepEqual(reachRow({ ...shop, rule_on: false }), {
   name: 'Shop', rule: 'Off', follows: 'Rule off: nothing moves now; follows the new default when switched on.',
   titles: '', customers: '', copies: '' });
 assert.equal(reachRow({ ...shop, ok: false, error: 'timeout' }).follows, "Couldn't check");
+
+// activeRanks: the places in use are handed out again in the new order, so a closed distributor's place isn't disturbed.
+assert.deepEqual(activeRanks(['prh', 'lunar'], { prh: 1, closed: 2, lunar: 3 }), { prh: 1, lunar: 3 });
+assert.deepEqual(activeRanks(['lunar', 'prh'], { prh: 1, closed: 2, lunar: 3 }), { lunar: 1, prh: 3 });
+// One without a place, or two sharing one, can't be saved as they are: numbered from 1.
+assert.deepEqual(activeRanks(['prh', 'lunar'], { prh: 4, lunar: null }), { prh: 1, lunar: 2 });
+assert.deepEqual(activeRanks(['prh', 'lunar'], { prh: 2, lunar: 2 }), { prh: 1, lunar: 2 });
+
+// withPublisher: sets the formats named, leaves the rest, and changes nothing it was given.
+const pubs = { 'dc:issues': 'lunar', 'dc:trades': null };
+assert.deepEqual(withPublisher(pubs, 'dc', { trades: 'prh' }), { 'dc:issues': 'lunar', 'dc:trades': 'prh' });
+assert.deepEqual(withPublisher(pubs, 'dc', { issues: null, trades: null }), { 'dc:issues': null, 'dc:trades': null });
+assert.deepEqual(pubs, { 'dc:issues': 'lunar', 'dc:trades': null });
+
+// changeAudit: a waiting change reads as the history will read once it is applied.
+const names = [{ key: 'prh', name: 'PRH' }, { key: 'lunar', name: 'Lunar' }];
+const says = (c) => changeText(changeAudit(c, [{ key: 'dc', name: 'DC' }]), names);
+assert.deepEqual(says({ what: 'order', from: ['prh', 'lunar'], to: ['lunar', 'prh'] }), ['Order: PRH, Lunar → Lunar, PRH']);
+assert.deepEqual(says({ what: 'issues', publisher: 'dc', from: 'lunar', to: null }), ['DC issues: Lunar → First in the list']);
+assert.deepEqual(says({ what: 'trades', publisher: 'dc', from: null, to: 'prh' }), ['DC trades: Same as issues → PRH']);
+assert.deepEqual(says({ what: 'issues', publisher: 'gone', from: null, to: 'prh' }), ['gone issues: First in the list → PRH']);
+
+// reachTotal: adds up the shops where something moves; one with the rule off, or not checked, adds nothing.
+assert.equal(
+  reachTotal([shop, { ...shop, titles: 1, customers: 0, copies: 0 }, { ...shop, rule_on: false, titles: 50 }, { name: 'Gone', ok: false }]),
+  "Total: 5 titles move, 2 customers, 7 copies. 2 of 4 shops follow this. 1 shop couldn't be checked.",
+);
+assert.equal(reachTotal([{ ...shop, titles: 1, customers: 1, copies: 1 }]), 'Total: 1 title moves, 1 customer, 1 copy. 1 of 1 shop follows this.');

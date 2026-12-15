@@ -86,3 +86,43 @@ export function reachRow(shop) {
     copies: shop.copies ?? 0,
   };
 }
+
+/** The shops whose reach couldn't be worked out: Apply asks first when there are any. */
+export const uncheckedShops = (shops) => (shops ?? []).filter((s) => !s.ok).length;
+
+/** The line under the reach table: what the change does in all shops together. */
+export function reachTotal(shops) {
+  const n = (v, one, many) => `${v.toLocaleString('en-US')} ${v === 1 ? one : many}`;
+  const counted = shops.filter((s) => s.ok && s.rule_on);
+  const sum = (key) => counted.reduce((total, s) => total + (s[key] ?? 0), 0);
+  const follow = counted.filter((s) => s.reached?.length).length;
+  const unchecked = uncheckedShops(shops);
+  return [
+    `Total: ${n(sum('titles'), 'title moves', 'titles move')}, ${n(sum('customers'), 'customer', 'customers')}, ${n(sum('copies'), 'copy', 'copies')}.`,
+    `${follow} of ${n(shops.length, 'shop', 'shops')} ${follow === 1 ? 'follows' : 'follow'} this.`,
+    unchecked && `${n(unchecked, 'shop', 'shops')} couldn't be checked.`,
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * The ranks to save for the active distributors, `keys` first choice first. They share out the places they have now, so a
+ * closed distributor between them keeps its own and an edit elsewhere never looks like a new order.
+ */
+export function activeRanks(keys, ranks) {
+  const places = keys.map((key) => ranks[key]).sort((a, b) => a - b);
+  const usable = places.every((p) => Number.isInteger(p) && p > 0) && new Set(places).size === keys.length;
+  return Object.fromEntries(keys.map((key, i) => [key, usable ? places[i] : i + 1]));
+}
+
+/** The publishers part of the defaults with one publisher's choices changed: { issues: 'prh' }, null for no default. */
+export const withPublisher = (publishers, key, choices) => ({
+  ...publishers,
+  ...Object.fromEntries(Object.entries(choices).map(([format, distributor]) => [`${key}:${format}`, distributor])),
+});
+
+/** One change as apply_default_draft() will write it to the history (staff_audit), so changeText() words both the same. */
+export function changeAudit(change, publishers) {
+  if (change.what === 'order') return { summary: [{ key: 'order', label: 'Order', changed: { rank: { from: change.from.join(','), to: change.to.join(',') } } }] };
+  const none = change.what === 'issues' ? 'ranked' : 'issues';
+  return { summary: [{ key: change.publisher, label: pubName(publishers, change.publisher), changed: { [change.what]: { from: change.from ?? none, to: change.to ?? none } } }] };
+}

@@ -47,6 +47,21 @@ const RPC_DATA = {
     publishers: [{ key: 'dc', name: 'DC', spellings: ['DC', 'DC Black Label'], issues: { choice: 'lunar', default: 'lunar', set: false }, trades: { choice: 'prh', default: 'lunar', set: true } }],
     last: { at: '2026-12-01T15:00:00Z', by: 'Test Owner' },
   },
+  // The same tab in the master catalog: two changes wait, and their reach is in but for one shop.
+  catalog_defaults: {
+    distributors: [
+      { key: 'prh', name: 'PRH', status: 'active', titles: 4812, default_rank: 1 },
+      { key: 'lunar', name: 'Lunar', status: 'active', titles: 3290, default_rank: 2 },
+      { key: 'simon', name: 'Simon & Schuster', status: 'coming_soon', titles: 0, default_rank: null },
+    ],
+    defaults: { ranks: { prh: 1, lunar: 2 }, publishers: { 'dc:issues': 'lunar' } },
+    draft: { version: 2, target: { ranks: { prh: 2, lunar: 1 }, publishers: { 'dc:issues': 'lunar', 'dc:trades': 'prh' } }, by: 'Test Owner', at: new Date().toISOString(), stale: false },
+    reach: {
+      version: 2, at: new Date().toISOString(), started_at: new Date(Date.now() - 60000).toISOString(),
+      shops: [{ name: 'Test Shop', ok: true, rule_on: true, reached: [{ what: 'order' }], titles: 412, customers: 23, copies: 61 }, { name: 'Other Shop', ok: false, error: 'timeout' }],
+    },
+    last: { at: '2026-12-01T15:00:00Z', by: 'Test Owner' },
+  },
   distributor_publishers: [{ key: 'dc', name: 'DC', titles: 900 }, { key: 'image', name: 'Image Comics', titles: 400 }],
   distributor_off_preview: { titles: 4812, also: [], also_total: 0, only: 4812, customers: 23, copies: 61, store_copies: 12, last_one: true },
   // Ordering → Can't Order: Lunar is off, so these two can't be ordered.
@@ -134,6 +149,20 @@ const OPEN_MORE = {
     stage.hidden = true;
     if (!dialog) throw new Error('turning a distributor off did not ask first');
     dialog.close();
+    // The master catalog's version of the tab, and the question before applying with a shop unchecked
+    const pane = document.createElement('div');
+    el.append(pane);
+    const { mountCatalogDefaults } = await import('./sections/catalog-defaults.js');
+    mountCatalogDefaults(pane, { sb: stubClient() });
+    await new Promise((r) => setTimeout(r, 200));
+    const waiting = pane.querySelectorAll('.draft-bar__changes li').length;
+    if (waiting !== 2) throw new Error(`the catalog's defaults show ${waiting} changes waiting, not 2`);
+    stage.hidden = false;
+    pane.querySelector('[data-ctl="apply"]').click();
+    const ask = document.querySelector('dialog[open]');
+    stage.hidden = true;
+    if (!ask) throw new Error('applying with a shop unchecked did not ask first');
+    ask.close();
   },
 };
 
