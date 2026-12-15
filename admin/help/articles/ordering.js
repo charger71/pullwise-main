@@ -32,7 +32,7 @@ A title can also be **released** (back to the shelf, for example after the hold 
 
 ## Can't Order
 
-When your shop has distributor choices turned on (**Shop Settings → Distributors**), **Ordering → Can't Order** lists the titles customers reserved that no distributor you order from carries. The number on the tab is how many titles. These titles aren't on Store Order or Place Order, and their copies aren't in the totals there.
+When your shop has distributor choices turned on (**Shop Settings → Distributors**), **Ordering → Can't Order** lists reservations you can't order now: titles no distributor you order from carries, titles that have to stay with a distributor you turned off because copies were already on order from it, and open re-orders of any title you can't order, even one already sent. The number on the tab is how many titles. Their copies aren't in the totals on Store Order or Place Order. Copies already sent stay on Place Order until they arrive.
 
 ![Ordering → Can't Order](cant-order)
 
