@@ -100,6 +100,15 @@ begin
      and not has_table_privilege('authenticated', 'public.default_changes', 'insert'), 'everyone reads default changes, nobody writes them';
 end $$;
 
+-- A backup never brings back the marker or the draft (backup_meta() and the restore both ask _restorable).
+do $$
+begin
+  assert not public._restorable('catalog_marker') and not public._restorable('default_draft'), 'the marker and the draft are not restorable';
+  assert public._restorable('default_changes') and public._restorable('items') and not public._restorable('catalog_sync_state'),
+    'the rest as before';
+  assert not has_function_privilege('authenticated', 'public._restorable(text)', 'execute'), '_restorable stays internal';
+end $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Reading
 -- ---------------------------------------------------------------------------------------------------------------------

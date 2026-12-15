@@ -413,3 +413,16 @@ end;
 $$;
 revoke execute on function public.apply_default_draft(int, boolean) from public, anon;
 grant execute on function public.apply_default_draft(int, boolean) to authenticated;
+
+-- A backup never brings these back: the marker would make a shop the catalog, and an old draft means nothing. _restorable as in
+-- 20270409000000_restore_resyncs_catalog.sql, plus catalog_marker and default_draft.
+create or replace function public._restorable(p_table text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select p_table = 'auth_users' or exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relname = p_table
+      and c.relname not in ('staff', 'restore_stage', 'staff_audit', 'job_log', 'catalog_sync_state', 'catalog_marker', 'default_draft'));
+$$;
+revoke execute on function public._restorable(text) from public, anon, authenticated;
