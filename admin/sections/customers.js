@@ -12,7 +12,7 @@ import { todayIn, stampIn, holdUntil as holdDate, cutoffPassed } from '../../js/
 import { seriesFollowFacts, alsoText, staffAskText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
 import { adminHash } from '../route.js';
 import { seenMessageId, seenTag } from './chat.js';
-import { followedSeries, discountFor, tiersFrom, totals } from '../../js/discount.js';
+import { followedSeries, discountFor, tiersFrom, totals, askTotalsNote } from '../../js/discount.js';
 import { confirmUnorderable, UNORDERABLE_NOTE } from '../unorderable.js';
 import { orderable } from '../../js/order-state.js';
 import { dollars, ageLabel, ACCOUNT_STATE, CADENCE_OPTIONS, standingChange, standingActions } from '../trust.js';
@@ -996,7 +996,7 @@ function discountTotals(lines, disc) {
   return `<dl class="cust-totals"><dt>Subtotal (cover price)</dt><dd>${money(subtotal)}</dd>
     ${disc.on && disc.pct ? `<dt>Pull list discount (${disc.pct}%)</dt><dd>−${money(discount)}</dd>` : ''}
     <dt><strong>Estimated total</strong></dt><dd><strong>${money(total)}</strong></dd></dl>
-    <p class="card__meta">Active titles only; tax not included${unpriced ? `; ${unpriced} without a price not counted` : ''}.</p>`;
+    <p class="card__meta">Active titles only; tax not included${unpriced ? `; ${unpriced} without a price not counted` : ''}.${askTotalsNote(lines) && ` ${askTotalsNote(lines)}`}</p>`;
 }
 
 /** Open titles a series/artist follow added in the last week (the hourly sweep, or when the follow was made). */
@@ -1578,7 +1578,7 @@ async function exportCustomersPdf(btn) {
     for (let from = 0; ; from += 1000) {
       const { data, error } = await sb
         .from('reservations')
-        .select('quantity,status,arrived_on,item:items(title,issue_number,variant,publisher,price,series_key,foc_date,release_date),order:reservation_orders!inner(customer_id,customer:customers(first_name,last_name,email,phone))')
+        .select('quantity,status,arrived_on,item:items(title,issue_number,variant,publisher,price,series_key,foc_date,release_date,order_state),order:reservation_orders!inner(customer_id,customer:customers(first_name,last_name,email,phone))')
         .not('order.customer_id', 'is', null)
         .in('status', ['open', 'ordered', 'reordered', 'arrived'])
         .order('id')

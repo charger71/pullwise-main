@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { discountFor, followedSeries, totals, tiersFrom, DEFAULT_TIERS, askLine } from './discount.js';
+import { discountFor, followedSeries, totals, tiersFrom, DEFAULT_TIERS, askLine, askTotalsNote } from './discount.js';
 
 assert.deepEqual(discountFor(0), { pct: 0, next: { pct: 10, more: 1 } });
 assert.deepEqual(discountFor(1), { pct: 10, next: { pct: 15, more: 15 } });
@@ -26,6 +26,10 @@ assert.equal(askLine(st('open', 'order')), false);
 assert.equal(askLine(st('open', undefined)), false);
 assert.equal(askLine(st('ordered', 'ask')), false);
 assert.equal(askLine({ status: 'open', quantity: 1, item: null }), false);
+// The sentence every estimated total adds (My Pull List, Admin → Customers, the printed list), only when a line is left out.
+assert.equal(askTotalsNote([st('open', 'order'), st('open', 'ask')]), 'Ask in store titles aren’t counted.');
+assert.equal(askTotalsNote([st('open', 'order'), st('ordered', 'ask'), st('arrived', 'hide')]), '');
+assert.equal(askTotalsNote([]), '');
 
 // tiers come from settings; off or custom
 assert.deepEqual(tiersFrom({}), DEFAULT_TIERS, 'no column → defaults');
