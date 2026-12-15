@@ -553,6 +553,12 @@ export async function showTitleInfo(ctx, id) {
   return titleInfo(null, id);
 }
 
+/** Who Ordered opened from another screen (Ordering → Can’t Order): the same dialog. */
+export function showWhoOrdered(ctx, itemId) {
+  sb = ctx.sb;
+  return whoOrdered(itemId);
+}
+
 /** Everything about one title at a glance (read-only), with Edit and Who ordered. Opened by clicking its name in the list. */
 async function titleInfo(listEl, id) {
   const d = openDialog('Title Info', '<p class="admin-hint" aria-busy="true">Loading…</p>', { wide: true });

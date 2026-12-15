@@ -49,6 +49,11 @@ const RPC_DATA = {
   },
   distributor_publishers: [{ key: 'dc', name: 'DC', titles: 900 }, { key: 'image', name: 'Image Comics', titles: 400 }],
   distributor_off_preview: { titles: 4812, also: [], also_total: 0, only: 4812, customers: 23, copies: 61, store_copies: 12, last_one: true },
+  // Ordering → Can't Order: Lunar is off, so these two can't be ordered.
+  staff_cant_order: [
+    { item_id: 11, title: 'Starfall Rangers', issue_number: '4', variant: 'Cover A', publisher: 'Test Pub', release_date: '2027-01-14', foc_date: '2026-12-20', distributor: 'lunar', customers: 6, copies: 7, line_ids: [101, 102, 103, 104, 105, 106] },
+    { item_id: 12, title: 'Grave Garden Vol. 2', issue_number: null, variant: null, publisher: 'Test Pub', release_date: '2027-02-04', foc_date: null, distributor: 'lunar', customers: 2, copies: 2, line_ids: [107, 108] },
+  ],
   is_owner: true,
   push_news_reach: 143,
   staff_list: [OWNER],
@@ -108,6 +113,13 @@ const stubClient = () => ({
 
 /** More to open on a screen than what it starts with. */
 const OPEN_MORE = {
+  // Ordering's Can't Order tab, with its two titles
+  reservations: async (el) => {
+    el.querySelector('[data-view="cantorder"]').click();
+    await new Promise((r) => setTimeout(r, 200));
+    const rows = el.querySelectorAll('[data-cant] tbody tr').length;
+    if (rows !== 2) throw new Error(`Can't Order shows ${rows} titles, not 2`);
+  },
   // Its Distributors tab, and the dialog for turning one off
   settings: async (el) => {
     el.querySelector('[data-tab="distributors"]').click();

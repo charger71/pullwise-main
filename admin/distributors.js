@@ -173,3 +173,45 @@ export const menuChange = ({ value, saved, picked }) => (value === saved ? 'drop
 
 /** What a key does to a change that waits: Enter saves it, Escape puts it back. Keys in an open menu are the menu's own. */
 export const menuKey = (key, { held, open }) => (held && !open && { Enter: 'save', Escape: 'drop' }[key]) || null;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Ordering → Can't Order, and Re-order's titles the shop can't order: copies got another way
+// ---------------------------------------------------------------------------------------------------------------------
+
+const copiesOf = (n, one = 'copy', many = 'copies') => `${n} ${n === 1 ? one : many}`;
+const ANOTHER_WAY = 'Do this once you’ve ordered them another way.';
+
+/** Asked before Can't Order marks a title's copies ordered. name: the title as itemName() writes it. */
+export const cantOrderQuestion = (copies, name) => `Mark ${copiesOf(copies)} of ${name} as ordered? ${ANOTHER_WAY}`;
+
+/** Asked before Re-order marks the shelf copies of a title the shop can't order. */
+export const shelfOrderQuestion = (shelf, name) => `Mark ${copiesOf(shelf, 'shelf copy', 'shelf copies')} of ${name} as ordered? ${ANOTHER_WAY}`;
+
+/**
+ * What Can't Order says after Mark Ordered, in copies, from the title's lines as they are now: an open one was held back (its
+ * customer is paused or waiting for approval, so staff_set_line_status left it), any other but ordered changed meanwhile.
+ * @param {{ quantity: number, status: string }[]} lines
+ */
+export function markedText(lines) {
+  const sum = (keep) => lines.filter(keep).reduce((n, l) => n + l.quantity, 0);
+  const marked = sum((l) => l.status === 'ordered');
+  const held = sum((l) => l.status === 'open');
+  const changed = sum((l) => l.status !== 'ordered' && l.status !== 'open');
+  if (!held && !changed) return lines.length ? `${copiesOf(marked)} marked ordered.` : '0 marked. They changed meanwhile and were left alone.';
+  return [
+    `${marked} marked.`,
+    held && `${held} ${held === 1 ? 'is' : 'are'} on hold: the customer is paused or waiting for approval.`,
+    changed && `${changed} changed meanwhile and ${changed === 1 ? 'was' : 'were'} left alone.`,
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * Place Order's note about copies held back (a paused customer, an account waiting for approval): the copies and customers
+ * (their orders), leaving out the lines Can't Order lists, so no copy is counted in both.
+ * @param {{ id: number, quantity: number, order_id: number }[]} lines
+ * @param {Set<number>} cantOrder  staff_cant_order()'s line_ids
+ */
+export function heldCount(lines, cantOrder) {
+  const kept = lines.filter((l) => !cantOrder.has(l.id));
+  return { copies: kept.reduce((n, l) => n + l.quantity, 0), customers: new Set(kept.map((l) => l.order_id)).size };
+}

@@ -9,7 +9,8 @@ import { confirmUnorderable, UNORDERABLE_NOTE, CANT_ORDER_PILL } from '../unorde
 import { orderable } from '../../js/order-state.js';
 import { orderHead, titleCell, aboutCells } from '../order-columns.js';
 import { renderStoreOrder } from './store-order.js';
-import { loadDistributors, distributorName as nameOf } from '../distributors.js';
+import { renderCantOrder } from './cant-order.js';
+import { loadDistributors, distributorName as nameOf, heldCount, shelfOrderQuestion } from '../distributors.js';
 import { generalGroups, byDistributor, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
 
 const PAGE = 25;
@@ -49,9 +50,29 @@ const holdUntil = (line) => holdDate(line.arrived_on, settings.hold_days ?? 30);
 /** "2026-10-01 18:43": a timestamp's date and time in the shop's time zone, for CSV exports. */
 const placedAt = (ts) => `${dayIn(ts, settings.timezone)} ${new Intl.DateTimeFormat('en-GB', { timeZone: settings.timezone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))}`;
 
+/** Is the shop's distributor rule on? Can't Order is shown only then. Unreadable counts as off: the tab is left out. */
+const ruleOn = () => loadDistributors(sb).then((d) => d.enabled, () => false);
+let cantOrderShown = false;
+
+/** Can't Order's count: the titles in it at the location picked. A count that can't be read is left out. */
+async function countCantOrder(el) {
+  const badge = $('[data-cant-count]', el);
+  if (!badge) return;
+  const { data, error } = await sb.rpc('staff_cant_order', { p_location: state.location ? Number(state.location) : null });
+  showCantCount(el, error ? null : data.length);
+}
+const showCantCount = (el, n) => {
+  const badge = $('[data-cant-count]', el);
+  if (!badge) return;
+  badge.hidden = !n;
+  badge.innerHTML = n ? `${n}<span class="visually-hidden"> ${n === 1 ? 'title' : 'titles'}</span>` : '';
+};
+
 export async function mount(el, ctx) {
   sb = ctx.sb;
-  settings = await must(sb.from('settings').select('hold_days,timezone').eq('id', 1).single());
+  let rule;
+  [settings, rule] = await Promise.all([must(sb.from('settings').select('hold_days,timezone').eq('id', 1).single()), ruleOn()]);
+  cantOrderShown = rule;
   el.innerHTML = `
     <h1>Ordering</h1>
     ${hintSlot()}
@@ -61,6 +82,7 @@ export async function mount(el, ctx) {
       <button type="button" class="admin-tab" role="tab" data-view="toorder">Place Order</button>
       <button type="button" class="admin-tab" role="tab" data-view="ready">Received</button>
       <button type="button" class="admin-tab" role="tab" data-view="reorder">Re-order</button>
+      ${cantOrderShown ? '<button type="button" class="admin-tab" role="tab" data-view="cantorder">Can’t Order <span class="admin-tab__badge" data-cant-count hidden></span></button>' : ''}
     </div>
     <form class="filters admin-filters" data-location-bar hidden></form>
     <div data-body></div>`;
@@ -77,6 +99,7 @@ export async function mount(el, ctx) {
       state.location = bar.elements.location.value;
       state.offset = 0;
       render(el);
+      if (state.view !== 'cantorder') countCantOrder(el); // that tab counts its own
     });
     if (state.location) render(el); // a remembered choice: load with it
   });
@@ -94,10 +117,12 @@ export async function mount(el, ctx) {
   // A refresh stays on the tab you were on.
   try {
     const view = sessionStorage.getItem('admin-reservations-view');
-    if (['orders', 'storeorder', 'toorder', 'past', 'ready', 'reorder'].includes(view)) state.view = view === 'past' ? 'toorder' : view;
+    if (['orders', 'storeorder', 'toorder', 'past', 'ready', 'reorder', 'cantorder'].includes(view)) state.view = view === 'past' ? 'toorder' : view;
   } catch {
     /* start on Orders */
   }
+  // A remembered tab that isn't shown any more (Can't Order, once the rule is off) opens Reservations.
+  if (state.view === 'cantorder' && !cantOrderShown) state.view = 'orders';
   // The Dashboard's Needs Attention "Fix" opens Orders already filtered (e.g. past the pickup window).
   try {
     const status = sessionStorage.getItem('admin-reservations-status');
@@ -121,6 +146,7 @@ export async function mount(el, ctx) {
     $$('[data-view]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.view === 'orders'));
     renderGuest($('[data-body]', el), guest);
   } else render(el);
+  if (state.view !== 'cantorder') countCantOrder(el);
 }
 
 function render(el) {
@@ -130,6 +156,7 @@ function render(el) {
   if (state.view === 'orders') renderOrders(body);
   else if (state.view === 'ready') renderReady(body);
   else if (state.view === 'reorder') renderReorders(body);
+  else if (state.view === 'cantorder') renderCantOrder(body, { sb, location: state.location ? Number(state.location) : null, onCount: (n) => showCantCount(el, n) });
   else if (state.view === 'storeorder') renderStoreOrder(body, { sb, location: state.location ? Number(state.location) : null, needsLocation: !state.location && locationNames.size > 1, today: today() });
   else renderToOrder(body);
 }
@@ -747,18 +774,15 @@ const pending = (r) => ['to_order', 'changed'].includes(orderState(r));
 
 /**
  * Open lines the database holds back from the ordering numbers (counts_for_order is false: a paused customer's titles
- * before their cutoff, or an account waiting for approval): { copies, customers }.
+ * before their cutoff, or an account waiting for approval): { copies, customers }. Lines of titles the shop can't order are
+ * left out: Can't Order lists them (staff_cant_order), so no copy is counted in both.
  */
 async function loadHeld() {
-  let copies = 0;
-  const orders = new Set();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await atLocation(sb.from('reservations').select('quantity,order_id').eq('status', 'open').eq('reorder', false).eq('counts_for_order', false)).order('id').range(from, from + 999);
-    if (error) throw fromError(error);
-    for (const l of data) (copies += l.quantity), orders.add(l.order_id);
-    if (data.length < 1000) break;
-  }
-  return { copies, customers: orders.size };
+  const [lines, cant] = await Promise.all([
+    fetchAll(() => atLocation(sb.from('reservations').select('id,quantity,order_id').eq('status', 'open').eq('reorder', false).eq('counts_for_order', false)).order('id')),
+    fetchAll(() => sb.rpc('staff_cant_order', { p_location: orderLocation() })),
+  ]);
+  return heldCount(lines, new Set(cant.flatMap((t) => t.line_ids)));
 }
 
 /** A row's distributor key: lunar, prh, other, or none. */
@@ -1458,6 +1482,8 @@ async function loadReorders(status) {
 
 /** Of these, the titles the shop can order: the only ones exported and marked ordered. */
 const canReorder = (rows) => rows.filter((r) => orderable(r.item));
+/** A title the shop can't order with shelf copies to re-order: they get their own Mark Ordered, for copies got another way. */
+const shelfElsewhere = (r) => !orderable(r.item) && r.shelf > 0;
 
 /** Only one distributor's titles ('all' keeps every title, 'none' the unassigned ones), A-Z. */
 const reorderRows = (rows, dist) =>
@@ -1569,19 +1595,24 @@ async function renderReorders(body) {
   const dist = () => $('#ro-dist', body)?.value ?? keepDist;
   const ordinal = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  const table = (rows, { action }) => `<table class="admin-table cards cards--slim order-cards">
-      <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies'])}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
+  const table = (rows, { action }) => {
+    // To Re-order: a column for the shelf copies of titles the shop can't order, when there are any.
+    const elsewhere = action === 'remove' && rows.some(shelfElsewhere);
+    return `<table class="admin-table cards cards--slim order-cards">
+      <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies'])}${elsewhere ? '<th scope="col"><span class="visually-hidden">Ordered another way</span></th>' : ''}<th scope="col"><span class="visually-hidden">${action === 'remove' ? 'Not re-ordering' : 'Mark received'}</span></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
         ${titleCell(r.item, r.item.id, itemName(r.item), { pill: action === 'remove' && !orderable(r.item) ? CANT_ORDER_PILL : '' })}
         ${aboutCells(r.item, distributorName(r.item.distributor ?? null))}
         <td class="center card-key card-label">${r.copies - r.shelf ? peopleBtn(r.item.id, r.copies - r.shelf, `data-reorder${action === 'remove' ? '' : ' data-past'}`, 'See who this title is re-ordered for') : '–'}</td>
         <td class="center card-key card-label">${r.shelf || '–'}</td>
         <td class="center card-key card-label"><strong>${r.copies}</strong></td>
+        ${elsewhere ? `<td class="center nowrap card-foot">${shelfElsewhere(r) ? `<button type="button" class="btn btn--green btn--small" data-ro-shelf-ordered="${r.item.id}" aria-label="Mark ordered: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="After you’ve ordered the shelf copies another way">${solidIcon('check', 16)} Mark Ordered</button>` : ''}</td>` : ''}
         <td class="center nowrap ${action === 'remove' ? 'card-action' : 'card-foot'}">${action === 'remove'
           ? `<button type="button" class="icon-btn icon-btn--remove" data-ro-remove="${r.item.id}" aria-label="Not re-ordering ${esc(itemName(r.item))}" title="We are not re-ordering this title">${solidIcon('skip')}</button>`
           : r.shelf ? `<button type="button" class="btn btn--green btn--small" data-ro-received="${r.item.id}" aria-label="Mark received: ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${esc(itemName(r.item))}" title="The shelf copies are in the shop">${solidIcon('check', 16)} Mark Received</button>` : ''}</td>
         </tr>`).join('')}</tbody>
     </table>`;
+  };
 
   const draw = () => {
     const d = dist();
@@ -1698,10 +1729,24 @@ async function renderReorders(body) {
   box.addEventListener('click', async (e) => {
     const cust = e.target.closest('[data-customers]');
     if (cust) return void toggleCustomers(cust);
-    const btn = e.target.closest('[data-ro-ordered], [data-ro-remove], [data-ro-received]');
+    const btn = e.target.closest('[data-ro-ordered], [data-ro-remove], [data-ro-received], [data-ro-shelf-ordered]');
     if (!btn) return;
     btn.disabled = true;
     try {
+      if (btn.matches('[data-ro-shelf-ordered]')) {
+        // Shelf copies of a title the shop can't order, got another way. Its customers' re-orders stay in Can't Order.
+        const id = Number(btn.dataset.roShelfOrdered);
+        const r = open.get(id);
+        if (!r || !confirm(shelfOrderQuestion(r.shelf, itemName(r.item)))) return;
+        open = await loadReorders('open'); // the shelf copies waiting now, not what this page loaded earlier
+        const stockIds = open.get(id)?.stockIds ?? [];
+        const done = stockIds.length ? await must(sb.from('stock_reorders').update({ status: 'ordered', ordered_at: new Date().toISOString() }).in('id', stockIds).eq('status', 'open').select('quantity')) : [];
+        const copies = done.reduce((n, s) => n + s.quantity, 0);
+        toast(copies ? `${itemName(r.item)}: ${ordinal(copies, 'shelf copy', 'shelf copies')} marked ordered` : 'Nothing is waiting to be re-ordered there any more.', copies ? 'ok' : 'error');
+        await drawList();
+        // The keyboard goes on to the next step for those copies: Mark Received under On Order.
+        return void ($(`[data-ro-received="${id}"]`, box) ?? $('summary', box))?.focus();
+      }
       if (btn.matches('[data-ro-received]')) {
         const r = ordered.get(Number(btn.dataset.roReceived));
         if (!confirm(`Mark ${ordinal(r.shelf, 'shelf copy', 'shelf copies')} of ${itemName(r.item)} received?`)) return;
@@ -1737,6 +1782,7 @@ async function renderReorders(body) {
       toast(`Not saved: ${friendlyError(err)}`, 'error');
     } finally {
       btn.disabled = false;
+      if (btn.isConnected && document.activeElement === document.body) btn.focus(); // a disabled button loses the keyboard
     }
   });
 

@@ -71,7 +71,7 @@ const BY_LABEL = [
   [/^unclaimed/i, 'inbox'], [/^approvals/i, 'userCheck'],
   [/^pull list/i, 'bookmark'], [/^profile/i, 'user'], [/^messages/i, 'message'], [/^changes/i, 'history'],
   [/^upcoming/i, 'calendar'], [/^calendar$/i, 'grid'], [/^past/i, 'clock'], [/signups/i, 'clipboard'],
-  [/^reservations/i, 'bookmark'], [/^store order/i, 'shop'], [/^place order/i, 'cart'], [/^re-order/i, 'again'], [/^received/i, 'box'],
+  [/^reservations/i, 'bookmark'], [/^store order/i, 'shop'], [/^place order/i, 'cart'], [/^re-order/i, 'again'], [/^received/i, 'box'], [/^can.t order/i, 'ban'],
   [/^my account/i, 'user'], [/^staff list/i, 'shield'], [/^add a staff/i, 'userPlus'],
   [/^all series/i, 'layers'], [/^creatives/i, 'brush'], [/^add active series/i, 'plus'], [/^all( titles| news| qr codes| surveys)?$/i, 'grid'],
   [/^forwarding/i, 'forward'], [/^direct/i, 'target'],

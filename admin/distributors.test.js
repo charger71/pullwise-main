@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, changeText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, storeOrderChoices } from './distributors.js';
+import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -180,6 +180,31 @@ const used = (list) => keys(list.filter((d) => d.used));
     assert.equal(menuKey(key, { held: false, open: false }), null, `${key} with nothing waiting`);
     assert.equal(menuKey(key, { held: true, open: true }), null, `${key} belongs to the open menu`);
   }
+}
+
+// Ordering → Can't Order and Re-order: copies got another way
+{
+  assert.equal(cantOrderQuestion(7, 'Starfall Rangers #4'), 'Mark 7 copies of Starfall Rangers #4 as ordered? Do this once you’ve ordered them another way.');
+  assert.equal(cantOrderQuestion(1, 'Moonlit Bureau #1 · Cover B'), 'Mark 1 copy of Moonlit Bureau #1 · Cover B as ordered? Do this once you’ve ordered them another way.');
+  assert.equal(shelfOrderQuestion(2, 'Grave Garden Vol. 2'), 'Mark 2 shelf copies of Grave Garden Vol. 2 as ordered? Do this once you’ve ordered them another way.');
+  assert.equal(shelfOrderQuestion(1, 'Grave Garden Vol. 2'), 'Mark 1 shelf copy of Grave Garden Vol. 2 as ordered? Do this once you’ve ordered them another way.');
+
+  // After Mark Ordered, from the lines as they are now: copies, not lines.
+  const line = (quantity, status) => ({ quantity, status });
+  assert.equal(markedText([line(2, 'ordered'), line(5, 'ordered')]), '7 copies marked ordered.');
+  assert.equal(markedText([line(1, 'ordered')]), '1 copy marked ordered.');
+  assert.equal(markedText([line(3, 'ordered'), line(2, 'ordered'), line(2, 'open')]), '5 marked. 2 are on hold: the customer is paused or waiting for approval.');
+  assert.equal(markedText([line(4, 'ordered'), line(1, 'open')]), '4 marked. 1 is on hold: the customer is paused or waiting for approval.');
+  assert.equal(markedText([line(1, 'open'), line(1, 'open')]), '0 marked. 2 are on hold: the customer is paused or waiting for approval.');
+  assert.equal(markedText([line(3, 'ordered'), line(1, 'not_ordered')]), '3 marked. 1 changed meanwhile and was left alone.');
+  assert.equal(markedText([line(3, 'ordered'), line(1, 'open'), line(2, 'cancelled')]), '3 marked. 1 is on hold: the customer is paused or waiting for approval. 2 changed meanwhile and were left alone.');
+  assert.equal(markedText([]), '0 marked. They changed meanwhile and were left alone.', 'lines gone (deleted meanwhile)');
+
+  // Place Order's note about held copies leaves out the lines Can't Order lists: copies and customers (their orders).
+  const held = [{ id: 1, quantity: 2, order_id: 10 }, { id: 2, quantity: 1, order_id: 10 }, { id: 3, quantity: 4, order_id: 11 }, { id: 4, quantity: 1, order_id: 12 }];
+  assert.deepEqual(heldCount(held, new Set()), { copies: 8, customers: 3 });
+  assert.deepEqual(heldCount(held, new Set([3, 4])), { copies: 3, customers: 1 });
+  assert.deepEqual(heldCount(held, new Set([1, 2, 3, 4])), { copies: 0, customers: 0 });
 }
 
 console.log('distributors tests passed');
