@@ -142,7 +142,10 @@ export function mountCatalogDefaults(pane, { sb }) {
         <button class="btn btn--add" type="button" data-ctl="add-go">${solidIcon('add', 18)} Add</button></div></div>`;
   }
 
-  /** The draft's changes, their reach, and what can be done with them. Drawn on its own while a check runs. */
+  /**
+   * The draft's changes, their reach, and what can be done with them. Drawn on its own while a check runs. Its first line
+   * ("count") takes focus when a button can't: focus only goes to Discard, which doesn't ask, after a Discard that failed.
+   */
   function drawBar() {
     clearTimeout(timer);
     const bar = $('[data-bar]', box);
@@ -154,9 +157,9 @@ export function mountCatalogDefaults(pane, { sb }) {
     const discard = button('discard', 'Discard', 'ghost');
     const check = button('check', state === 'failed' ? 'Try Again' : 'Check Reach', state === 'ready' ? 'ghost' : 'primary', state === 'running');
     const apply = button('apply', 'Apply', state === 'ready' ? 'primary' : 'ghost', state !== 'ready');
-    bar.innerHTML = `<section class="draft-bar" aria-label="Changes not applied">
+    bar.innerHTML = `<section class="draft-bar" aria-label="Changes not applied" data-slot>
       ${stale
-        ? '<p class="admin-status admin-status--error">The defaults changed since this draft was started. Discard it and start again.</p>'
+        ? '<p class="admin-status admin-status--error" tabindex="-1" data-ctl="count">The defaults changed since this draft was started. Discard it and start again.</p>'
         : `<p class="draft-bar__count" tabindex="-1" data-ctl="count">${changesText(list.length)}</p>
       <ul class="draft-bar__changes">${list.flatMap((c) => changeText(changeAudit(c, publishers), s.distributors)).map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
       ${reachHtml(state)}`}
@@ -208,7 +211,7 @@ export function mountCatalogDefaults(pane, { sb }) {
     if (changed) {
       draw();
       setStatus(status, 'Someone else changed this draft. This is how it is now.');
-      return was && focusOn([was, 'check', 'discard', 'add']);
+      return was && focusOn([was, 'check', 'count', 'discard', 'add']);
     }
     const inBar = $('[data-bar]', box).contains(document.activeElement);
     drawBar();
@@ -292,7 +295,7 @@ export function mountCatalogDefaults(pane, { sb }) {
     const unchecked = uncheckedShops(s.reach.shops);
     const { version } = s.draft;
     if (unchecked && !(await askUnchecked(unchecked))) return;
-    act(['apply', 'discard', 'add'], 'Applying…', () => rpc('apply_default_draft', { p_version: version, p_unchecked_ok: unchecked > 0 }), () => {
+    act(['apply', 'count', 'discard', 'add'], 'Applying…', () => rpc('apply_default_draft', { p_version: version, p_unchecked_ok: unchecked > 0 }), () => {
       added.clear();
       return 'Applied. Shops get it with their next hourly update.';
     });

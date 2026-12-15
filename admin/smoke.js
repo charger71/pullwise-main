@@ -154,10 +154,8 @@ const OPEN_MORE = {
     el.append(pane);
     const { mountCatalogDefaults } = await import('./sections/catalog-defaults.js');
     const sb = stubClient();
-    const answers = { // what this tab's client says instead of RPC_DATA
-      apply_default_draft: () => chain('', false, { code: 'P0001', message: 'Check Reach first.' }, null),
-      start_default_reach: () => chain('', false, null, 2),
-    };
+    const refuse = (message) => () => chain('', false, { code: 'P0001', message }, null);
+    const answers = { apply_default_draft: refuse('Check Reach first.') }; // what this tab's client says instead of RPC_DATA
     const { rpc } = sb;
     sb.rpc = (name, args) => (!BREAK && answers[name] ? answers[name]() : rpc(name, args));
     const ctl = (name) => pane.querySelector(`[data-ctl="${name}"]`);
@@ -165,27 +163,66 @@ const OPEN_MORE = {
     await new Promise((r) => setTimeout(r, 200));
     const waiting = pane.querySelectorAll('.draft-bar__changes li').length;
     if (waiting !== 2) throw new Error(`the catalog's defaults show ${waiting} changes waiting, not 2`);
-    const realFetch = window.fetch;
-    stage.hidden = false; // focus only moves to what shows
-    try {
+    const { fetch: realFetch, setTimeout: realTimeout } = window;
+    const now = RPC_DATA.catalog_defaults;
+    const said = (change) => (answers.catalog_defaults = () => chain('', false, null, { ...now, ...change }));
+    const settle = () => new Promise((r) => realTimeout(r, 200));
+    const focusIs = (name, after) => {
+      if (document.activeElement !== ctl(name)) throw new Error(`focus after ${after} is on ${document.activeElement.dataset.ctl ?? 'nothing'}, not ${name}`);
+    };
+    const errorBy = (name) => {
+      if (!ctl(name).closest('[data-slot]').querySelector('.dist-error')) throw new Error(`a refused ${name} did not show why beside its button`);
+    };
+    const refusedApply = async () => {
       ctl('apply').click();
       const ask = document.querySelector('dialog[open]');
       if (!ask) throw new Error('applying with a shop unchecked did not ask first');
-      // Refused: the reason is beside Apply, and focus is back on it
+      const closed = new Promise((r) => ask.addEventListener('close', r)); // can come most of a second after the click
       ask.querySelector('[data-go]').click();
-      await new Promise((r) => setTimeout(r, 200));
-      if (!ctl('apply').closest('[data-slot]').querySelector('.dist-error')) throw new Error('a refused Apply did not show why beside Apply');
-      if (document.activeElement !== ctl('apply')) throw new Error('a refused Apply did not put focus back on Apply');
-      // A check that has started: focus must not land on Discard, which deletes the draft without asking
-      const now = RPC_DATA.catalog_defaults;
-      answers.catalog_defaults = () => chain('', false, null, { ...now, reach: { version: null, at: null, started_at: new Date().toISOString(), shops: null } });
-      window.fetch = async () => new Response('{"started":true}', { status: 202 });
+      await closed;
+      await settle();
+      errorBy('apply');
+    };
+    stage.hidden = false; // focus only moves to what shows
+    try {
+      await refusedApply();
+      focusIs('apply', 'a refused Apply');
+      // Focus never moves to Discard by itself: it deletes the draft without asking. Here the reach went old, so Apply is off.
+      const old = { reach: { ...now.reach, at: new Date(Date.now() - 2 * 3600e3).toISOString(), started_at: new Date(Date.now() - 3 * 3600e3).toISOString() } };
+      said(old);
+      await refusedApply();
+      if (!ctl('apply').disabled) throw new Error('Apply still works with an old reach');
+      focusIs('count', 'a refused Apply that is off now');
+      // The defaults changed meanwhile: only Discard is left
+      answers.start_default_reach = refuse('The defaults changed since this draft was started. Discard it and start again.');
+      said({ draft: { ...now.draft, stale: true } });
       ctl('check').click();
-      await new Promise((r) => setTimeout(r, 200));
-      if (!ctl('check').disabled) throw new Error('Check Reach did not show the check running');
-      if (document.activeElement !== ctl('count')) throw new Error(`focus after Check Reach is on ${document.activeElement.dataset.ctl ?? 'nothing'}, not the count of changes`);
+      await settle();
+      focusIs('count', 'Check Reach on a stale draft');
+      // Discard itself refused
+      answers.discard_default_draft = refuse('Owners only.');
+      said(old);
+      ctl('discard').click();
+      await settle();
+      errorBy('discard');
+      focusIs('discard', 'a refused Discard');
+      // A check that has started, then its next look, made now instead of in 10 seconds, finding someone else's draft
+      const running = { reach: { version: null, at: null, started_at: new Date().toISOString(), shops: null } };
+      let look;
+      window.setTimeout = (fn, ms, ...args) => (ms === 10000 ? void (look = fn) : realTimeout(fn, ms, ...args));
+      window.fetch = async () => new Response('{"started":true}', { status: 202 });
+      answers.start_default_reach = () => chain('', false, null, 2);
+      said(running);
+      ctl('check').click();
+      await settle();
+      if (!ctl('check').disabled || !look) throw new Error('Check Reach did not show the check running');
+      focusIs('count', 'Check Reach');
+      ctl('remove:dc').focus();
+      said({ ...running, draft: { ...now.draft, version: 3, target: { ...now.draft.target, publishers: {} } } });
+      await look();
+      focusIs('count', 'someone else changed the draft');
     } finally {
-      window.fetch = realFetch;
+      Object.assign(window, { fetch: realFetch, setTimeout: realTimeout });
       document.querySelector('dialog[open]')?.close();
       stage.hidden = true;
     }
