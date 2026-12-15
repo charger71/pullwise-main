@@ -10,7 +10,7 @@ import { orderable } from '../../js/order-state.js';
 import { orderHead, titleCell, aboutCells } from '../order-columns.js';
 import { renderStoreOrder } from './store-order.js';
 import { renderCantOrder } from './cant-order.js';
-import { loadDistributors, distributorName as nameOf, heldCount, shelfOrderQuestion } from '../distributors.js';
+import { loadDistributors, distributorName as nameOf, heldCount, shelfMarkedText, shelfOrderQuestion } from '../distributors.js';
 import { generalGroups, byDistributor, lunarFile, prhExport, prhText, prhXlsxFiles, rowName, orderState, changeText, PRH_BATCH } from '../order-export.js';
 
 const PAGE = 25;
@@ -774,13 +774,14 @@ const pending = (r) => ['to_order', 'changed'].includes(orderState(r));
 
 /**
  * Open lines the database holds back from the ordering numbers (counts_for_order is false: a paused customer's titles
- * before their cutoff, or an account waiting for approval): { copies, customers }. Lines of titles the shop can't order are
- * left out: Can't Order lists them (staff_cant_order), so no copy is counted in both.
+ * before their cutoff, or an account waiting for approval): { copies, customers }. While the Can't Order tab is shown, the
+ * lines it lists (staff_cant_order) are left out, so every copy is on exactly one screen.
  */
 async function loadHeld() {
+  // Only while the Can't Order tab is shown: if the rule couldn't be read it isn't, and those copies count here instead.
   const [lines, cant] = await Promise.all([
     fetchAll(() => atLocation(sb.from('reservations').select('id,quantity,order_id').eq('status', 'open').eq('reorder', false).eq('counts_for_order', false)).order('id')),
-    fetchAll(() => sb.rpc('staff_cant_order', { p_location: orderLocation() })),
+    cantOrderShown ? fetchAll(() => sb.rpc('staff_cant_order', { p_location: orderLocation() })) : [],
   ]);
   return heldCount(lines, new Set(cant.flatMap((t) => t.line_ids)));
 }
@@ -1734,15 +1735,14 @@ async function renderReorders(body) {
     btn.disabled = true;
     try {
       if (btn.matches('[data-ro-shelf-ordered]')) {
-        // Shelf copies of a title the shop can't order, got another way. Its customers' re-orders stay in Can't Order.
+        // Shelf copies of a title the shop can't order, got another way: just the ones staff are asked about, while still open
+        // (one added since the page loaded waits for its own question). Its customers' re-orders stay in Can't Order.
         const id = Number(btn.dataset.roShelfOrdered);
         const r = open.get(id);
         if (!r || !confirm(shelfOrderQuestion(r.shelf, itemName(r.item)))) return;
-        open = await loadReorders('open'); // the shelf copies waiting now, not what this page loaded earlier
-        const stockIds = open.get(id)?.stockIds ?? [];
-        const done = stockIds.length ? await must(sb.from('stock_reorders').update({ status: 'ordered', ordered_at: new Date().toISOString() }).in('id', stockIds).eq('status', 'open').select('quantity')) : [];
+        const done = await must(sb.from('stock_reorders').update({ status: 'ordered', ordered_at: new Date().toISOString() }).in('id', r.stockIds).eq('status', 'open').select('quantity'));
         const copies = done.reduce((n, s) => n + s.quantity, 0);
-        toast(copies ? `${itemName(r.item)}: ${ordinal(copies, 'shelf copy', 'shelf copies')} marked ordered` : 'Nothing is waiting to be re-ordered there any more.', copies ? 'ok' : 'error');
+        toast(shelfMarkedText(r.shelf, copies, itemName(r.item)), copies === r.shelf ? 'ok' : 'error');
         await drawList();
         // The keyboard goes on to the next step for those copies: Mark Received under On Order.
         return void ($(`[data-ro-received="${id}"]`, box) ?? $('summary', box))?.focus();

@@ -187,6 +187,11 @@ export const cantOrderQuestion = (copies, name) => `Mark ${copiesOf(copies)} of 
 /** Asked before Re-order marks the shelf copies of a title the shop can't order. */
 export const shelfOrderQuestion = (shelf, name) => `Mark ${copiesOf(shelf, 'shelf copy', 'shelf copies')} of ${name} as ordered? ${ANOTHER_WAY}`;
 
+/** What Re-order says after marking the shelf copies staff confirmed (asked) ordered, of which `marked` still were open. */
+export const shelfMarkedText = (asked, marked, name) =>
+  marked === asked ? `${name}: ${copiesOf(marked, 'shelf copy', 'shelf copies')} marked ordered.`
+  : `${name}: ${marked} of ${copiesOf(asked, 'shelf copy', 'shelf copies')} marked ordered. ${marked ? 'The others' : 'They'} changed meanwhile and were left alone.`;
+
 /**
  * What Can't Order says after Mark Ordered, in copies, from the title's lines as they are now: an open one was held back (its
  * customer is paused or waiting for approval, so staff_set_line_status left it), any other but ordered changed meanwhile.

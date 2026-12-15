@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
+import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, shelfMarkedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -188,6 +188,12 @@ const used = (list) => keys(list.filter((d) => d.used));
   assert.equal(cantOrderQuestion(1, 'Moonlit Bureau #1 · Cover B'), 'Mark 1 copy of Moonlit Bureau #1 · Cover B as ordered? Do this once you’ve ordered them another way.');
   assert.equal(shelfOrderQuestion(2, 'Grave Garden Vol. 2'), 'Mark 2 shelf copies of Grave Garden Vol. 2 as ordered? Do this once you’ve ordered them another way.');
   assert.equal(shelfOrderQuestion(1, 'Grave Garden Vol. 2'), 'Mark 1 shelf copy of Grave Garden Vol. 2 as ordered? Do this once you’ve ordered them another way.');
+
+  // Re-order's shelf Mark Ordered: only the copies staff confirmed; fewer when some changed meanwhile.
+  assert.equal(shelfMarkedText(2, 2, 'Grave Garden Vol. 2'), 'Grave Garden Vol. 2: 2 shelf copies marked ordered.');
+  assert.equal(shelfMarkedText(1, 1, 'Grave Garden Vol. 2'), 'Grave Garden Vol. 2: 1 shelf copy marked ordered.');
+  assert.equal(shelfMarkedText(3, 1, 'Grave Garden Vol. 2'), 'Grave Garden Vol. 2: 1 of 3 shelf copies marked ordered. The others changed meanwhile and were left alone.');
+  assert.equal(shelfMarkedText(2, 0, 'Grave Garden Vol. 2'), 'Grave Garden Vol. 2: 0 of 2 shelf copies marked ordered. They changed meanwhile and were left alone.');
 
   // After Mark Ordered, from the lines as they are now: copies, not lines.
   const line = (quantity, status) => ({ quantity, status });
