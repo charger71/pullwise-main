@@ -18,7 +18,7 @@ Customers' copies become **Ready**, and the hold window starts today (its length
 
 > **Tip:** titles with no release date, from earlier weeks, or only re-ordered aren't selected for you. Select them by hand when they arrive.
 
-Copies marked ordered on **Can't Order** (got another way) are listed here like any others, with the customers' copies, so mark them ready the same way when they come in.
+Copies marked ordered on **Can’t Order** (got another way) are listed here like any others, with the customers' copies, so mark them ready the same way when they come in.
 
 ## Hand Books Over
 
@@ -38,5 +38,5 @@ Customers can order a copy of a trade or omnibus themselves, any time after its 
 
 When re-ordered copies arrive, mark customers' copies ready on **Received**, and shelf copies received on **Re-order**.
 
-A title your shop can't order (no distributor you order from carries it) can still be added: Re-order asks first. It shows a **Can’t order** label and is left out of the list's export and its Mark Ordered. A customer's copies of it are on **Ordering → Can't Order**. For shelf copies, once you've ordered them another way, click **Mark Ordered** on the title's row, then mark them received here when they arrive.
+A title your shop can't order (no distributor you order from carries it) can still be added: Re-order asks first. It shows a **Can’t order** label and is left out of the list's export and its Mark Ordered. A customer's copies of it are on **Ordering → Can’t Order**. For shelf copies, once you've ordered them another way, click **Mark Ordered** on the title's row, then mark them received here when they arrive.
 `;

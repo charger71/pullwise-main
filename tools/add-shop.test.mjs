@@ -130,6 +130,13 @@ function fakes({ shops = { shops: [] }, orgs = [{ id: 'org', slug: 'org' }], pro
 }
 await assert.rejects(addShop(o, fakes({ orgs: [{ id: 'a', slug: 'a' }, { id: 'b', slug: 'b' }] }).deps), /--org \(a, b\)/);
 await assert.rejects(addShop(o, fakes({ shops: { shops: [shopEntry({ ...o, id: 'other' }, REF, 'x')] } }).deps), /Already used by another shop: mainstreet\.com \(other\)/);
+{
+  // A run for the master catalog's id without --catalog is refused before anything is done: it would turn the rule on there.
+  const f = fakes({ shops: { shops: [shopEntry({ ...o, catalog: true }, REF, 'x')] } });
+  await assert.rejects(addShop(o, f.deps), /main-street is the master catalog in shops\.json: run it with --catalog/);
+  assert.deepEqual(f.log, [], 'nothing was done');
+  await addShop({ ...o, catalog: true }, fakes({ shops: { shops: [shopEntry({ ...o, catalog: true }, REF, 'x')] } }).deps);
+}
 
 {
   // With a master catalog in shops.json, a new shop gets its address and key; the catalog itself doesn't

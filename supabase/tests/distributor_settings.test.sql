@@ -188,7 +188,7 @@ begin
   -- Hidden, canceled and withdrawn titles don't count, but customers' copies of a hidden title do. A title withdrawn by PRH is Lunar's alone.
   update public.items set hidden = true where title = 'Lunar Only';
   v := public.distributor_off_preview('lunar');
-  assert v ->> 'titles' = '3' and v ->> 'only' = '1' and v ->> 'copies' = '5' and v ->> 'customers' = '2' and v ->> 'store_copies' = '0', 'a hidden title is left out: ' || v::text;
+  assert v ->> 'titles' = '3' and v ->> 'only' = '1' and v ->> 'copies' = '5' and v ->> 'customers' = '2' and v ->> 'store_copies' = '3', 'a hidden title is left out, but not its copies: ' || v::text;
   assert pg_temp.distributor('lunar') ->> 'titles' = '3', 'and out of the settings'' number';
   update public.items set hidden = false where title = 'Lunar Only';
   update public.item_listings set withdrawn_on = public.shop_today() where stock_code in ('lunar Sent', 'prh Both');
@@ -245,7 +245,8 @@ end $$;
 rollback to before_agree;
 
 -- customers and copies are what Can't Order will list for the titles that stop being orderable: one title for each way a title can
--- stop, or not, compared with what really happens. First with PRH in use, then with PRH off already.
+-- stop, or not, compared with what really happens. store_copies are the store's open copies on the same titles that stop being
+-- ordered. First with PRH in use, then with PRH off already.
 savepoint before_cant;
 select pg_temp.title(t, 'DC Comics', 'comics', 'lunar')
 from unnest(array['Hidden', 'Sent Reorder', 'By Hand', 'Sent Both', 'Moves', 'Withdrawn', 'All Withdrawn', 'Gone Before', 'Other Held', 'Out', 'Canceled', 'Taken']) t;
@@ -264,6 +265,9 @@ join public.reservation_orders o on o.name = 'Person ' || v.n;
 insert into public.order_submissions (distributor, location_id) values ('lunar', public.default_location_id());
 insert into public.order_submission_lines (submission_id, item_id, quantity)
 select max(s.id), pg_temp.id(t), 5 from public.order_submissions s, unnest(array['Sent Reorder', 'Sent Both', 'Out']) t group by t;
+-- The store's copies: a hidden title and one held by copies marked ordered by hand stop being ordered; one that moves, or was sent, doesn't.
+insert into public.shop_order_lines (item_id, quantity, status)
+select pg_temp.id(v.title), v.n, 'open' from (values ('Hidden', 22), ('By Hand', 23), ('Moves', 24), ('Sent Both', 25)) v (title, n);
 update public.items set hidden = true where title = 'Hidden';
 update public.items set status = 'available' where title = 'Out';
 update public.items set status = 'canceled' where title = 'Canceled';
@@ -275,6 +279,11 @@ create function pg_temp.cant_order(p_titles bigint[], out customers bigint, out 
   select count(distinct coalesce(-o.customer_id, o.id)), coalesce(sum(r.quantity), 0)
   from public.reservations r join public.items i on i.id = r.item_id join public.reservation_orders o on o.id = r.order_id
   where r.status = 'open' and i.status <> 'canceled' and i.order_state <> 'order' and (r.reorder or not public._title_sent(i.id)) and i.id = any (p_titles) $$;
+-- The store's open copies that stop being ordered: on a title that waits (_order_waits), so the order screens leave them out.
+create function pg_temp.cant_store(p_titles bigint[]) returns bigint language sql as $$
+  select coalesce(sum(s.quantity), 0)
+  from public.shop_order_lines s join public.items i on i.id = s.item_id
+  where s.status = 'open' and i.status <> 'canceled' and i.order_state <> 'order' and not public._title_sent(i.id) and i.id = any (p_titles) $$;
 do $$
 declare
   v           jsonb;
@@ -288,6 +297,10 @@ begin
     v := public.distributor_off_preview('lunar');
     perform public.set_shop_distributor('lunar', 'ask_in_store');
     c := pg_temp.cant_order(v_orderable);
+    -- Lunar Only's 3, Hidden's 22 and By Hand's 23; with PRH off, Both's 8 and Moves' 24 too.
+    assert (v ->> 'store_copies')::bigint = pg_temp.cant_store(v_orderable)
+       and pg_temp.cant_store(v_orderable) = case v_prh when 'order' then 48 else 80 end,
+      format('PRH on %s: the store''s copies that stop being ordered are %s, the preview said %s', v_prh, pg_temp.cant_store(v_orderable), v);
     if v_prh = 'order' then
       -- Lunar Only's 5, then 1 + 2 + 4 + 6 + 7 + 9 + 13 + 15 + 19.
       assert c.copies = 81 and c.customers = 11, format('setup, PRH on: %s', c);

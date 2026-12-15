@@ -16,7 +16,7 @@ Your own changes (shop price, status, category, staff pick, hidden) are never ov
 
 A book that more than one distributor carries is one title, with each distributor's code, price and dates. Orders for it go to one of them:
 
-- With distributor choices turned on (**Shop Settings → Distributors**), it's the publisher's choice (yours, or the default shown in Publisher Choices, such as DC from Lunar), else the first distributor on your list that carries it. A title with copies already on order stays with its distributor. If you don't order from any distributor that carries it, customers see it as Ask in store (or not at all) and its reservations are on **Ordering → Can't Order**.
+- With distributor choices turned on (**Shop Settings → Distributors**), it's the publisher's choice (yours, or the default shown in Publisher Choices, such as DC from Lunar), else the first distributor on your list that carries it. A title with copies already on order stays with its distributor. If you don't order from any distributor that carries it, customers see it as Ask in store (or not at all) and its reservations are on **Ordering → Can’t Order**.
 - Otherwise it's the distributor the title came with.
 
 A title that moves to another distributor takes that distributor's code, price, cutoff and release date (a title already out takes only the code), unless copies are already on order. The title's details list every distributor with its code, and mark the one orders go to with **Orders go here** (and, with distributor choices on, why).

@@ -24,7 +24,7 @@
 //   4. Function secrets (SITE_URL, CRON_SECRET, Resend, the master catalog's address) and the matching vault secrets
 //      for the hourly jobs.
 //   5. Shop Settings: name, email, phone, timezone (only while they're still the starting values). Then, except in the master
-//      catalog, the distributors the shop orders from, with the distributor rule on (only while the shop has no catalog titles
+//      catalog, the distributors the shop orders from, with the distributor rule on (only while the shop has no titles
 //      and the owner hasn't changed a distributor setting; see distributorsSql).
 //   6. The owner's login and staff row (Super Admin with --super).
 //   7. Deploys the Edge Functions.
@@ -142,8 +142,9 @@ function checkDistributors(keys, otherTitles) {
  * owner's own functions store them (20270513000000_distributor_settings.sql): a distributor the shop orders from keeps the catalog's
  * default (no row, or no mode), every other one gets the --other-titles mode unless that is its default already (a closed one is
  * Ask in store anyway). Ranks are never written.
- * Safe to run again: it does nothing once the shop has a catalog title (the hourly copy has started, and the owner's titles
- * would move) or once the owner has changed a distributor setting (any history row for distributor_settings). Until then a run
+ * Safe to run again: it does nothing once the shop has any title (a new shop has none: once the hourly copy has started the
+ * owner's titles would move, and the master catalog's own titles, catalog_id null, keep a by-hand run from turning the rule on
+ * there) or once the owner has changed a distributor setting (any history row for distributor_settings). Until then a run
  * with other answers replaces the last run's. It writes no history row itself: history is what the owner changed, with who
  * changed it, and setup is neither; that is also how a later run tells the owner's choices from setup's.
  * The rule goes on as set_order_rule(true) turns it on (the switch, then apply_order_choices, which gives any title its
@@ -167,7 +168,7 @@ begin
   end if;
   -- The rule's row first, as every save and the rule itself take it, then the settings and titles.
   perform 1 from public.distributor_rule where id = 1 for update;
-  if exists (select 1 from public.items where catalog_id is not null)
+  if exists (select 1 from public.items)
      or exists (select 1 from public.staff_audit where table_name = 'distributor_settings') then
     return;
   end if;
@@ -206,6 +207,8 @@ export async function addShop(o, deps) {
   const { api, cli, sql, authAdmin, readShops, writeShops, log, sleep } = deps;
   const shops = readShops();
   const existing = shops.shops.find((s) => s.id === o.id);
+  // The master catalog never uses the distributor rule: a run for it without --catalog would turn the rule on there.
+  if (existing?.catalog && !o.catalog) throw new Error(`${o.id} is the master catalog in shops.json: run it with --catalog`);
   const taken = shops.shops.filter((s) => s.id !== o.id).flatMap((s) => s.domains.filter((d) => o.domains.includes(d)).map((d) => `${d} (${s.id})`));
   if (taken.length) throw new Error(`Already used by another shop: ${taken.join(', ')}`);
   const result = { created: false, dbPassword: null, ownerPassword: null };

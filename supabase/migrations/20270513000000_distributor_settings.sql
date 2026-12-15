@@ -135,13 +135,14 @@ grant execute on function public.distributor_publishers() to authenticated;
 
 -- What stops being orderable if the shop stops ordering from a distributor.
 --  * titles: the ones it lists; also: how many of them each other distributor the shop orders from lists too, also_total together;
---    only: nobody else. store_copies: the open ones on those only titles, without titles already sent. Hidden titles don't count.
+--    only: nobody else. Hidden titles don't count.
 --  * customers and copies: what Can't Order will list for the titles that stop being orderable, hidden ones too. Those are the only
 --    titles, and the titles that stay with this distributor because copies are on order, whoever else lists them; but not an only
 --    title on order from another distributor. Of a title already sent, just the re-orders. A customer counts once, and each guest
---    order once.
+--    order once. store_copies: the store's open copies on the same titles, without titles already sent (store copies are never
+--    re-orders); the order screens leave them out.
 --  * last_one: no other distributor is left to order from.
--- One case is left out of customers and copies: a title that would move to another distributor, but stays because another title
+-- One case is left out of customers, copies and store_copies: a title that would move to another distributor, but stays because another title
 -- already has that distributor's code (held in _order_moves). Only working out the whole rule as if would find it.
 -- One pass over the listings. Locks are looked up only for titles with open lines, and only where they decide.
 create function public.distributor_off_preview(p_distributor text)
@@ -185,10 +186,12 @@ begin
     ), lines as materialized (
       select r.item_id, r.quantity, r.reorder, o.id as order_id, o.customer_id
       from public.reservations r join public.reservation_orders o on o.id = r.order_id where r.status = 'open'
-    ), stops as materialized ( -- titles with open lines that stop being orderable
+    ), store as materialized (
+      select s.item_id, s.quantity from public.shop_order_lines s where s.status = 'open' and s.quantity > 0
+    ), stops as materialized ( -- titles with open lines, customers' or the store's, that stop being orderable
       select g.item_id
       from g
-      where g.item_id in (select lines.item_id from lines)
+      where (g.item_id in (select lines.item_id from lines) or g.item_id in (select store.item_id from store))
         and case when g.with_it then (g.here and not g.also) or public._title_locked(g.item_id)
                  when g.here and not g.also then not public._title_locked(g.item_id)
                  else false end
@@ -208,8 +211,8 @@ begin
       'only', (select count(*) from t where not t.also),
       'customers', r.customers,
       'copies', r.copies,
-      'store_copies', (select coalesce(sum(s.quantity), 0) from t join public.shop_order_lines s on s.item_id = t.item_id and s.status = 'open'
-                       where not t.also and not exists (select 1 from sent where sent.item_id = t.item_id)),
+      'store_copies', (select coalesce(sum(store.quantity), 0) from stops join store on store.item_id = stops.item_id
+                       where not exists (select 1 from sent where sent.item_id = stops.item_id)),
       'last_one', not exists (select 1 from u))
     from r);
 end;

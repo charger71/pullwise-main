@@ -491,6 +491,11 @@ async function whoOrdered(itemId, { onLeave = () => true } = {}) {
         /* the link still opens the list */
       }
       d.close();
+      // Opened from that screen (a guest from Ordering is #reservations), the hash doesn't change, so route() wouldn't run.
+      if (location.hash === link.getAttribute('href')) {
+        e.preventDefault();
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
     });
   } catch (err) {
     body.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;

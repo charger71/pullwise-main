@@ -51,11 +51,16 @@ begin
   assert pg_temp.error('soon') = 'Unknown distributor: comet', pg_temp.error('soon');
   assert pg_temp.state() = 'none / off', pg_temp.state();
 
-  -- Once the shop has a catalog title, setup changes nothing: the rule and choices are the owner's business then.
+  -- Once the shop has any title, setup changes nothing: a catalog title (the hourly copy has started), or a title of its own
+  -- (as all of the master catalog's are, catalog_id null), as a by-hand run against the catalog would find.
   insert into public.items (title, status, catalog_id) values ('From The Catalog', 'pre_order', 9001);
   perform pg_temp.run('prh');
   assert pg_temp.state() = 'none / off', pg_temp.state();
   delete from public.items where catalog_id = 9001;
+  insert into public.items (title, status, distributor, sku, retail_price) values ('Catalog''s Own Title', 'pre_order', 'prh', 'PRH-1', 3.99);
+  perform pg_temp.run('prh');
+  assert pg_temp.state() = 'none / off', pg_temp.state();
+  delete from public.items where title = 'Catalog''s Own Title';
 
   -- Only PRH: Lunar is the one override (its titles are asked about in store), and the rule is on.
   perform pg_temp.run('prh');
@@ -73,19 +78,22 @@ begin
   perform pg_temp.run('both');
   assert pg_temp.state() = 'none / on ' || now()::text, 'both: no override, rule on: ' || pg_temp.state();
 
-  -- The rule goes on the way set_order_rule turns it on, so a title already there gets its state: a shop's own Lunar title,
-  -- with only PRH ordered, is Ask in store.
+  -- A shop's own title, added after setup (both ordered, rule on): a run with other answers now changes nothing, not the
+  -- choices, the switch, nor the title's state.
   insert into public.items (title, status, distributor, sku, retail_price) values ('Own Lunar Title', 'pre_order', 'lunar', 'LUN-1', 3.99);
+  v_before := pg_temp.state() || ' / ' || coalesce((select order_state::text from public.items where title = 'Own Lunar Title'), '-');
   perform pg_temp.run('prh');
-  assert (select order_state from public.items where title = 'Own Lunar Title') = 'ask',
-    (select order_state from public.items where title = 'Own Lunar Title');
+  assert pg_temp.state() || ' / ' || coalesce((select order_state::text from public.items where title = 'Own Lunar Title'), '-') = v_before,
+    pg_temp.state();
+  assert v_before like 'none / on%', v_before;
+  delete from public.items where title = 'Own Lunar Title';
 
   -- After the owner changes a setting, setup never undoes it, whatever it is asked.
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
   perform public.set_shop_distributor('prh', 'ask_in_store');
   perform set_config('request.jwt.claim.sub', '', true);
   v_before := pg_temp.state();
-  assert v_before like 'lunar ask_in_store -, prh ask_in_store - / on%', v_before;
+  assert v_before like 'prh ask_in_store - / on%', v_before;
   perform pg_temp.run('both');
   perform pg_temp.run('prh_hide');
   assert pg_temp.state() = v_before, pg_temp.state();

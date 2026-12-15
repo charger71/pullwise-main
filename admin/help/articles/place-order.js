@@ -40,10 +40,10 @@ If numbers change after that (a late reservation, a changed store number), the c
 
 ## Titles You Can't Order
 
-When your shop has distributor choices turned on (**Shop Settings → Distributors**), a title no distributor you order from carries leaves Store Order and Place Order, so nobody orders it by mistake. Its copies aren't in any total on these screens. Customers' reservations for it are on **Ordering → Can't Order** instead: see [Reservations and Title Statuses](#help/ordering).
+When your shop has distributor choices turned on (**Shop Settings → Distributors**), a title no distributor you order from carries leaves Store Order and Place Order, so nobody orders it by mistake. Its copies aren't in any total on these screens. Customers' reservations for it are on **Ordering → Can’t Order** instead: see [Reservations and Title Statuses](#help/ordering).
 
 - A title already sent to a distributor stays on Place Order until it arrives, even after you stop ordering from them. Store Order keeps listing that distributor while it has titles sent to it whose cutoff hasn't passed, so you can see and change the store's copies.
-- A title whose copies you marked ordered on Can't Order (got another way) leaves Can't Order and isn't on Place Order. Store Order shows it, read-only with a **Can’t order** label, only while it still lists that distributor (see above). After the cutoff it's under **Past Orders**.
+- A title whose copies you marked ordered on Can’t Order (got another way) leaves Can’t Order and isn't on Place Order. Store Order shows it, read-only with a **Can’t order** label, only while it still lists that distributor (see above). After the cutoff it's under **Past Orders**.
 
-> **Tip:** if you turn a distributor back on, copies you marked ordered on Can't Order are on a title you can order again, with nothing sent, so Place Order asks for them again. For PRH, click the title's **Sent** and set it to the copies you already have. Lunar's file always holds each title's full total, those copies included: change that title on Lunar's site if you don't want them twice.
+> **Tip:** if you turn a distributor back on, copies you marked ordered on Can’t Order are on a title you can order again, with nothing sent, so Place Order asks for them again. For PRH, click the title's **Sent** and set it to the copies you already have. Lunar's file always holds each title's full total, those copies included: change that title on Lunar's site if you don't want them twice.
 `;

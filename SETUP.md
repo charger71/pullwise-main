@@ -47,7 +47,7 @@ types their email and clicks **Forgot Your Password?**.
 - For a shop that gets the pull list app, change its entry's `"app": false` to `true` in that pull request before
   merging (the form has no option for it).
 - A new shop starts with the distributor rule on and the distributors it was given; the owner changes them later in
-  Shop Settings → Distributors. Setup only writes them while the shop has no catalog titles and the owner hasn't
+  Shop Settings → Distributors. Setup only writes them while the shop has no titles at all and the owner hasn't
   changed a distributor setting, so running it again never undoes the owner's choices.
 - Run one shop at a time and merge its pull request before the next (each one edits `shops.json`).
 - If a run fails, fix the cause and run it again with the same id; finished steps are skipped.
@@ -77,7 +77,7 @@ keys separated by spaces or commas; `--other-titles hide` to leave out titles on
 them with Ask in store) and turns the distributor rule on, creates the owner's login (printed once: send it privately) and
 adds the shop to `shops.json`. Other options: `--org <slug>` if you're in several Supabase organizations,
 `--region`, `--project-ref` to use a project you already made, `--canary` for a demo shop, `--super` to make the
-owner Super Admin, `--app` to give the shop the pull list app. The master catalog (`--catalog`) needs no `--distributors`. Every step is skipped when already done, so after a failure just run it again.
+owner Super Admin, `--app` to give the shop the pull list app. The master catalog (`--catalog`) needs no `--distributors`, and a run for its id without `--catalog` is refused. Every step is skipped when already done, so after a failure just run it again.
 
 Then commit `shops.json` in a pull request; merging deploys the site (step 7), and the owner continues at step 8.
 The numbered steps below are the same thing by hand.

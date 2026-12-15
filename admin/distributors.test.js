@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, orderReason, publisherOptions, refusedSave, savedText, shelfMarkedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
+import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, lastOneText, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, orderReason, publisherOptions, refusedSave, savedText, shelfMarkedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -136,6 +136,17 @@ const used = (list) => keys(list.filter((d) => d.used));
   assert.deepEqual(offSummary({ ...preview, also: [], only: 0 }, 'Lunar')[1], ['Lunar only', '0 can no longer be added or followed']);
   // Already off: nothing stops now
   assert.deepEqual(offSummary(preview, 'Lunar', { alreadyOff: true })[2], ['Lunar only', '2,878 can’t be added or followed']);
+}
+
+// Turning off the last distributor the shop orders from: only those it could order from are named, the one turned off first.
+{
+  const CLOSED = { key: 'cosmo', name: 'Cosmo', status: 'closed' };
+  const SOON = { key: 'comet', name: 'Comet', status: 'coming_soon' };
+  const text = (names) => `You won’t be ordering from any distributor. Customers can’t reserve any ${names} title online.`;
+  assert.equal(lastOneText(LUNAR, [PRH, LUNAR, CLOSED, SOON]), text('Lunar or PRH'), 'a closed or coming distributor isn’t named');
+  assert.equal(lastOneText(PRH, [PRH, LUNAR, CLOSED]), text('PRH or Lunar'));
+  assert.equal(lastOneText(LUNAR, [LUNAR, CLOSED]), text('Lunar'));
+  assert.equal(lastOneText(LUNAR, [LUNAR, PRH, SANDS]), text('Lunar, PRH or Sands & Co'));
 }
 
 // The Distributors tab's menus: [value, label], the default first. The saved choice is always one of them.

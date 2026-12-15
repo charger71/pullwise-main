@@ -180,6 +180,18 @@ export function offSummary(preview, name, { alreadyOff = false } = {}) {
   ];
 }
 
+/**
+ * The warning before the shop stops ordering from `d`, the last distributor it orders from. It names `d` first, then every other
+ * distributor the shop could order from (active ones), not those closed or not open yet.
+ * @param {{ key: string, name: string }} d
+ * @param {{ key: string, name: string, status: string }[]} dists
+ */
+export function lastOneText(d, dists) {
+  const names = [d, ...dists.filter((x) => x.key !== d.key && x.status === 'active')].map((x) => x.name);
+  const any = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
+  return `You won’t be ordering from any distributor. Customers can’t reserve any ${any} title online.`;
+}
+
 /** What the Distributors tab says after a save that moved this many titles. */
 export const savedText = (moved) => (moved ? `Saved. ${moved.toLocaleString('en-US')} ${moved === 1 ? 'title' : 'titles'} moved to another distributor.` : 'Saved.');
 

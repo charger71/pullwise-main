@@ -3,7 +3,7 @@
 // always drawn from distributor_settings(), never from what was just picked. Owners only, as all of Shop Settings is.
 
 import { $, $$, esc, must, toast, setStatus, openDialog, friendlyError, fmtDateTime, uid, solidIcon } from '../lib.js';
-import { MODE_LABELS, menuChange, menuKey, modeOptions, publisherOptions, changeText, offSummary, savedText, refusedSave } from '../distributors.js';
+import { MODE_LABELS, menuChange, menuKey, modeOptions, publisherOptions, changeText, offSummary, lastOneText, savedText, refusedSave } from '../distributors.js';
 
 const LOG_PAGE = 50;
 let lastSave = Promise.resolve(); // leaving the screen and coming back mid-save waits for it, or the old settings would show
@@ -331,8 +331,6 @@ function askOff(d, mode, preview, dists) {
   const u = uid('dist-off');
   const name = esc(d.name);
   const sure = preview.last_one && !alreadyOff; // nothing new stops being orderable when it is already off
-  const names = [d, ...dists.filter((x) => x.key !== d.key && x.status !== 'coming_soon')].map((x) => x.name);
-  const any = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
   const option = (value, hint = '') => `<label class="choice-list__option"><input type="radio" name="${u}" value="${value}"${value === mode ? ' checked' : ''}${hint ? ` aria-describedby="${u}-hint"` : ''}> ${MODE_LABELS[value]}</label>${hint ? `<p class="field__hint mt-0" id="${u}-hint">${hint}</p>` : ''}`;
   const dialog = openDialog(alreadyOff ? 'Change What Customers See?' : `Stop Ordering from ${d.name}?`, `
     <dl class="info-list mt-0 mb-16">${offSummary(preview, d.name, { alreadyOff }).map(([label, text]) => `<dt>${esc(label)}</dt><dd>${esc(text)}</dd>`).join('')}</dl>
@@ -341,7 +339,7 @@ function askOff(d, mode, preview, dists) {
     </fieldset>
     <p class="admin-hint mt-12">Existing reservations stay on customers’ lists. They’re under Ordering → Can’t Order, so you can call customers or order elsewhere. Titles already sent to ${name} stay on order.</p>
     <p class="admin-hint">If you turn ${name} back on later, titles whose ${name} cutoff has passed stay with the distributor they moved to.</p>
-    ${sure ? `<p class="form-error">You won’t be ordering from any distributor. Customers can’t reserve any ${esc(any)} title online.</p>
+    ${sure ? `<p class="form-error">${esc(lastOneText(d, dists))}</p>
     <div class="field field--check"><input id="${u}-sure" type="checkbox" required><label for="${u}-sure">I understand</label></div>` : ''}
     <div class="admin-actions dist-off__actions"><button class="btn btn--primary" type="button" data-go${sure ? ' disabled' : ''}>${alreadyOff ? 'Save' : `Stop Ordering from ${name}`}</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>`);
   return new Promise((resolve) => {
