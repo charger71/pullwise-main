@@ -16,7 +16,7 @@ import { followKindText, followName } from '../series-follow.js';
 import { askNote, lineNote, followNote } from '../order-state.js';
 import { FOLLOW_PARAM, followKeyIn, nameFromKey, keepPending, peekPending, takePending } from '../follow-link.js';
 import * as guest from '../reservation-list.js';
-import { followedSeries, discountFor, totals, tiersFrom } from '../discount.js';
+import { followedSeries, discountFor, totals, tiersFrom, askLine } from '../discount.js';
 import { setBadge, saveList, savedList, forgetList } from '../app-device.js';
 import { enableSwipeRemove } from '../app-swipe.js';
 import { showPickupFull } from '../app-pickup.js';
@@ -639,7 +639,7 @@ async function loadOrders(sb, customerId, seenBefore = null, { focus } = {}) {
   const subtotalRows = `
           <div><dt>Subtotal</dt><dd>${esc(price(subtotal))}</dd></div>
           ${pct ? `<div><dt>Discount (${pct}%)</dt><dd>−${esc(price(discount))}</dd></div>` : ''}`;
-  const priceNote = '<p class="card__meta">At cover price, before tax. Titles without a price aren’t counted.</p>';
+  const priceNote = `<p class="card__meta">At cover price, before tax. Titles without a price aren’t counted.${active.some(askLine) ? ' Ask in store titles aren’t counted.' : ''}</p>`;
   // The app folds the figures away under the estimated total, so the list starts higher on a phone.
   const summary = !active.length
     ? ''

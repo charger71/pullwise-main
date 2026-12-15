@@ -8,6 +8,7 @@ import { thumbOf, thumbFallback } from '../util.js';
 import { setPageMeta } from '../page-meta.js';
 import { seriesKeyIn, nameFromKey } from '../follow-link.js';
 import { orderable } from '../order-state.js';
+import { seriesListed } from '../series-follow.js';
 import * as pull from '../customer.js';
 
 const key = seriesKeyIn(location.search);
@@ -45,14 +46,14 @@ function show(entry, items, state) {
   const name = entry?.label || [...items].sort((a, b) => a.title.length - b.title.length)[0]?.title || nameFromKey(key);
   const publisher = entry?.publisher || items.find((i) => i.publisher)?.publisher || '';
   const coverUrl = entry?.cover_url || items.find((i) => i.cover_url)?.cover_url || '';
-  const issues = new Set(items.map((i) => i.issue_number).filter(Boolean)).size;
+  const listed = seriesListed(items);
   const open = items.filter((i) => i.status === 'pre_order' && !cutoffPassed(i));
   const rest = items.filter((i) => !open.includes(i));
 
   const ask = state !== 'order'; // nothing here says to follow a series the shop can't order
   const openCovers = open.filter(orderable).length;
-  const about = issues
-    ? `${issues} ${issues === 1 ? 'issue' : 'issues'} listed${openCovers ? `, ${openCovers} ${openCovers === 1 ? 'cover' : 'covers'} open for pre-order now` : ''}.`
+  const about = listed
+    ? `${listed}${openCovers ? `, ${openCovers} ${openCovers === 1 ? 'cover' : 'covers'} open for pre-order now` : ''}.`
     : `Just announced: no issues are listed yet.${ask ? '' : ' Follow it now and each issue goes on your pull list as soon as we list it.'}`;
   setPageMeta({ title: `${shop} — ${name}`, description: `${name}${publisher ? ` from ${publisher}` : ''} at ${shop}. ${about}${ask ? '' : ' Follow the series and every new issue is added to your pull list automatically.'}` });
 

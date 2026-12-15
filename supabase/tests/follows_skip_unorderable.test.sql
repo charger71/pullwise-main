@@ -131,6 +131,26 @@ begin
   assert pg_temp.notes() = array['gamma: all'], format('note all: %s', pg_temp.notes());
 end $$;
 
+-- ask counts issues by their main cover; ask_covers counts every open cover the shop can't order, for an all-covers follow.
+-- Ratio covers and reprints are left out, as a follow never adds them.
+do $$
+declare p jsonb;
+begin
+  insert into public.items (title, issue_number, variant, status, publisher, foc_date, order_state)
+  select 'KAPPA', v.issue, v.variant, 'pre_order', 'Pub', public.reservations_close_through() + 14, v.state
+  from (values
+    ('1', null, 'order'),
+    ('1', 'CVR B OTHER', 'ask'),
+    ('1', 'CVR C OTHER', 'ask'),
+    ('1', '1:25 RATIO VAR', 'ask'),
+    ('1', '2ND PTG', 'ask'),
+    ('2', null, 'hide')
+  ) v(issue, variant, state);
+  p := public.series_follow_preview('kappa');
+  assert (p->>'issues')::int = 1 and (p->>'ask')::int = 1 and (p->>'ask_covers')::int = 3, format('ask by issue, ask_covers by cover: %s', p);
+  delete from public.items where title = 'KAPPA';
+end $$;
+
 -- No note for a title on the list, one the customer removed, or a mature one they can't have.
 do $$
 declare c public.customers := (select c from public.customers c where first_name = 'Ed');
@@ -273,7 +293,8 @@ begin
   assert pg_temp.list('Hal') = pg_temp.list('Flo') and pg_temp.list('Ivy') = pg_temp.list('Flo'), 'Hal and Ivy';
   perform pg_temp.sign_in('Ann');
   assert pg_temp.notes() = '{}', 'no notes when every title can be ordered';
-  assert (public.series_follow_preview('alpha')->>'issues')::int = 3 and (public.series_follow_preview('alpha')->>'ask')::int = 0, 'the preview counts all three';
+  assert (public.series_follow_preview('alpha')->>'issues')::int = 3 and (public.series_follow_preview('alpha')->>'ask')::int = 0
+     and (public.series_follow_preview('alpha')->>'ask_covers')::int = 0, 'the preview counts all three';
 end $$;
 
 -- Who may call what.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { discountFor, followedSeries, totals, tiersFrom, DEFAULT_TIERS } from './discount.js';
+import { discountFor, followedSeries, totals, tiersFrom, DEFAULT_TIERS, askLine } from './discount.js';
 
 assert.deepEqual(discountFor(0), { pct: 0, next: { pct: 10, more: 1 } });
 assert.deepEqual(discountFor(1), { pct: 10, next: { pct: 15, more: 15 } });
@@ -14,6 +14,18 @@ const f = (kind, key) => ({ kind, key });
 assert.equal(followedSeries([f('series', 'a'), f('series', 'a'), f('series', 'b'), f('artist', 'c'), f('series', null)]), 2);
 assert.equal(followedSeries(), 0);
 assert.deepEqual(totals([l('a', 'open', 4.99, 2), l('b', 'open', null), l('c', 'cancelled')], 10), { subtotal: 9.98, discount: 1, total: 8.98 });
+
+// A line the shop hasn't ordered, on a title it can't order (Ask in store, or not shown), isn't added; once ordered or in, it is.
+// A missing order_state (an old database) counts as 'order'.
+const st = (status, order_state, price = 2) => ({ status, quantity: 1, item: { price, order_state } });
+assert.equal(totals([st('open', 'ask'), st('open', 'hide'), st('open', 'order'), st('open', undefined)], 0).subtotal, 4);
+assert.equal(totals([st('ordered', 'ask'), st('reordered', 'hide'), st('arrived', 'ask')], 0).subtotal, 6);
+assert.equal(askLine(st('open', 'ask')), true);
+assert.equal(askLine(st('open', 'hide')), true);
+assert.equal(askLine(st('open', 'order')), false);
+assert.equal(askLine(st('open', undefined)), false);
+assert.equal(askLine(st('ordered', 'ask')), false);
+assert.equal(askLine({ status: 'open', quantity: 1, item: null }), false);
 
 // tiers come from settings; off or custom
 assert.deepEqual(tiersFrom({}), DEFAULT_TIERS, 'no column → defaults');
