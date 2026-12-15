@@ -157,14 +157,14 @@ export function mountCatalogDefaults(pane, { sb }) {
     bar.innerHTML = `<section class="draft-bar" aria-label="Changes not applied">
       ${stale
         ? '<p class="admin-status admin-status--error">The defaults changed since this draft was started. Discard it and start again.</p>'
-        : `<p class="draft-bar__count">${changesText(list.length)}</p>
+        : `<p class="draft-bar__count" tabindex="-1" data-ctl="count">${changesText(list.length)}</p>
       <ul class="draft-bar__changes">${list.flatMap((c) => changeText(changeAudit(c, publishers), s.distributors)).map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
       ${reachHtml(state)}`}
       <div data-slot><div class="admin-actions">${stale ? discard : check + apply + discard}</div></div>
     </section>`;
     control('check')?.addEventListener('click', checkReach);
     control('apply')?.addEventListener('click', applyDraft);
-    control('discard').addEventListener('click', () => act(['add'], 'Discarding…', () => rpc('discard_default_draft'), () => {
+    control('discard').addEventListener('click', () => act(['discard', 'add'], 'Discarding…', () => rpc('discard_default_draft'), () => {
       added.clear();
       return 'Discarded. Nothing was changed.';
     }));
@@ -278,7 +278,8 @@ export function mountCatalogDefaults(pane, { sb }) {
     }
   }
   function checkReach() {
-    act(['check', 'discard'], 'Starting the check…', async () => {
+    // While it runs, focus waits on the count: on Discard, a second Enter would delete the owners' shared draft.
+    act(['check', 'count', 'discard'], 'Starting the check…', async () => {
       const version = await rpc('start_default_reach', { p_version: s.draft.version });
       const text = await startJob(version);
       const got = await rpc('catalog_defaults');
@@ -291,7 +292,7 @@ export function mountCatalogDefaults(pane, { sb }) {
     const unchecked = uncheckedShops(s.reach.shops);
     const { version } = s.draft;
     if (unchecked && !(await askUnchecked(unchecked))) return;
-    act(['add'], 'Applying…', () => rpc('apply_default_draft', { p_version: version, p_unchecked_ok: unchecked > 0 }), () => {
+    act(['apply', 'discard', 'add'], 'Applying…', () => rpc('apply_default_draft', { p_version: version, p_unchecked_ok: unchecked > 0 }), () => {
       added.clear();
       return 'Applied. Shops get it with their next hourly update.';
     });
@@ -314,7 +315,7 @@ export function mountCatalogDefaults(pane, { sb }) {
       }
       on(`remove:${key}`, () => {
         added.delete(key);
-        if (FORMATS.some(([format]) => target().publishers[`${key}:${format}`])) return edit(['add'], { choices: withPublisher(target().publishers, key, { issues: null, trades: null }) });
+        if (FORMATS.some(([format]) => target().publishers[`${key}:${format}`])) return edit([`remove:${key}`, 'add'], { choices: withPublisher(target().publishers, key, { issues: null, trades: null }) });
         draw(); // it was only on the list
         setStatus(status, `${nameOf(key)} is off the list.`);
         focusOn(['add']);

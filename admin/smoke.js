@@ -153,16 +153,42 @@ const OPEN_MORE = {
     const pane = document.createElement('div');
     el.append(pane);
     const { mountCatalogDefaults } = await import('./sections/catalog-defaults.js');
-    mountCatalogDefaults(pane, { sb: stubClient() });
+    const sb = stubClient();
+    const answers = { // what this tab's client says instead of RPC_DATA
+      apply_default_draft: () => chain('', false, { code: 'P0001', message: 'Check Reach first.' }, null),
+      start_default_reach: () => chain('', false, null, 2),
+    };
+    const { rpc } = sb;
+    sb.rpc = (name, args) => (!BREAK && answers[name] ? answers[name]() : rpc(name, args));
+    const ctl = (name) => pane.querySelector(`[data-ctl="${name}"]`);
+    mountCatalogDefaults(pane, { sb });
     await new Promise((r) => setTimeout(r, 200));
     const waiting = pane.querySelectorAll('.draft-bar__changes li').length;
     if (waiting !== 2) throw new Error(`the catalog's defaults show ${waiting} changes waiting, not 2`);
-    stage.hidden = false;
-    pane.querySelector('[data-ctl="apply"]').click();
-    const ask = document.querySelector('dialog[open]');
-    stage.hidden = true;
-    if (!ask) throw new Error('applying with a shop unchecked did not ask first');
-    ask.close();
+    const realFetch = window.fetch;
+    stage.hidden = false; // focus only moves to what shows
+    try {
+      ctl('apply').click();
+      const ask = document.querySelector('dialog[open]');
+      if (!ask) throw new Error('applying with a shop unchecked did not ask first');
+      // Refused: the reason is beside Apply, and focus is back on it
+      ask.querySelector('[data-go]').click();
+      await new Promise((r) => setTimeout(r, 200));
+      if (!ctl('apply').closest('[data-slot]').querySelector('.dist-error')) throw new Error('a refused Apply did not show why beside Apply');
+      if (document.activeElement !== ctl('apply')) throw new Error('a refused Apply did not put focus back on Apply');
+      // A check that has started: focus must not land on Discard, which deletes the draft without asking
+      const now = RPC_DATA.catalog_defaults;
+      answers.catalog_defaults = () => chain('', false, null, { ...now, reach: { version: null, at: null, started_at: new Date().toISOString(), shops: null } });
+      window.fetch = async () => new Response('{"started":true}', { status: 202 });
+      ctl('check').click();
+      await new Promise((r) => setTimeout(r, 200));
+      if (!ctl('check').disabled) throw new Error('Check Reach did not show the check running');
+      if (document.activeElement !== ctl('count')) throw new Error(`focus after Check Reach is on ${document.activeElement.dataset.ctl ?? 'nothing'}, not the count of changes`);
+    } finally {
+      window.fetch = realFetch;
+      document.querySelector('dialog[open]')?.close();
+      stage.hidden = true;
+    }
   },
 };
 
