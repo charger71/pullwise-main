@@ -2,8 +2,10 @@
 // Sets up a new shop end to end and adds it to shops.json. Run it on your computer, from the repo:
 //
 //   SUPABASE_ACCESS_TOKEN=… npm run add-shop -- --id main-street --name "Main Street Comics" \
-//     --domain mainstreetcomics.com --domain www.mainstreetcomics.com --owner-email owner@example.com
+//     --domain mainstreetcomics.com --domain www.mainstreetcomics.com --owner-email owner@example.com --distributors "lunar prh"
 //
+// --distributors: the distributors the shop orders from, by key, separated by spaces or commas (required unless --catalog).
+//          --other-titles ask|hide: the other distributors' titles are shown with Ask in store (the default) or not shown.
 // Options: --owner-name "Pat Smith"  --shop-email hello@…  --phone "(555) 555-0100"  --timezone America/Chicago
 //          --region us-east-1  --org <organization slug>  --project-ref <use an existing project>  --canary
 //          --super (make the owner Super Admin)  --catalog (this is the master catalog the other shops sync from)
@@ -21,7 +23,9 @@
 //   3. Auth: site URL, sign-in redirect URLs, and the Magic Link email with its 6-digit code.
 //   4. Function secrets (SITE_URL, CRON_SECRET, Resend, the master catalog's address) and the matching vault secrets
 //      for the hourly jobs.
-//   5. Shop Settings: name, email, phone, timezone (only while they're still the starting values).
+//   5. Shop Settings: name, email, phone, timezone (only while they're still the starting values). Then, except in the master
+//      catalog, the distributors the shop orders from, with the distributor rule on (only while the shop has no titles
+//      and the owner hasn't changed a distributor setting; see distributorsSql).
 //   6. The owner's login and staff row (Super Admin with --super).
 //   7. Deploys the Edge Functions.
 //   8. Adds the shop to shops.json.
@@ -43,14 +47,21 @@ const CLI_VERSION = '2.121.0';
 export const lit = (v) => (v == null || v === '' ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
 const randomSecret = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
 
+/** A distributor key as the registry has them; anything else can't be one, and never reaches SQL. */
+const DISTRIBUTOR_KEY = /^[a-z0-9_-]+$/;
+/** --other-titles → the mode stored for a distributor the shop doesn't order from. */
+const OTHER_TITLES = { ask: 'ask_in_store', hide: 'hide' };
+
 export function parseArgs(argv) {
-  const o = { domains: [], canary: false, super: false, catalog: false, app: false, locations: false, hidePasswords: false, timezone: 'America/New_York', region: 'us-east-1' };
+  const o = { domains: [], distributors: [], otherTitles: 'ask', canary: false, super: false, catalog: false, app: false, locations: false, hidePasswords: false, timezone: 'America/New_York', region: 'us-east-1' };
   const names = { '--id': 'id', '--name': 'name', '--owner-email': 'ownerEmail', '--owner-name': 'ownerName', '--shop-email': 'shopEmail',
     '--phone': 'phone', '--timezone': 'timezone', '--region': 'region', '--org': 'org', '--project-ref': 'projectRef' };
   for (let i = 0; i < argv.length; i++) {
     const [flag, inline] = argv[i].split(/=(.*)/s);
     const value = () => (inline !== undefined ? inline : argv[++i]);
     if (flag === '--domain') o.domains.push(String(value()).toLowerCase());
+    else if (flag === '--distributors') o.distributors.push(...String(value() ?? '').toLowerCase().split(/[\s,]+/).filter(Boolean));
+    else if (flag === '--other-titles') o.otherTitles = value();
     else if (flag === '--canary') o.canary = true;
     else if (flag === '--super') o.super = true;
     else if (flag === '--catalog') o.catalog = true;
@@ -62,8 +73,11 @@ export function parseArgs(argv) {
   }
   const missing = ['id', 'name', 'ownerEmail'].filter((k) => !o[k]);
   if (!o.domains.length) missing.push('domain');
+  if (!o.catalog && !o.distributors.length) missing.push('distributors');
   if (missing.length) throw new Error(`Missing: ${missing.map((k) => `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`).join(', ')}`);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.ownerEmail)) throw new Error('--owner-email doesn’t look like an email address');
+  checkDistributors(o.distributors, o.otherTitles);
+  o.distributors = [...new Set(o.distributors)];
   o.ownerName ||= o.ownerEmail.split('@')[0];
   o.shopEmail ||= o.ownerEmail;
   return o;
@@ -117,6 +131,59 @@ export function settingsSql(o) {
 where id = 1 and shop_name = ${lit(SEED_SHOP_NAME)};`;
 }
 
+function checkDistributors(keys, otherTitles) {
+  const bad = keys.filter((k) => !DISTRIBUTOR_KEY.test(k));
+  if (bad.length) throw new Error(`Unknown distributor: ${bad.join(', ')}`);
+  if (!Object.hasOwn(OTHER_TITLES, otherTitles)) throw new Error('--other-titles: ask or hide');
+}
+
+/**
+ * The distributors a new shop orders from, and the distributor rule on (decision 7 of step 2c). Only overrides are stored, as the
+ * owner's own functions store them (20270513000000_distributor_settings.sql): a distributor the shop orders from keeps the catalog's
+ * default (no row, or no mode), every other one gets the --other-titles mode unless that is its default already (a closed one is
+ * Ask in store anyway). Ranks are never written.
+ * Safe to run again: it does nothing once the shop has any title (a new shop has none: once the hourly copy has started the
+ * owner's titles would move, and the master catalog's own titles, catalog_id null, keep a by-hand run from turning the rule on
+ * there) or once the owner has changed a distributor setting (any history row for distributor_settings). Until then a run
+ * with other answers replaces the last run's. It writes no history row itself: history is what the owner changed, with who
+ * changed it, and setup is neither; that is also how a later run tells the owner's choices from setup's.
+ * The rule goes on as set_order_rule(true) turns it on (the switch, then apply_order_choices, which gives any title its
+ * order_state), taking the distributor_rule row first. set_order_rule itself refuses a database without catalog titles, which a
+ * new shop always is. A key the shop's registry doesn't have, or one not open yet (coming_soon), raises "Unknown distributor".
+ */
+export function distributorsSql(o) {
+  const keys = [...new Set(o.distributors ?? [])];
+  if (!keys.length) throw new Error('Missing: --distributors');
+  const other = o.otherTitles ?? 'ask';
+  checkDistributors(keys, other);
+  return `do $distributors$
+declare
+  v_keys text[] := array[${keys.map(lit).join(', ')}]::text[];
+  v_bad  text;
+begin
+  select string_agg(k, ', ' order by k) into v_bad from unnest(v_keys) k
+  where not exists (select 1 from public.distributors d where d.key = k and d.key <> 'other' and d.status <> 'coming_soon');
+  if v_bad is not null then
+    raise exception 'Unknown distributor: %', v_bad using errcode = 'P0001';
+  end if;
+  -- The rule's row first, as every save and the rule itself take it, then the settings and titles.
+  perform 1 from public.distributor_rule where id = 1 for update;
+  if exists (select 1 from public.items)
+     or exists (select 1 from public.staff_audit where table_name = 'distributor_settings') then
+    return;
+  end if;
+  insert into public.shop_distributors (distributor, mode)
+  select d.key, case when d.key = any (v_keys) then null
+                     else nullif(${lit(OTHER_TITLES[other])}, case when d.status = 'active' then 'order' else 'ask_in_store' end) end
+  from public.distributors d
+  where d.key <> 'other' and d.status <> 'coming_soon'
+  on conflict (distributor) do update set mode = excluded.mode;
+  delete from public.shop_distributors where mode is null and rank is null;
+  update public.distributor_rule set enabled = true, changed_at = now() where id = 1 and not enabled;
+  perform public.apply_order_choices();
+end $distributors$;`;
+}
+
 export function staffSql(userId, o) {
   let sql = `insert into public.staff (user_id, name, is_owner) values (${lit(userId)}, ${lit(o.ownerName)}, true) on conflict (user_id) do nothing;`;
   if (o.super) {
@@ -140,6 +207,8 @@ export async function addShop(o, deps) {
   const { api, cli, sql, authAdmin, readShops, writeShops, log, sleep } = deps;
   const shops = readShops();
   const existing = shops.shops.find((s) => s.id === o.id);
+  // The master catalog never uses the distributor rule: a run for it without --catalog would turn the rule on there.
+  if (existing?.catalog && !o.catalog) throw new Error(`${o.id} is the master catalog in shops.json: run it with --catalog`);
   const taken = shops.shops.filter((s) => s.id !== o.id).flatMap((s) => s.domains.filter((d) => o.domains.includes(d)).map((d) => `${d} (${s.id})`));
   if (taken.length) throw new Error(`Already used by another shop: ${taken.join(', ')}`);
   const result = { created: false, dbPassword: null, ownerPassword: null };
@@ -198,8 +267,12 @@ export async function addShop(o, deps) {
   await api('POST', `/projects/${ref}/secrets`, secrets);
   await sql(ref, vaultSql(ref, cronSecret));
 
-  // 5. Shop Settings
+  // 5. Shop Settings, and the distributors the shop orders from (before the functions are deployed, so nothing is copied yet)
   await sql(ref, settingsSql(o));
+  if (!o.catalog) {
+    log(`Distributors: orders from ${o.distributors.join(', ')}; the others' titles ${o.otherTitles === 'hide' ? 'are not shown' : 'say Ask in store'}…`);
+    await sql(ref, distributorsSql(o));
+  }
 
   // 6. Owner
   log(`Adding the owner, ${o.ownerEmail}…`);

@@ -33,9 +33,14 @@ export function discountFor(count, tiers = DEFAULT_TIERS) {
   return { pct: now.pct, next: next ? { pct: next.pct, more: next.min - count } : null };
 }
 
-/** Subtotal at cover price (lines without a price are skipped), the discount taken off, and the total, in cents-rounded dollars. */
+/** A line not ordered yet, on a title the shop can't order (Ask in store, or not shown): it won't be ordered, so no total counts it. */
+export const askLine = (l) => l.status === 'open' && ['ask', 'hide'].includes(l.item?.order_state);
+/** What an estimated total says when it leaves out askLine lines: '' when there are none. */
+export const askTotalsNote = (lines) => (lines.some(askLine) ? 'Ask in store titles aren’t counted.' : '');
+
+/** Subtotal at cover price (lines without a price, and askLine lines, are skipped), the discount taken off, and the total, in cents-rounded dollars. */
 export function totals(lines, pct) {
-  const subtotal = lines.filter((l) => ACTIVE.includes(l.status) && l.item?.price != null).reduce((n, l) => n + l.item.price * l.quantity, 0);
+  const subtotal = lines.filter((l) => ACTIVE.includes(l.status) && l.item?.price != null && !askLine(l)).reduce((n, l) => n + l.item.price * l.quantity, 0);
   const discount = Math.round(subtotal * pct) / 100;
   return { subtotal, discount, total: Math.round((subtotal - discount) * 100) / 100 };
 }

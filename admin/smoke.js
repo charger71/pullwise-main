@@ -21,6 +21,10 @@ const TABLE_ROWS = {
   trust_settings: [{ id: 1, pickup_pause_enabled: true, verification_enabled: true, unproven_weekly_cap_cents: 4000, warning_days: 7, pause_days: 14, monthly_warning_days: 21, monthly_pause_days: 35, auto_resume_on_pickup: true, reliability_started_at: '2026-11-01' }],
   trust_settings_log: [{ setting: 'verification_enabled', from_value: 'false', to_value: 'true', staff_name: 'Test Owner', created_at: '2026-11-01T15:00:00Z' }],
   staff: [{ user_id: 'u1', name: 'Test Owner', is_owner: true }],
+  // The shop's distributors: the rule is on, and it doesn't order from Lunar.
+  distributors: [{ key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 }, { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 }, { key: 'other', name: 'Other', status: 'active', default_rank: null }],
+  shop_distributors: [{ distributor: 'lunar', mode: 'ask_in_store', rank: null }],
+  distributor_rule: [{ id: 1, enabled: true }],
   // Import → Recent Runs, the Backup Log (the made-up client ignores filters, so every log shows all).
   job_log: [
     { id: 2, job: 'restore', ok: false, message: 'owner@example.com: replace — customers FAILED (violates foreign key)', created_at: '2026-10-02T15:00:00Z' },
@@ -33,6 +37,23 @@ const TABLE_ROWS = {
   ],
 };
 const RPC_DATA = {
+  // Shop Settings → Distributors: Lunar is off, and DC's trades were moved to PRH.
+  distributor_settings: {
+    enabled: true,
+    distributors: [
+      { key: 'prh', name: 'PRH', status: 'active', titles: 4812, mode: 'order', set_mode: null, rank: 1, set_rank: null },
+      { key: 'lunar', name: 'Lunar', status: 'active', titles: 3290, mode: 'ask_in_store', set_mode: 'ask_in_store', rank: 2, set_rank: null },
+    ],
+    publishers: [{ key: 'dc', name: 'DC', spellings: ['DC', 'DC Black Label'], issues: { choice: 'lunar', default: 'lunar', set: false }, trades: { choice: 'prh', default: 'lunar', set: true } }],
+    last: { at: '2026-12-01T15:00:00Z', by: 'Test Owner' },
+  },
+  distributor_publishers: [{ key: 'dc', name: 'DC', titles: 900 }, { key: 'image', name: 'Image Comics', titles: 400 }],
+  distributor_off_preview: { titles: 4812, also: [], also_total: 0, only: 4812, customers: 23, copies: 61, store_copies: 12, last_one: true },
+  // Ordering → Can't Order: Lunar is off, so these two can't be ordered.
+  staff_cant_order: [
+    { item_id: 11, title: 'Starfall Rangers', issue_number: '4', variant: 'Cover A', publisher: 'Test Pub', release_date: '2027-01-14', foc_date: '2026-12-20', distributor: 'lunar', customers: 6, copies: 7, line_ids: [101, 102, 103, 104, 105, 106] },
+    { item_id: 12, title: 'Grave Garden Vol. 2', issue_number: null, variant: null, publisher: 'Test Pub', release_date: '2027-02-04', foc_date: null, distributor: 'lunar', customers: 2, copies: 2, line_ids: [107, 108] },
+  ],
   is_owner: true,
   push_news_reach: 143,
   staff_list: [OWNER],
@@ -90,6 +111,32 @@ const stubClient = () => ({
   removeChannel: async () => 'ok',
 });
 
+/** More to open on a screen than what it starts with. */
+const OPEN_MORE = {
+  // Ordering's Can't Order tab, with its two titles
+  reservations: async (el) => {
+    el.querySelector('[data-view="cantorder"]').click();
+    await new Promise((r) => setTimeout(r, 200));
+    const rows = el.querySelectorAll('[data-cant] tbody tr').length;
+    if (rows !== 2) throw new Error(`Can't Order shows ${rows} titles, not 2`);
+  },
+  // Its Distributors tab, and the dialog for turning one off
+  settings: async (el) => {
+    el.querySelector('[data-tab="distributors"]').click();
+    await new Promise((r) => setTimeout(r, 200));
+    const menu = el.querySelector('[data-ctl="mode:prh"]');
+    stage.hidden = false; // the dialog only opens while its tab shows
+    menu.dispatchEvent(new Event('pointerdown')); // picked with a pointer: a change made with keys waits
+    menu.value = 'hide';
+    menu.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r, 200));
+    const dialog = document.querySelector('dialog[open]');
+    stage.hidden = true;
+    if (!dialog) throw new Error('turning a distributor off did not ask first');
+    dialog.close();
+  },
+};
+
 const results = document.getElementById('results');
 const stage = document.getElementById('stage');
 const row = (name, ok, details) => results.insertAdjacentHTML('beforeend', `<tr><td>${name}</td><td>${ok ? '✓ passed' : '<strong class="form-error">✗ FAILED</strong>'}</td><td>${String(details).replace(/</g, '&lt;')}</td></tr>`);
@@ -112,6 +159,7 @@ async function main() {
       const module = await import(`./sections/${name}.js`);
       await module.mount(el, { sb: stubClient(), isOwner: true });
       await new Promise((r) => setTimeout(r, 400)); // let the screen's own loading finish
+      await OPEN_MORE[name]?.(el);
       const shown = [...el.querySelectorAll('.form-error')].map((n) => n.textContent.trim()).filter(Boolean);
       if (shown.length) problems.push(`error shown on screen: ${shown[0].slice(0, 160)}`);
       if (!el.textContent.trim()) problems.push('screen is empty');

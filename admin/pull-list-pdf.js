@@ -5,7 +5,7 @@
 import { holdUntil } from '../js/dates.js';
 import { itemTitle, sizedImage, formatPhone } from '../js/util.js';
 import { SITE_URL } from '../js/config.js';
-import { followedSeries, discountFor, totals, tiersFrom } from '../js/discount.js';
+import { followedSeries, discountFor, totals, tiersFrom, askTotalsNote } from '../js/discount.js';
 import { loadScript } from './lib.js';
 
 // jsPDF 2.5.1 and jspdf-autotable 3.8.2, kept in js/vendor/jspdf (copied from their npm packages).
@@ -65,7 +65,7 @@ export const day = (iso, opts = { month: 'short', day: 'numeric' }) => (iso ? ne
  * @param {{ shop_name: string, colors?: object, phone?: string }} o.shop
  * @param {string} o.customerName
  * @param {string} [o.customerPhone]  printed on the right of the name line
- * @param {Array}  o.lines    pull-list lines: { quantity, status, arrived_on, item: { title, issue_number, variant, publisher, price, release_date } }
+ * @param {Array}  o.lines    pull-list lines: { quantity, status, arrived_on, item: { title, issue_number, variant, publisher, price, release_date, order_state } }
  * @param {Array}  [o.follows] the customer's subscriptions { kind, key }: their series follows set the discount
  * @param {number} o.holdDays
  * @param {string} o.today    YYYY-MM-DD in shop time
@@ -228,7 +228,7 @@ function drawPullList(doc, { shop, customerName, customerPhone = '', lines, foll
     }
     doc.setTextColor(...grey).setFont('helvetica', 'normal').setFontSize(8.5);
     // While the discount program is on, every printout says the shop can adjust it at the register.
-    const note = `Based on cover prices${pct ? `, less ${pct}% pull list discount (${seriesN} series followed)` : ''}${priced.length < printed.length ? ` (${printed.length - priced.length} without a price are not counted)` : ''}; tax not included. Pay at pickup.${tiers.length ? ` ${clean(shop.shop_name) || 'The shop'} reserves the right to adjust or remove pull list discounts based on actual purchases.` : ''}`;
+    const note = `Based on cover prices${pct ? `, less ${pct}% pull list discount (${seriesN} series followed)` : ''}${priced.length < printed.length ? ` (${printed.length - priced.length} without a price are not counted)` : ''}; tax not included.${askTotalsNote(printed) && ` ${clean(askTotalsNote(printed))}`} Pay at pickup.${tiers.length ? ` ${clean(shop.shop_name) || 'The shop'} reserves the right to adjust or remove pull list discounts based on actual purchases.` : ''}`;
     doc.text(doc.splitTextToSize(note, W - 2 * M), M, rowY + 2);
   }
 

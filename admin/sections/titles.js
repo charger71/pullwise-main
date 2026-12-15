@@ -2,7 +2,7 @@
 // changes in the list (status, staff pick, hidden), a read-only info view (click
 // the name), a full edit form, and who ordered each title.
 
-import { $, $$, esc, must, toast, isPhone, openDialog, debounce, customerFilter, fmtDate, STATUS_LABELS, setStatus, sortableTable, titleFilter, solidIcon, friendlyError, hintFold, fetchAll, fmtDateTime, formatPhone, itemName, withCustomers, downloadCsv, listLocations, toListTop } from '../lib.js';
+import { $, $$, esc, must, toast, isPhone, openDialog, debounce, customerFilter, fmtDate, STATUS_LABELS, setStatus, sortableTable, titleFilter, listingIds, solidIcon, friendlyError, hintFold, fetchAll, fmtDateTime, formatPhone, itemName, withCustomers, downloadCsv, listLocations, toListTop } from '../lib.js';
 import { imageField, uploadImage } from '../images.js';
 import { orderingFields, saveTitle } from '../title-save.js';
 import { price } from '../../js/util.js';
@@ -11,6 +11,7 @@ import { confirmUnorderable } from '../unorderable.js';
 import { addDays, weekStart } from '../../js/dates.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, IS_CATALOG } from '../../js/config.js';
 import { prhApiItem } from '../../js/import/distributors.js';
+import { orderReason } from '../distributors.js';
 
 const PAGE = 50;
 let state = { q: '', status: '', category: '', flag: '', visibility: '', sort: 'updated', dir: 'desc', offset: 0, foc: '', release: '' };
@@ -19,6 +20,10 @@ const SORT_COLUMN = { updated: 'updated_at', orders: 'order_count', foc: 'foc_da
 let categories = [];
 let sb;
 let isOwner = false;
+// The titles another distributor lists under the code searched for: worked out once per search, so paging reuses them.
+let listed = { q: null, ids: null };
+const listedFor = (q) => (listed.q === q ? listed.ids : (listed = { q, ids: listingIds(sb, q) }).ids);
+let loadRun = 0; // a list that answers after a newer one was asked for is dropped
 
 /** "Nov 4", or "Jan 6, 2027" when it isn't this year (a two-digit year read like a day). */
 /** Google Images search for a title's cover, from what we know about it (opens in a new tab; admin only). */
@@ -33,6 +38,7 @@ const DEFAULT_STATE = { q: '', status: '', category: '', flag: '', visibility: '
 export async function mount(el, ctx) {
   sb = ctx.sb;
   isOwner = ctx.isOwner === true;
+  listed = { q: null, ids: null };
   // The Dashboard's Needs Attention links open the list already filtered (e.g. { flag: 'no_cover', visibility: 'visible' }).
   try {
     const wanted = sessionStorage.getItem('admin-titles-filter');
@@ -271,11 +277,12 @@ function syncDateSelects(el) {
   }
 }
 
-/** The items query for the tab, filters and sort now chosen, so the list and its export always agree. */
-function filteredTitles(columns, options) {
+/** The items query for the tab, filters and sort now chosen, so the list and its export always agree. ids: listedFor(state.q). */
+function filteredTitles(columns, options, ids = []) {
   let q = sb.from('items').select(columns, options);
-  // Same matching as the site search ("spiderman 7" finds SPIDER-MAN #7), plus SKU, UPC and ISBN as typed.
-  const match = titleFilter(state.q, { codes: true });
+  // Same matching as the site search ("spiderman 7" finds SPIDER-MAN #7), plus SKU, UPC and ISBN as typed, and every
+  // distributor's code.
+  const match = titleFilter(state.q, { codes: true, ids });
   if (match) q = q.or(match);
   if (state.status) q = q.eq('status', state.status);
   if (state.category === 'none') q = q.is('category_id', null);
@@ -295,8 +302,8 @@ function filteredTitles(columns, options) {
     : q.order(SORT_COLUMN[state.sort] ?? 'updated_at', { ascending: asc, nullsFirst: false });
 }
 
-// The first columns use the Import screen's header names (js/import/distributors.js). ComicStore's Import also reads
-// Distributor and Hidden, so its existing titles match on distributor + SKU instead of being added again.
+// The first columns use the Import screen's header names (js/import/distributors.js). Distributor and SKU are the chosen
+// listing's: the distributor orders go to and its code. A title's other distributors and codes are in Title Info.
 const EXPORT_HEADER = ['Title', 'Issue', 'Variant', 'Publisher', 'Category', 'Price', 'FOC Date', 'Release Date', 'UPC', 'ISBN', 'SKU', 'Creators', 'Description', 'Mature', 'Cover URL', 'Status', 'Distributor', 'Hidden'];
 const EXPORT_COLUMNS = 'title,issue_number,variant,publisher,category_id,price,foc_date,release_date,upc,isbn,sku,creators,description,mature,cover_url,status,distributor,hidden';
 const yesNo = (v) => (v ? 'Y' : 'N');
@@ -308,7 +315,8 @@ async function exportTitles(btn) {
   btn.textContent = 'Exporting…';
   try {
     const names = new Map(categories.map((c) => [c.id, c.name]));
-    const items = await fetchAll(() => filteredTitles(EXPORT_COLUMNS).order('id'));
+    const ids = await listedFor(state.q);
+    const items = await fetchAll(() => filteredTitles(EXPORT_COLUMNS, undefined, ids).order('id'));
     if (!items.length) return toast('No titles match, so there is nothing to export.', 'error');
     downloadCsv(`titles-${localToday()}.csv`, EXPORT_HEADER, items.map((i) => [i.title, i.issue_number, i.variant, i.publisher, names.get(i.category_id), i.price, i.foc_date, i.release_date, i.upc, i.isbn, i.sku, i.creators, i.description, yesNo(i.mature), i.cover_url, STATUS_LABELS[i.status] ?? i.status, i.distributor, yesNo(i.hidden)]), { textColumns: ['Issue', 'UPC', 'ISBN', 'SKU'] });
     toast(`Exported ${items.length.toLocaleString()} ${items.length === 1 ? 'title' : 'titles'}.`);
@@ -367,8 +375,12 @@ async function load(el) {
   const wrap = tbody.closest('.admin-table-wrap');
   wrap.dataset.loading = ''; // the spinner over the list (see .admin-table-wrap[data-loading])
   $('[data-count]', el).textContent = 'Loading titles…';
-  const q = filteredTitles('id,title,issue_number,variant,publisher,upc,isbn,status,foc_date,release_date,staff_pick,featured,hidden,cover_url,sku,distributor,category_id', { count: 'exact' });
+  const mine = ++loadRun;
+  const ids = await listedFor(state.q);
+  if (mine !== loadRun) return;
+  const q = filteredTitles('id,title,issue_number,variant,publisher,upc,isbn,status,foc_date,release_date,staff_pick,featured,hidden,cover_url,sku,distributor,category_id', { count: 'exact' }, ids);
   const { data, count, error } = await q.order('id').range(state.offset, state.offset + PAGE - 1);
+  if (mine !== loadRun) return;
   delete wrap.dataset.loading;
   if (error) {
     $('[data-count]', el).textContent = '';
@@ -479,6 +491,11 @@ async function whoOrdered(itemId, { onLeave = () => true } = {}) {
         /* the link still opens the list */
       }
       d.close();
+      // Opened from that screen (a guest from Ordering is #reservations), the hash doesn't change, so route() wouldn't run.
+      if (location.hash === link.getAttribute('href')) {
+        e.preventDefault();
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
     });
   } catch (err) {
     body.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;
@@ -553,19 +570,60 @@ export async function showTitleInfo(ctx, id) {
   return titleInfo(null, id);
 }
 
+/** Who Ordered opened from another screen (Ordering → Can’t Order): the same dialog. */
+export function showWhoOrdered(ctx, itemId) {
+  sb = ctx.sb;
+  return whoOrdered(itemId);
+}
+
+/** A listing's distributor as Title Info names it: the registry's name, else its key. */
+const listingName = (r) => r.name || r.distributor;
+
+/**
+ * A title's distributors: staff_title_listings() for Title Info's table, in its order, and of those the ones that list it now
+ * (not withdrawn, not Other), with the table's names, for Source and Edit's note. Throws when any of it can't be read.
+ */
+async function titleListings(id) {
+  const [rows, own] = await Promise.all([
+    must(sb.rpc('staff_title_listings', { p_item: id })),
+    must(sb.from('item_listings').select('distributor,stock_code').eq('item_id', id).is('withdrawn_on', null).neq('distributor', 'other')),
+  ]);
+  const now = new Set(own.map((l) => `${l.distributor}\n${l.stock_code}`));
+  return { rows, listedBy: rows.filter((r) => now.has(`${r.distributor}\n${r.stock_code}`)).map((r) => ({ name: listingName(r), code: r.stock_code })) };
+}
+
+const TRADES = ['trades', 'omnibuses'];
+
+/** Title Info's Distributors table: each listing, its code, and the one orders go to with why (no reasons while the rule is off). */
+function listingsTable(item, rows) {
+  const opts = { publisher: item.publisher, trades: TRADES.includes(item.catalog_category ?? categories.find((c) => c.id === item.category_id)?.slug) };
+  const here = rows.find((r) => r.orders_here);
+  return `<div class="admin-table-wrap"><table class="admin-table cards is-stack">
+      <thead><tr><th scope="col">Distributor</th><th scope="col">Code</th><th scope="col">Orders</th></tr></thead>
+      <tbody>${rows.map((r) => {
+        const why = orderReason(r, { ...opts, first: here && listingName(here) }); // next names the one orders go to
+        return `<tr><td class="card-title">${esc(listingName(r))}</td><td class="card-line font-mono">${esc(r.stock_code)}</td><td class="card-wide">${r.orders_here ? '<span class="pill pill--done">Orders go here</span> ' : ''}${esc(why)}</td></tr>`;
+      }).join('')}</tbody></table></div>`;
+}
+
 /** Everything about one title at a glance (read-only), with Edit and Who ordered. Opened by clicking its name in the list. */
 async function titleInfo(listEl, id) {
   const d = openDialog('Title Info', '<p class="admin-hint" aria-busy="true">Loading…</p>', { wide: true });
   const body = $('.dialog__body', d);
   try {
-    const [item, lines] = await Promise.all([
+    // The distributors are extra: if they can't be read, the rest still shows and the table says so.
+    const [item, lines, listings] = await Promise.all([
       must(sb.from('items').select('*').eq('id', id).single()),
       must(sb.from('reservations').select('quantity,order_id').eq('item_id', id).in('status', LIVE_LINE).limit(5000)),
+      titleListings(id).catch((error) => ({ error })),
     ]);
     const orders = new Set(lines.map((l) => l.order_id)).size;
     const copies = lines.reduce((n, l) => n + l.quantity, 0);
     const category = categories.find((c) => c.id === item.category_id)?.name;
-    const source = item.catalog_id ? 'Master catalog' : { lunar: 'Lunar', prh: 'PRH' }[item.distributor] ?? 'Added by hand';
+    // Source: where the title came from, and every distributor that lists it (once each, in the table's order).
+    const listedBy = [...new Set(listings.listedBy?.map((l) => l.name))].join(', ');
+    const source = item.catalog_id ? ['Master catalog', listedBy].filter(Boolean).join(' · ')
+      : listedBy || (listings.error && item.distributor && item.distributor !== 'other' ? item.distributor : 'Added by hand');
     // Laid out like the shop's own title details (cover beside the title, description under it), plus what only staff see.
     const pills = [
       `<span class="pill pill--${esc(item.status)}">${esc(STATUS_LABELS[item.status] ?? item.status)}</span>`,
@@ -601,6 +659,8 @@ async function titleInfo(listEl, id) {
           ${item.creators ? `<p class="card__meta">By ${esc(item.creators)}</p>` : ''}
         </div>
       </div>
+      ${listings.error ? `<section class="title-info__dists" aria-labelledby="ti-dists"><h4 id="ti-dists">Distributors</h4><p class="form-error">Couldn’t load the distributors: ${esc(friendlyError(listings.error))}</p></section>`
+        : listings.rows.length ? `<section class="title-info__dists" aria-labelledby="ti-dists"><h4 id="ti-dists">Distributors</h4>${listingsTable(item, listings.rows)}</section>` : ''}
       <section class="title-info__more" aria-label="More about this title">
         <h4>More</h4>
         <dl class="info-list">${more.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
@@ -619,12 +679,17 @@ async function titleInfo(listEl, id) {
 }
 
 async function edit(listEl, id) {
-  const item = id ? await must(sb.from('items').select('*').eq('id', id).single()) : { status: 'pre_order', distributor: 'other', mature: false, staff_pick: false, featured: false, hidden: false, badges: [] };
+  const [item, listings] = id
+    ? await Promise.all([must(sb.from('items').select('*').eq('id', id).single()), titleListings(id).catch(() => null)])
+    : [{ status: 'pre_order', distributor: 'other', mature: false, staff_pick: false, featured: false, hidden: false, badges: [] }, null];
+  // Every distributor that lists it, with its code; the title's own when they can't be read.
+  const imported = listings ? listings.listedBy : item.distributor && item.distributor !== 'other' ? [{ name: item.distributor, code: item.sku }] : [];
+  const from = imported.map((l) => `${esc(l.name)}${l.code ? ` (${esc(l.code)})` : ''}`);
   const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur ?? '') ? ' selected' : ''}>${esc(label)}</option>`;
   const d = openDialog(id ? 'Edit Title' : 'New Title', `
     <form class="admin-form" novalidate>
       ${item.catalog_id ? hintFold('From the master catalog. Its title, retail price, dates, description, creators and cover follow the catalog (checked hourly); your shop price, status, category, badges, staff pick, homepage and hidden are yours and never change.') : ''}
-      ${!item.catalog_id && item.distributor && item.distributor !== 'other' ? hintFold(`Imported from ${item.distributor === 'lunar' ? 'Lunar' : 'PRH'} (${esc(item.sku)}). Re-importing its sheet refreshes title, retail price, dates and description, but never the shop price, status, category, badges, staff pick, homepage or hidden.`) : ''}
+      ${!item.catalog_id && from.length ? hintFold(`Imported from ${from.length > 1 ? `${from.slice(0, -1).join(', ')} and ${from.at(-1)}` : from[0]}. Re-importing its sheet refreshes title, retail price, dates and description, but never the shop price, status, category, badges, staff pick, homepage or hidden.`) : ''}
       <div class="form-grid form-grid--pairs">
         <div class="field span-2"><label for="e-title">Title <span class="req" aria-hidden="true">*</span></label><input id="e-title" name="title" required autocapitalize="words" value="${esc(item.title)}"></div>
         <div class="field"><label for="e-issue">Issue #</label><input id="e-issue" name="issue_number" value="${esc(item.issue_number)}"></div>

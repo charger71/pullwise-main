@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { seriesFollowFacts, alsoText, askText, staffAskText, followKindText, followName } from './series-follow.js';
+import { seriesFollowFacts, alsoText, askText, staffAskText, followKindText, followName, seriesListed } from './series-follow.js';
 
 // Next open issue with its cover and cutoff: FOC Monday 2026-11-23 → order by Saturday 2026-11-21.
 const preview = {
@@ -47,6 +47,28 @@ assert.equal(askText({ ...f, ask: 3 }), '3 more open issues: ask in store.');
 assert.equal(staffAskText({ ...f, ask: 0 }), '');
 assert.equal(staffAskText({ ...f, ask: 1 }), '1 more open issue can’t be ordered from a distributor you use.');
 assert.equal(staffAskText({ ...f, ask: 2 }), '2 more open issues can’t be ordered from a distributor you use.');
+
+// An all-covers follow counts covers (ask_covers); a main-cover follow, issues. A database without ask_covers counts issues.
+const askPreview = { ...preview, ask: 1, ask_covers: 3 };
+const allAsk = seriesFollowFacts(askPreview, { allCovers: true });
+assert.equal(askText(allAsk), '3 more open covers: ask in store.');
+assert.equal(staffAskText(allAsk), '3 more open covers can’t be ordered from a distributor you use.');
+assert.equal(askText(seriesFollowFacts({ ...preview, ask: 1, ask_covers: 1 }, { allCovers: true })), '1 more open cover: ask in store.');
+assert.equal(askText(seriesFollowFacts(askPreview)), '1 more open issue: ask in store.');
+assert.equal(staffAskText(seriesFollowFacts(askPreview)), '1 more open issue can’t be ordered from a distributor you use.');
+const oldDb = seriesFollowFacts({ ...preview, ask: 2 }, { allCovers: true });
+assert.equal(askText(oldDb), '2 more open issues: ask in store.');
+assert.equal(staffAskText(oldDb), '2 more open issues can’t be ordered from a distributor you use.');
+assert.equal(seriesFollowFacts({ ...preview, ask: 0, ask_covers: 0 }, { allCovers: true }).ask, 0);
+
+// What a series page says is listed: numbered issues, else titles without a number (a one-shot), else nothing.
+const it = (title, issue_number = null, variant = null) => ({ title, issue_number, variant });
+assert.equal(seriesListed([it('SAGA', '1'), it('SAGA', '1', 'CVR B'), it('SAGA', '2')]), '2 issues listed');
+assert.equal(seriesListed([it('SAGA', '1')]), '1 issue listed');
+assert.equal(seriesListed([it('BATMAN ONE SHOT'), it('BATMAN ANNUAL')]), '2 titles listed');
+assert.equal(seriesListed([it('BATMAN ONE SHOT')]), '1 title listed');
+assert.equal(seriesListed([it('BATMAN ONE SHOT'), it('Batman One Shot ', null, 'CVR B')]), '1 title listed', 'covers of one title count once');
+assert.equal(seriesListed([]), '');
 
 // What each follow adds, and its name in messages: a cover artist on one series names the series.
 assert.equal(followKindText({ kind: 'series', all_covers: false }), 'Series · main cover');

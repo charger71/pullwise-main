@@ -1,10 +1,10 @@
 // The header's search box: finds customers (name, email, phone, #pickup code) and titles (the same matching as the Titles screen,
-// plus SKU, UPC and ISBN) from any screen. It is a combobox: results show in a list under the box as staff type, the
+// plus SKU, UPC, ISBN and every distributor's code) from any screen. It is a combobox: results show in a list under the box as staff type, the
 // arrow keys move through them and Enter opens one. A customer opens on Customers; a title opens its Title Info dialog
 // over the screen staff are on. The last row of each group opens that screen's full list already searched.
 // "/" anywhere outside a field jumps to the box.
 
-import { $, esc, formatPhone, itemName, customerFilter, titleFilter } from './lib.js';
+import { $, esc, formatPhone, itemName, customerFilter, titleFilter, listingIds } from './lib.js';
 
 const CUSTOMERS = 5;
 const TITLES = 6;
@@ -107,11 +107,16 @@ async function search() {
   // "#123" is a customer's pickup code (their number), as in the Customers search box; a scanned code's link works too.
   const code = pickupCode(q);
   const people = code ? '' : customerFilter(q, { words: true });
-  const items = code ? '' : titleFilter(q, { codes: true });
+  // Customers don't wait for the code lookup; titles do (it adds the titles another distributor lists under the code).
+  const titles = async () => {
+    if (code) return { data: [] };
+    const items = titleFilter(q, { codes: true, ids: await listingIds(sb, q) });
+    return items ? sb.from('items').select('id,title,issue_number,variant,publisher,cover_url').or(items).order('release_date', { ascending: false, nullsFirst: false }).limit(TITLES) : { data: [] };
+  };
   const [c, t] = await Promise.all([
     code ? sb.from('customer_list').select('id,name,email,phone').eq('id', Number(code)).limit(1)
-    : people ?sb.from('customer_list').select('id,name,email,phone').or(people).order('name').limit(CUSTOMERS) : { data: [] },
-    items ? sb.from('items').select('id,title,issue_number,variant,publisher,cover_url').or(items).order('release_date', { ascending: false, nullsFirst: false }).limit(TITLES) : { data: [] },
+    : people ? sb.from('customer_list').select('id,name,email,phone').or(people).order('name').limit(CUSTOMERS) : { data: [] },
+    titles(),
   ]);
   if (mine !== run || input().value.trim() !== q) return;
   render(q, c.data ?? [], t.data ?? []);

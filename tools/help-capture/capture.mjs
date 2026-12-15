@@ -35,6 +35,7 @@ export const READ_RPCS = new Set([
   'search_log_top', 'search_log_reservations', 'search_log_no_results', 'drifting_customers', 'media_usage', 'item_cover_artists',
   'event_spots_taken', 'catalog_publishers', 'catalog_foc_dates', 'my_account_notice', 'backup_meta',
   'analytics_stock_alert_titles', 'analytics_series_demand', 'analytics_publisher_demand', 'analytics_customer_growth',
+  'distributor_settings', 'distributor_publishers', 'staff_cant_order',
 ]);
 
 /** Email previews build the email and send nothing (weekly-pull-list's preview modes); test and send are stopped. */

@@ -38,13 +38,17 @@ version back in seconds. Migrations aren't rolled back; fix forward with a new m
 ## Adding a shop: the button
 
 GitHub → this repo → **Actions → Add a shop → Run workflow**. Fill in the id, name, domain(s) and owner's email, pick
-the kind (shop, canary for a demo/test shop, or catalog for the master catalog) and run it. It does steps 2–6 below
+the kind (shop, canary for a demo/test shop, or catalog for the master catalog), say which distributors the shop orders
+from and whether titles only the others list are shown with Ask in store or not shown, and run it. It does steps 2–6 below
 with the `SUPABASE_ACCESS_TOKEN` secret (about 5 minutes) and opens a pull request adding the shop to `shops.json`;
 merging it deploys the site. Nothing secret is printed: once the site is live, the owner opens `https://<domain>/admin/`,
 types their email and clicks **Forgot Your Password?**.
 
 - For a shop that gets the pull list app, change its entry's `"app": false` to `true` in that pull request before
-  merging (the form has no room for another option: GitHub allows 10).
+  merging (the form has no option for it).
+- A new shop starts with the distributor rule on and the distributors it was given; the owner changes them later in
+  Shop Settings → Distributors. Setup only writes them while the shop has no titles at all and the owner hasn't
+  changed a distributor setting, so running it again never undoes the owner's choices.
 - Run one shop at a time and merge its pull request before the next (each one edits `shops.json`).
 - If a run fails, fix the cause and run it again with the same id; finished steps are skipped.
 - With the optional `RESEND_API_KEY` and `RESEND_FROM` repo secrets, new shops send email through Resend, including
@@ -62,15 +66,18 @@ SUPABASE_ACCESS_TOKEN=<your token> npm run add-shop -- \
   --id main-street --name "Main Street Comics" \
   --domain mainstreetcomics.com --domain www.mainstreetcomics.com \
   --owner-email owner@mainstreetcomics.com --owner-name "Pat Smith" \
-  --phone "(555) 555-0100" --timezone America/Chicago
+  --phone "(555) 555-0100" --timezone America/Chicago \
+  --distributors "lunar prh"
 ```
 
 It creates the Supabase project `pullwise-<id>`, applies the migrations and seed, sets up sign-in (redirect URLs and
 the Magic Link code), sets the function and vault secrets (add `RESEND_API_KEY=… RESEND_FROM=…` in front to include
-email), fills in the shop's name and contact details, creates the owner's login (printed once: send it privately) and
+email), fills in the shop's name and contact details, stores which distributors the shop orders from (`--distributors`,
+keys separated by spaces or commas; `--other-titles hide` to leave out titles only the others list instead of showing
+them with Ask in store) and turns the distributor rule on, creates the owner's login (printed once: send it privately) and
 adds the shop to `shops.json`. Other options: `--org <slug>` if you're in several Supabase organizations,
 `--region`, `--project-ref` to use a project you already made, `--canary` for a demo shop, `--super` to make the
-owner Super Admin, `--app` to give the shop the pull list app. Every step is skipped when already done, so after a failure just run it again.
+owner Super Admin, `--app` to give the shop the pull list app. The master catalog (`--catalog`) needs no `--distributors`, and a run for its id without `--catalog` is refused. Every step is skipped when already done, so after a failure just run it again.
 
 Then commit `shops.json` in a pull request; merging deploys the site (step 7), and the owner continues at step 8.
 The numbered steps below are the same thing by hand.

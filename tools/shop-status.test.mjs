@@ -1,6 +1,6 @@
 // node tools/shop-status.test.mjs
 import assert from 'node:assert/strict';
-import { shopRows, shopLevel, statusEmail, ago, failureEmail, readRule, dailyJobsRow } from './shop-status.mjs';
+import { shopRows, shopLevel, statusEmail, ago, failureEmail, readRule, readChoices, dailyJobsRow } from './shop-status.mjs';
 
 const now = Date.parse('2026-11-20T13:00:00Z');
 const hoursAgo = (h) => new Date(now - h * 3600000).toISOString();
@@ -109,6 +109,22 @@ await assert.rejects(readRule(ruleDb({ data: [], error: null })), /missing/i);
 rows = shopRows({ ...healthy, rule: null, ruleProblem: 'Couldn’t read the switch (57014)' }, now);
 assert.deepEqual(label(rows, 'Distributor rule'), { level: 'warn', label: 'Distributor rule', text: 'Couldn’t read the switch (57014)' });
 assert.ok(label(rows, 'Nightly backup'));
+// What the owner changed follows the switch: each distributor's own mode, then its own order of preference.
+assert.equal(label(shopRows({ ...healthy, rule: true, choices: [{ name: 'Lunar', mode: 'ask_in_store', rank: null }] }, now), 'Distributor rule').text, 'on; Lunar: ask in store');
+assert.equal(label(shopRows({ ...healthy, rule: true, choices: [
+  { name: 'PRH', mode: null, rank: 2 }, { name: 'Lunar', mode: null, rank: 1 }, { name: 'Comet', mode: 'hide', rank: null }, { name: 'Diamond', mode: 'order', rank: null },
+] }, now), 'Distributor rule').text, 'on; Comet: don’t show; Diamond: we order from them; preference: Lunar, PRH');
+assert.equal(label(shopRows({ ...healthy, rule: false, choices: [] }, now), 'Distributor rule').text, 'off');
+assert.equal(shopLevel(shopRows({ ...healthy, rule: true, choices: [{ name: 'Lunar', mode: 'hide', rank: null }] }, now)), 'ok');
+// readChoices: the shop's overrides by distributor name (the key where the name is missing); trouble is a short reason only.
+const choicesDb = (sd, d) => ({ from: (t) => ({ select: async () => ({ shop_distributors: sd, distributors: d })[t] }) });
+assert.deepEqual(await readChoices(choicesDb({ data: [{ distributor: 'lunar', mode: 'ask_in_store', rank: null }, { distributor: 'zeta', mode: 'hide', rank: null }], error: null },
+  { data: [{ key: 'lunar', name: 'Lunar' }, { key: 'prh', name: 'PRH' }], error: null })),
+  [{ name: 'Lunar', mode: 'ask_in_store', rank: null }, { name: 'zeta', mode: 'hide', rank: null }]);
+assert.deepEqual(await readChoices(choicesDb({ data: [], error: null }, { data: [], error: null })), []);
+await assert.rejects(readChoices(choicesDb({ data: null, error: { code: '57014', message: 'row (secret@example.com)' } }, { data: [], error: null })),
+  (e) => /57014/.test(e.message) && !/secret/.test(e.message));
+await assert.rejects(readChoices(choicesDb({ data: [], error: null }, { data: null, error: { message: 'customer@example.com' } })), (e) => !/customer/.test(e.message));
 
 // The email: subject counts, worst shops first, every shop's lines, escaped HTML.
 const reports = [

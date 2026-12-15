@@ -4,7 +4,7 @@ import { supabase } from '../js/data.js';
 import { LOCATIONS_ENABLED } from '../js/config.js';
 import { esc, must, formatPhone } from '../js/util.js';
 import { friendlyError, fromError } from '../js/errors.js';
-import { searchTerm, customerFilter, titleFilter, emailMatch, digitsMatch, anyOf } from './filters.js';
+import { searchTerm, customerFilter, titleFilter, listingIds, emailMatch, digitsMatch, anyOf } from './filters.js';
 import { ITEM_STATUS } from '../js/labels.js';
 import { fmtDateIn, fmtTimeIn } from '../js/dates.js';
 import { topicForScreen, CAPTURED } from './help/topics.js';
@@ -20,7 +20,7 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export const db = () => supabase();
 
-export { searchTerm, customerFilter, titleFilter, emailMatch, digitsMatch, anyOf };
+export { searchTerm, customerFilter, titleFilter, listingIds, emailMatch, digitsMatch, anyOf };
 
 /** Text input for a column of the settings row `s`: `<input name=…>` with label and optional hint. */
 export const settingsField = (s) => (name, label, attrs = '', hint = '', cls = '') =>

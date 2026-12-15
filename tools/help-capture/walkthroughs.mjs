@@ -65,6 +65,8 @@ export const WALKTHROUGHS = [
       { click: tab('Reservations') },
       { shot: 'ordering-reservations' },
       { click: '#section [data-body] tbody tr', shot: 'ordering-order-open', optional: true },
+      // Only where the shop's distributor choices are on: the tab isn't there otherwise.
+      { click: tab('Can’t Order'), shot: 'cant-order', optional: true },
     ],
   },
   {
@@ -183,6 +185,9 @@ export const WALKTHROUGHS = [
       { click: tab('Shop'), shot: 'settings-shop' },
       { click: tab('Logo'), shot: 'settings-look' },
       { click: tab('Pre-Orders'), shot: 'settings-stock' },
+      { click: tab('Distributors') },
+      // The choices table is there only where the shop's distributor choices are on; otherwise the tab is one sentence.
+      { scroll: '#section [data-dist] table', shot: 'settings-distributors', optional: true },
       { go: '#staff' },
       { click: tab('My Account'), shot: 'staff-my-account' },
       { click: tab('Change Log'), shot: 'staff-change-log' },

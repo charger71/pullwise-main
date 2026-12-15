@@ -1,6 +1,6 @@
 # Distributors per shop: who a shop orders from, and what happens when one closes
 
-Date: 2026-12-10 · Status: approved by the owner, amended 2026-12-13 and 2026-12-14
+Date: 2026-12-10 · Status: approved by the owner, amended 2026-12-13 and twice on 2026-12-14 (steps 2b and 2c)
 
 Mockups: [admin](../mockups/distributors-admin.html), [storefront](../mockups/distributors-storefront.html),
 screenshots in [mockups/distributors-shots/](../mockups/distributors-shots/).
@@ -34,7 +34,7 @@ What the live catalog showed on 2026-12-13 (118 titles with two listings):
   The settings in 2c must say so.
 - PRH's order file needs no change: its code matches the listing's code on all 3,489 PRH titles and every shared book.
 
-## Amendment, 2026-12-14
+## Amendment, 2026-12-14, step 2b
 
 Settled while planning step 2b (`docs/superpowers/plans/2026-12-14-distributor-enforcement-step-2b.md`) and approved by
 the owner. Where the text below says otherwise, this section wins; the passages it contradicts have been corrected.
@@ -51,6 +51,26 @@ the owner. Where the text below says otherwise, this section wins; the passages 
 7. **The note appears only on reservations not ordered yet.** Copies already on order or ready for pickup never say it.
 8. **The app's "Notify Me When It's In" is not offered on these titles**, and a request made earlier waits. Titles turn
    "new" by date alone, so it would announce books the shop never ordered.
+
+## Amendment, 2026-12-14, step 2c
+
+The owner's decisions from planning step 2c (`docs/superpowers/plans/2026-12-14-distributor-settings-step-2c.md`). Where
+the text below says otherwise, this section wins; the passages it contradicts have been corrected.
+
+1. **Distributors is its own tab in Shop Settings, and each change saves at once.** Titles move in the same second or two,
+   so there is no Save button there.
+2. **While a shop's rule is off, the tab says only "Distributor choices aren't turned on for this shop yet. Contact
+   Pullwise to turn them on."** Choices that do nothing would mislead.
+3. **A title the shop can't order leaves Store Order and Place Order**, so nobody orders it by mistake. Its reservations
+   are in **Can't Order**. Titles already sent to a distributor stay in Place Order until they arrive.
+4. **Can't Order has a Mark Ordered button per title**, for copies the shop gets another way. They then follow the usual
+   path: Ordered, Received, Picked Up.
+5. **Store copies on those titles are not ordered either.** The turn-off dialog says how many.
+6. **My Pull List's estimated total leaves out Ask in store lines** not ordered yet, and says so.
+7. **New shops start with the rule on.** Setup asks which distributors they use. Nothing can move, as they have no titles
+   yet.
+8. **Turning a distributor back on doesn't bring everything back.** A title that moved to another distributor, and whose
+   cutoff at the first one has passed, stays where it is. The dialog says so.
 
 ## Why
 
@@ -112,15 +132,16 @@ during an order week is **not** in scope.
 
 0. **Master catalog → Distributors** (screenshot 0): Pullwise sets each distributor's status (active, coming soon,
    closed), the default ranked order and the default publisher choices. Shops get them with the hourly copy.
-1. **Shop Settings → Distributors** (new fold, screenshot 1): every setting shows the catalog default ("Default:
-   Lunar") until the owner picks something else; a changed setting has **Use default** to go back. It holds: one row per distributor with the three choices; a
+1. **Shop Settings → Distributors** (its own tab, screenshot 1), where each change saves at once: every setting shows
+   the catalog default ("Default: Lunar") until the owner picks something else; a changed setting has **Use default** to go back. It holds: one row per distributor with the three choices; a
    ranked list of the distributors the shop orders from; a **Publisher choices** table with an Issues and a Trades column ("DC: issues → Lunar, trades → PRH"), with
    publishers picked from a list, not typed. Distributors not yet available show "Coming soon".
 2. **Turning one off** (screenshot 2): choosing anything but "We order from them" opens a dialog with this shop's own
    numbers (titles from that distributor; how many another distributor the shop uses also carries; how many become
-   unorderable; customers and copies already reserved on those) and asks: show with "Ask in store", or don't show.
-3. **Reservations → Can't order** (screenshot 3): titles with open reservations that no distributor the shop uses
-   carries. Per title: customers, copies, **Who ordered**. Nothing is removed automatically.
+   unorderable; customers and copies already reserved on those; store copies that won't be ordered) and asks: show with
+   "Ask in store", or don't show. It also says what turning the distributor back on later won't undo.
+3. **Ordering → Can't Order** (screenshot 3): titles with open reservations that no distributor the shop uses
+   carries. Per title: customers, copies, **Who Ordered**, **Mark Ordered**. Nothing is removed automatically.
 4. **Title Info** (screenshot 4): a Distributors table listing every listing (distributor, code) and which one this
    shop's orders go to, with the reason (publisher choice or ranked order).
 5. **A distributor closes** (screenshot 5): we mark it closed once. Every shop's admin shows a banner and a dialog
@@ -252,7 +273,7 @@ Example: BOOM! moves from PRH to Lunar.
   is now listed only by another, it records a **publisher move** (publisher, from, to, date), synced to shops with
   the catalog. A shop that doesn't order from the new distributor shows its owner an admin banner: "BOOM! books now
   come only from Lunar, which you don't order from. They show as Ask in store." with links to Shop Settings →
-  Distributors and Reservations → Can't order. Dismissing it is per shop. Shops that do order from the new
+  Distributors and Ordering → Can't Order. Dismissing it is per shop. Shops that do order from the new
   distributor get nothing: their orders move on their own.
 - **No false alarms:** a move is recorded only once the new distributor has listed the publisher's books for at least
   two weekly runs and the old one has listed none in that time. A publisher with a gap in its schedule, or a new
@@ -267,25 +288,27 @@ Example: BOOM! moves from PRH to Lunar.
 ### Closing a distributor
 
 Done on the master catalog's Distributors screen (screenshot 0): set its status to **Closed**. That stops its
-daily import, syncs to every shop with the next hourly copy, removes it from Place Order and the exports, and makes
-its listings unusable. Titles with another listing a shop uses move to it automatically. Shops with no setting for
-it get "Show, ask in store" and see the banner and dialog until the owner saves a choice.
+daily import, syncs to every shop with the next hourly copy, removes it from Place Order and the exports (except
+titles already sent to it, which stay until they arrive), and makes its listings unusable. Titles with
+another listing a shop uses move to it automatically. Shops with no setting for it get "Show, ask in store" and see the banner and dialog until the owner saves a choice.
 
 ### Storefront and app
 
 The title data the storefront already reads gains `orderable` (and, when not, `ask_in_store` or hidden). Cards, the
 details dialog, series pages, search and the app show "Ask in store" in place of **Add to pull list**, **Add all
-covers** and **+ Follow** on unorderable titles, or leave hidden ones out (amendments 1, 2, 5 and 8 of 2026-12-14). The weekly email only lists a customer's
-own lines, so it needs no filtering; it shows the "Ask in store" note on lines not ordered yet (amendment 7).
+covers** and **+ Follow** on unorderable titles, or leave hidden ones out (amendments 1, 2, 5 and 8 of step 2b). The weekly email only lists a customer's
+own lines, so it needs no filtering; it shows the "Ask in store" note on lines not ordered yet (amendment 7 of step 2b).
+My Pull List's estimated total leaves those lines out and says so (amendment 6 of step 2c).
 
 ### Admin
 
-- Shop Settings → **Distributors** fold (owner only), as in screenshot 1.
+- Shop Settings → **Distributors** tab (owner only), as in screenshot 1.
 - The turn-off and closed dialogs, as in screenshots 2 and 5; the closed banner uses `admin-notice`.
-- Reservations → **Can't order** tab, as in screenshot 3.
+- Ordering → **Can't Order** tab, as in screenshot 3, plus **Mark Ordered**.
 - Title Info → **Distributors** table, as in screenshot 4.
 - Place Order and Reservations' distributor lists come from `distributors`, without closed ones or ones the shop
-  doesn't order from, and open on the shop's first-ranked distributor instead of Lunar.
+  doesn't order from, and open on the shop's first-ranked distributor instead of Lunar. Place Order keeps one the shop
+  no longer uses while titles already sent to it haven't arrived.
 - New pieces (ranked list, publisher choices table, "Ask in store" note) go in `admin/style-guide.html` and the
   storefront rules in the same change, per `CLAUDE.md`.
 
@@ -329,7 +352,8 @@ break or misbehave if left as it is.
   Lunar still finds it.
 - **New shops.** `tools/add-shop.mjs` knows nothing about distributors, so a new shop would start ordering from all
   of them without being asked. Setting up a shop asks which distributors it orders from and stores the answer as
-  that shop's overrides; the owner can change it later in Shop Settings.
+  that shop's overrides, with the rule on from the start (amendment 7 of step 2c); the owner can change it later in Shop
+  Settings.
 
 - **Speed.** The rule must not run per row in lists (storefront pages, Reservations, Place Order, the dashboard):
   that is the pattern that once timed out the dashboard (`20270321000000_counts_for_order_speed.sql`). Each shop's
@@ -379,8 +403,8 @@ break or misbehave if left as it is.
   but the dialog says plainly that no Lunar or PRH title can then be reserved online, with the shop's numbers, and
   needs a second confirmation.
 - **History of changes** *(my call)*. Every change to a shop's distributor settings and to a catalog default is
-  recorded (who, when, what it was, what it became) in the existing staff audit log (amendment 3), and shown under the
-  Distributors fold as "Last changed by … on …", with the full list one click away. Owners and Pullwise can see why
+  recorded (who, when, what it was, what it became) in the existing staff audit log (amendment 3), and shown on the
+  Distributors tab as "Last changed by … on …", with the full list one click away. Owners and Pullwise can see why
   orders moved.
 - **Turning it back off** *(my call)*. Each rollout step can be switched off, without a new migration except for step 1's
   triggers (`supabase/rollback/listing_triggers_off.sql`): step 1 by
@@ -413,12 +437,12 @@ Marked *(my call)* where Claude decided and the owner hasn't yet confirmed.
   the catalog moves to another title moves in shops too (amendment 7).
 - **Partly sent titles** *(my call)*. Copies already sent stay counted with the distributor they went to. The title stays wholly
   with its distributor until it arrives, so one title never splits over two order files (amendment 4); only
-  re-orders take the new distributor and code (amendment 5). If the old distributor closed, the sent copies show in **Can't
-  order** so staff can follow up.
+  re-orders take the new distributor and code (amendment 5). If the old distributor closed, the sent copies stay in **Place
+  Order** until they arrive, so staff can follow up (amendment 3 of step 2c).
 - **Staff can still add an unorderable title for a customer** *(my call)*, after a confirmation ("We don't order this
   from a distributor you use"), because "Ask in store" means the shop may get it another way. Such lines appear in
   **Can't order**. Customer paths (pull list add, add all covers, follows, customer re-orders) are refused by the
-  database, except that a customer's existing reservation can be lowered or removed (amendment 3 of 2026-12-14).
+  database, except that a customer's existing reservation can be lowered or removed (amendment 3 of step 2b).
 - **What the data shows today** (Lunar's sheets vs. the catalog's PRH titles, matched on UPC/ISBN, 2026-12-10): apart
   from DC, almost nothing is on both; Titan Comics had 10 titles on both. DC's overlap couldn't be measured from the
   catalog because `takesOver()` drops PRH's codes; per the owner, it is DC's trades.
@@ -447,8 +471,8 @@ Three steps, each shippable on its own:
    - **2a. Defaults, the rule, the hourly copy and the per-shop switch.** The catalog's ranks and publisher defaults,
      a shop's own choices, `order_choices()` and `apply_order_choices()` after each hourly copy, `catalog_apply()`
      matching titles by `catalog_id`, then UPC, then ISBN and copying listings by (`distributor`, `stock_code`). The
-     per-shop "order like today" switch starts off, and with it off `catalog_apply()` behaves as today. A shop notices
-     nothing; a few titles move when its switch goes on.
+     per-shop "order like today" switch starts off (on for shops set up from step 2c), and with it off
+     `catalog_apply()` behaves as today. A shop notices nothing; a few titles move when its switch goes on.
    - **2b. Enforcement.** The database refuses titles the shop can't order (`_pull_list_problem()`); "Ask in store"
      or hidden on the storefront, app, weekly email and catalog feed; follows skip them and say so.
    - **2c. Settings.** Shop Settings → Distributors, the turn-off dialog, Can't Order, Title Info's table, distributor

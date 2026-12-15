@@ -46,6 +46,19 @@ on:
           - shop
           - canary (a demo or test shop that gets every deploy first)
           - catalog (the master catalog every other shop copies titles from)
+      distributors:
+        description: Distributors the shop orders from, by key, separated by spaces (lunar, prh; the catalog ignores it)
+        required: true
+        type: string
+        default: lunar prh
+      other_titles:
+        description: Titles only from distributors the shop doesn't order from
+        required: true
+        type: choice
+        default: ask (shown with Ask in store)
+        options:
+          - ask (shown with Ask in store)
+          - hide (not shown)
       super_admin:
         description: Make the owner Super Admin
         required: false
@@ -95,6 +108,8 @@ jobs:
           OWNER_NAME: ${{ inputs.owner_name }}
           SHOP_TZ: ${{ inputs.timezone }}
           KIND: ${{ inputs.kind }}
+          DISTRIBUTORS: ${{ inputs.distributors }}
+          OTHER_TITLES: ${{ inputs.other_titles }}
           SUPER: ${{ inputs.super_admin }}
           ORG: ${{ inputs.org }}
           PROJECT_REF: ${{ inputs.project_ref }}
@@ -113,6 +128,11 @@ jobs:
           case "$KIND" in
             canary*) args+=(--canary) ;;
             catalog*) args+=(--catalog) ;;
+          esac
+          args+=(--distributors "$DISTRIBUTORS")
+          case "$OTHER_TITLES" in
+            hide*) args+=(--other-titles hide) ;;
+            *) args+=(--other-titles ask) ;;
           esac
           [ "$SUPER" = "true" ] && args+=(--super)
           node tools/add-shop.mjs "${args[@]}"
