@@ -8,6 +8,8 @@ export default String.raw`
 
 For titles the catalog doesn't carry, drop in a Lunar, PRH or Funko sheet, or any spreadsheet with a Title column. You see what will change before anything is saved.
 
+A book you already have from another distributor isn't added twice: the sheet's code, price and dates are kept as a second distributor on the same title. Which distributor orders go to is decided as on [Titles](#help/titles): by **Shop Settings → Distributors** when your shop has distributor choices turned on, else the first one imported stays (except that Lunar takes over DC titles PRH brought in first). A Funko list or a sheet with no distributor of its own never adds one.
+
 ## Pull Lists
 
 For a shop moving to Pullwise: bring in every customer and the series they take, from one spreadsheet, once.

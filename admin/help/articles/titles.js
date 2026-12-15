@@ -12,9 +12,18 @@ Your own changes (shop price, status, category, staff pick, hidden) are never ov
 
 **New This Wednesday** only ever means this week. If a title's release date moves later (the distributor delays it, or you change the date), it goes back to **Pre-Order**, or **Coming Soon** if its order cutoff has passed. Customers who reserved a title whose date moves later see it marked **Delayed** in their next weekly email.
 
+## One Title, Several Distributors
+
+A book that more than one distributor carries is one title, with each distributor's code, price and dates. Orders for it go to one of them:
+
+- With distributor choices turned on (**Shop Settings → Distributors**), it's the publisher's choice if you set one, else the first distributor on your list that carries it. If you don't order from any of them, customers see it as Ask in store (or not at all) and its reservations are on **Ordering → Can't Order**.
+- Otherwise it's the distributor the title came with.
+
+A title that moves to another distributor takes that distributor's code, price, cutoff and release date (a title already out takes only the code), unless copies are already on order. The title's details list every distributor with its code, and mark the one orders go to with **Orders go here** (and, with distributor choices on, why).
+
 ## The Tabs
 
-- **All Titles**: search and filter everything.
+- **All Titles**: search and filter everything. Search finds a title by any distributor's code, not just the one orders go to: type the code as one word with at least one digit and 4 or more characters. The search at the top of the admin and the Re-order search do too.
 - **FOC This Week**: titles whose order cutoff is this week. From Wednesday it becomes **FOC Next Week**.
 - **Out This Week**: what releases this Wednesday.
 

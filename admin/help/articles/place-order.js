@@ -37,4 +37,13 @@ After you've placed the order on the distributor's site, click **Mark … copies
 If numbers change after that (a late reservation, a changed store number), the changed titles come back to the top with what was sent and how far the total has moved, so you can send the difference.
 
 > **Tip:** exports always use the latest numbers. Click **Refresh** in the box if the page has been open a while.
+
+## Titles You Can't Order
+
+When your shop has distributor choices turned on (**Shop Settings → Distributors**), a title no distributor you order from carries leaves Store Order and Place Order, so nobody orders it by mistake. Its copies aren't in any total on these screens. Customers' reservations for it are on **Ordering → Can't Order** instead: see [Reservations and Title Statuses](#help/ordering).
+
+- A title already sent to a distributor stays on Place Order until it arrives, even after you stop ordering from them. Store Order keeps listing that distributor while it has titles still on order, so you can see and change the store's copies.
+- Copies marked ordered on Can't Order (got another way) show on Store Order, read-only with a **Can't order** label, until the cutoff, then under **Past Orders**. They aren't on Place Order.
+
+> **Tip:** if you turn a distributor back on, copies you marked ordered on Can't Order are on a title you can order again, with nothing sent, so Place Order asks for them again. For PRH, click the title's **Sent** and set it to the copies you already have. Lunar's file always holds each title's full total, those copies included: change that title on Lunar's site if you don't want them twice.
 `;

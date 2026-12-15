@@ -71,6 +71,8 @@ export const items = [
   item({ title: 'Fantastic Four Vol. 4', publisher: 'Marvel', category_id: 2, status: 'pre_order', price: 19.99, foc_date: day(13), release_date: day(38), distributor: 'prh' }),
   item({ title: 'Transformers', issue_number: '30', publisher: 'Image', category_id: 1, status: 'pre_order', price: 3.99, foc_date: day(1), release_date: day(22), distributor: 'lunar', staff_pick: true }),
   item({ title: 'Midnight Harbor', issue_number: '5', publisher: 'Image', category_id: 1, status: 'canceled', price: 3.99, foc_date: day(8), release_date: day(29), distributor: 'lunar' }),
+  // From a distributor the shop doesn't order from: shown with Ask in store, not reservable online.
+  item({ title: 'Lantern Road', issue_number: '3', publisher: 'Oni Press', category_id: 1, status: 'pre_order', price: 3.99, foc_date: day(9), release_date: day(30), distributor: 'lunar', order_state: 'ask' }),
   // In stock
   item({ title: 'Superman', issue_number: '31', publisher: 'DC', category_id: 1, status: 'new_this_wednesday', price: 4.99 }),
   item({ title: 'Amazing Spider-Man', issue_number: '12', publisher: 'Marvel', category_id: 1, status: 'available', price: 4.99 }),
