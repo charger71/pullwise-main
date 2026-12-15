@@ -87,19 +87,26 @@ Deno.serve(async (req) => {
     // is the run's failure, after the cursors are saved above.
     let moved = 0;
     let ruleError: string | null = null;
+    let noteError: string | null = null;
     if (totals.done && lists.listings) {
       const { data, error } = await db.rpc('refresh_order_choices');
       if (error) ruleError = error.message;
       else moved = Number(data?.moved ?? 0);
+      // Then each default change's note: whether it reached this shop. It needs the refresh to have run, so a refresh failure skips it.
+      if (!error) {
+        const { error: settleError } = await db.rpc('settle_default_changes');
+        // A shop that hasn't deployed the function yet is not an error.
+        if (settleError && !['PGRST202', '42883'].includes(settleError.code ?? '')) noteError = settleError.message;
+      }
     }
-    const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0) + (ruleError ? 1 : 0);
+    const failed = totals.failed + Object.values(lists).reduce((n, t) => n + (t?.failed ?? 0), 0) + (ruleError ? 1 : 0) + (noteError ? 1 : 0);
     // The rule's failure first: it is what failed the run.
-    const lastError = ruleError ? `Distributor choices: ${ruleError}` : totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? null;
+    const lastError = ruleError ? `Distributor choices: ${ruleError}` : noteError ? `Default change notes: ${noteError}` : totals.error ?? Object.values(lists).find((t) => t?.error)?.error ?? null;
     await db.from('catalog_sync_state').update({
       last_run_at: now, ...(ruleError ? {} : { last_ok_at: now }), last_error: lastError,
       last_inserted: totals.inserted, last_updated: totals.updated,
     }).eq('id', 1);
-    const message = [summaryAll({ items: totals, ...lists }, moved), ruleError && `Distributor choices failed (${ruleError})`].filter(Boolean).join('; ') || null;
+    const message = [summaryAll({ items: totals, ...lists }, moved), ruleError && `Distributor choices failed (${ruleError})`, noteError && `Default change notes failed (${noteError})`].filter(Boolean).join('; ') || null;
     if (message) await db.from('job_log').insert({ job: 'catalog_sync', ok: !failed, message, detail: { ...totals, lists, moved } });
     return json(ruleError ? 500 : 200, { ...totals, lists, moved, ...(ruleError ? { error: lastError } : {}) });
   } catch (err) {
