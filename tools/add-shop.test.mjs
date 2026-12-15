@@ -1,20 +1,41 @@
 // node tools/add-shop.test.mjs   (the flow against fakes; tools/add-shop.mjs has the real calls)
 import assert from 'node:assert/strict';
-import { parseArgs, authConfig, parseFrom, lit, vaultSql, settingsSql, staffSql, shopEntry, addShop } from './add-shop.mjs';
+import { parseArgs, authConfig, parseFrom, lit, vaultSql, settingsSql, staffSql, shopEntry, addShop, distributorsSql } from './add-shop.mjs';
 
 const REF = 'abcdefghijklmnopqrst';
 
 // Arguments
-const o = parseArgs(['--id', 'main-street', '--name', 'Main Street Comics', '--domain', 'MainStreet.com', '--domain=www.mainstreet.com', '--owner-email', 'pat@example.com']);
+const o = parseArgs(['--id', 'main-street', '--name', 'Main Street Comics', '--domain', 'MainStreet.com', '--domain=www.mainstreet.com', '--owner-email', 'pat@example.com', '--distributors', 'lunar,prh']);
 assert.deepEqual(o.domains, ['mainstreet.com', 'www.mainstreet.com']);
 assert.equal(o.ownerName, 'pat');
 assert.equal(o.shopEmail, 'pat@example.com');
 assert.equal(o.timezone, 'America/New_York');
 assert.equal(o.canary, false);
-assert.throws(() => parseArgs(['--id', 'x']), /Missing: --name, --owner-email, --domain/);
-assert.throws(() => parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'nope']), /email address/);
+assert.throws(() => parseArgs(['--id', 'x']), /Missing: --name, --owner-email, --domain, --distributors/);
+assert.throws(() => parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co']), /Missing: --distributors$/);
+assert.throws(() => parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'nope', '--distributors', 'prh']), /email address/);
 assert.throws(() => parseArgs(['--bogus']), /Unknown option/);
-assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--canary', '--super']).super, true);
+assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--distributors', 'prh', '--canary', '--super']).super, true);
+
+// Distributors: spaces or commas separate keys; the master catalog needs none; other titles are asked about in store unless hidden.
+const base = ['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co'];
+assert.deepEqual(o.distributors, ['lunar', 'prh']);
+assert.equal(o.otherTitles, 'ask');
+assert.deepEqual(parseArgs([...base, '--distributors', 'lunar prh']).distributors, ['lunar', 'prh']);
+assert.deepEqual(parseArgs([...base, '--distributors', ' Lunar, prh ,']).distributors, ['lunar', 'prh']);
+assert.deepEqual(parseArgs([...base, '--distributors=prh']).distributors, ['prh']);
+assert.equal(parseArgs([...base, '--distributors', 'prh', '--other-titles', 'hide']).otherTitles, 'hide');
+assert.throws(() => parseArgs([...base, '--distributors', 'prh', '--other-titles', 'maybe']), /--other-titles: ask or hide/);
+assert.throws(() => parseArgs([...base, '--distributors', ' , ']), /Missing: --distributors/);
+assert.throws(() => parseArgs([...base, '--distributors', "prh$$;drop"]), /Unknown distributor: prh\$\$;drop/);
+assert.equal(parseArgs([...base, '--catalog']).catalog, true, 'the master catalog never uses the rule');
+// The SQL names each key as a quoted literal, in a block whose quote no key can end; anything else is refused before any SQL.
+assert.match(distributorsSql({ distributors: ['prh'] }), /^do \$distributors\$.*array\['prh'\]::text\[\].*'ask_in_store'.*\$distributors\$;$/s);
+assert.match(distributorsSql({ distributors: ['lunar', 'prh'], otherTitles: 'hide' }), /array\['lunar', 'prh'\]::text\[\].*'hide'/s);
+assert.throws(() => distributorsSql({ distributors: ["x'; drop table items; --"] }), /Unknown distributor/);
+assert.throws(() => distributorsSql({ distributors: ['a$distributors$b'] }), /Unknown distributor/);
+assert.throws(() => distributorsSql({ distributors: [] }), /Missing: --distributors/);
+assert.throws(() => distributorsSql({ distributors: ['prh'], otherTitles: 'order' }), /--other-titles: ask or hide/);
 
 // SQL pieces
 assert.equal(lit("O'Brien"), "'O''Brien'");
@@ -38,17 +59,17 @@ assert.deepEqual([viaResend.smtp_host, viaResend.smtp_port, viaResend.smtp_user,
 assert.equal(authConfig(o.domains, { apiKey: 're_x', from: 'hello@mainstreet.com' }).smtp_sender_name, 'mainstreet.com');
 assert.equal('smtp_host' in authConfig(o.domains, { apiKey: 're_x', from: 'not an address' }), false);
 assert.deepEqual(parseFrom('"Pat\'s" <p@x.co>'), { name: "Pat's", email: 'p@x.co' });
-assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--hide-passwords']).hidePasswords, true);
+assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--distributors', 'prh', '--hide-passwords']).hidePasswords, true);
 assert.match(auth.mailer_templates_magic_link_content, /\{\{ \.Token \}\}/);
 assert.match(auth.mailer_templates_magic_link_content, /\{\{ \.ConfirmationURL \}\}/);
 
 // shops.json entry
 assert.deepEqual(shopEntry({ ...o, canary: true }, REF, 'anon'), { id: 'main-street', domains: o.domains, supabaseUrl: `https://${REF}.supabase.co`, anonKey: 'anon', projectRef: REF, gaMeasurementId: '', canary: true, app: false, locations: false });
 assert.equal('canary' in shopEntry(o, REF, 'anon'), false);
-assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--app']).app, true);
+assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--distributors', 'prh', '--app']).app, true);
 assert.equal(shopEntry({ ...o, app: true }, REF, 'anon').app, true);
 assert.equal(shopEntry(o, REF, 'anon').app, false, 'no app unless asked for, but the line is there to flip');
-assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--locations']).locations, true);
+assert.equal(parseArgs(['--id', 'x', '--name', 'X', '--domain', 'x.com', '--owner-email', 'a@b.co', '--distributors', 'prh', '--locations']).locations, true);
 assert.equal(shopEntry({ ...o, locations: true }, REF, 'anon').locations, true);
 assert.equal(shopEntry(o, REF, 'anon').locations, false, 'one location unless asked for, but the line is there to flip');
 
@@ -86,7 +107,7 @@ function fakes({ shops = { shops: [] }, orgs = [{ id: 'org', slug: 'org' }], pro
   assert.deepEqual(f.log, [
     'GET /projects', 'GET /organizations', 'POST /projects', `GET /projects/${REF}`, `GET /projects/${REF}/api-keys?reveal=true`,
     'cli link --project-ref', 'cli db push',
-    `PATCH /projects/${REF}/config/auth`, `POST /projects/${REF}/secrets`, 'sql do $$', 'sql update public.settings',
+    `PATCH /projects/${REF}/config/auth`, `POST /projects/${REF}/secrets`, 'sql do $$', 'sql update public.settings', 'sql do $distributors$',
     'auth create user', 'sql select id', 'sql insert into',
     'cli functions deploy',
   ]);
@@ -127,6 +148,7 @@ await assert.rejects(addShop(o, fakes({ shops: { shops: [shopEntry({ ...o, id: '
   g.deps.api = async (m, p, body) => { if (p.endsWith('/secrets')) sent2.push(...body); return api2(m, p, body); };
   await addShop({ ...o, catalog: true }, g.deps);
   assert.equal(sent2.some((s) => s.name.startsWith('CATALOG')), false);
+  assert.equal(g.log.some((l) => l.includes('$distributors$')), false, 'the catalog runs no distributor SQL');
   assert.equal(g.written().shops[0].catalog, true);
 }
 

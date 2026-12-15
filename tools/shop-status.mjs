@@ -4,7 +4,8 @@
 //   - its scheduled database jobs (the Dashboard's System Health: staff_health), and the weekly pull list email;
 //   - the catalog sync: when it last worked, how many catalog changes it hasn't copied yet, and any upcoming catalog
 //     titles the shop doesn't have at all (a restored shop whose sync skipped some, as popscomics502 did);
-//   - whether the shop orders by the distributor rule (on or off; left out where the table isn't there yet, a Check line if it can't be read);
+//   - whether the shop orders by the distributor rule (on or off; left out where the table isn't there yet, a Check line if it can't be read),
+//     and what the owner changed from the catalog's defaults (on; Lunar: ask in store);
 //   - the nightly backup;
 //   - emails sent and failed in the last 24 hours;
 //   - on the master catalog, the daily PRH and Lunar imports and how many titles each left out, and whether the day's
@@ -40,6 +41,15 @@ const JOB_NAMES = {
 const DAILY_IMPORTS = { prh_import: 'Automatic PRH import', lunar_import: 'Automatic Lunar import' };
 const LATE_MS = 45 * 60000; // a daily job may wait this long for the ones before it
 export const LEVEL_WORD = { ok: 'OK', warn: 'Check', bad: 'Problem', info: '' };
+
+const MODE_WORDS = { order: 'we order from them', ask_in_store: 'ask in store', hide: 'don’t show' };
+
+/** The rule line: on or off, then the shop's overrides: each distributor's mode, then its order of preference where set. */
+function ruleText(on, choices = []) {
+  const modes = choices.filter((c) => c.mode).sort((a, b) => a.name.localeCompare(b.name)).map((c) => `${c.name}: ${MODE_WORDS[c.mode] ?? c.mode}`);
+  const ranked = choices.filter((c) => c.rank != null).sort((a, b) => a.rank - b.rank).map((c) => c.name);
+  return [on ? 'on' : 'off', ...modes, ...(ranked.length ? [`preference: ${ranked.join(', ')}`] : [])].join('; ');
+}
 
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 const brief = (s, n = 140) => (s && s.length > n ? `${s.slice(0, n)}…` : s ?? '');
@@ -114,7 +124,7 @@ export function shopRows(d, now) {
     else add(d.behind > 0 && now - new Date(s.last_ok_at) > 2 * HOUR ? 'warn' : 'ok', 'Catalog sync', `Worked ${ago(s.last_ok_at, now)}${d.behind ? `; ${plural(d.behind, 'catalog change')} to copy on the next run` : '; up to date'}`);
     // Whether the shop orders by the distributor rule; left out where the table isn't there yet.
     if (d.ruleProblem) add('warn', 'Distributor rule', d.ruleProblem);
-    else if (typeof d.rule === 'boolean') add('info', 'Distributor rule', d.rule ? 'on' : 'off');
+    else if (typeof d.rule === 'boolean') add('info', 'Distributor rule', ruleText(d.rule, d.choices));
     if (d.missing > 0) add('warn', 'Catalog titles', `${plural(d.missing, 'upcoming catalog title')} not in this shop (Titles → Sync now, or a full re-sync)`);
   }
 
@@ -236,6 +246,21 @@ export async function readRule(sb) {
   return data[0].enabled;
 }
 
+/**
+ * The shop's own distributor settings, overrides only: [{ name, mode, rank }], by the distributor's name (its key where it has
+ * none). Trouble throws a short reason, never the error's own text.
+ */
+export async function readChoices(sb) {
+  const [own, names] = await Promise.all([
+    sb.from('shop_distributors').select('distributor,mode,rank'),
+    sb.from('distributors').select('key,name'),
+  ]);
+  const error = own.error ?? names.error;
+  if (error) throw new Error(`Couldn’t read the distributor choices${error.code ? ` (${error.code})` : ''}`);
+  const name = new Map(names.data.map((d) => [d.key, d.name]));
+  return own.data.map((c) => ({ name: name.get(c.distributor) || c.distributor, mode: c.mode, rank: c.rank }));
+}
+
 /** When each daily job last due started, for dailyJobsRow. `gh` is worker/daily-jobs.js githubApi. */
 export const gatherStarts = (gh, now) => Promise.all(DAILY_JOBS.map(async (job) => {
   const due = lastDue(job, now);
@@ -275,7 +300,10 @@ export async function gatherShop(sb, shop, catalogTitles, now) {
     d.leftOut = {};
     for (const source of ['prh', 'lunar']) d.leftOut[source] = await count(sb.from('import_left_out').select('sku', { count: 'exact', head: true }).eq('source', source));
   } else {
-    try { d.rule = await readRule(sb); } catch (err) { d.rule = null; d.ruleProblem = err.message; }
+    try {
+      d.rule = await readRule(sb);
+      if (d.rule !== null) d.choices = await readChoices(sb);
+    } catch (err) { d.rule = null; d.ruleProblem = err.message; }
     d.sync = await one(sb.from('catalog_sync_state').select('last_run_at,last_ok_at,last_error,cursor_at').eq('id', 1).limit(1));
     const cursor = d.sync?.cursor_at ? new Date(d.sync.cursor_at) : null;
     d.behind = catalogTitles.filter((t) => !cursor || new Date(t.updated_at) > cursor).length;
