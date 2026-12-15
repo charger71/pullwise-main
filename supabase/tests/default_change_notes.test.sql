@@ -228,11 +228,21 @@ begin
   perform pg_temp.copy(4, '[{"what":"issues","publisher":"titan comics","from":"lunar","to":"prh"}]', 8);
   assert public.settle_default_changes() = 1 and pg_temp.notes() like '%, 4 []', 'a week old: settled with nothing: ' || pg_temp.notes();
 
+  -- Copied late: dated 3 days ago, first copied now, its defaults already here: settled with nothing, no note shows.
+  perform pg_temp.copy(9, '[{"what":"issues","publisher":"titan comics","from":"prh","to":"lunar"}]', 3);
+  assert (select copied_at from public.default_changes where id = 9) = now(), 'the copy records when the shop copied it';
+  assert public.settle_default_changes() = 1 and pg_temp.notes() like '%, 9 []', 'copied late: settled with nothing: ' || pg_temp.notes();
+  assert not exists (select 1 from jsonb_array_elements(pg_temp.default_notes()) n where n ->> 'id' = '9'), 'copied late: no note shows';
+  update public.default_changes set copied_at = '2020-01-01 00:00:00+00' where id = 9;
+  assert (pg_temp.copy(9, '[{"what":"issues","publisher":"titan comics","from":"prh","to":"lunar"}]', 2) ->> 'updated') = '1'
+     and (select copied_at from public.default_changes where id = 9) = '2020-01-01 00:00:00+00', 'an update leaves copied_at alone';
+
   -- The rule off: settled with nothing.
   update public.distributor_rule set enabled = false;
   perform pg_temp.copy(5, pg_temp.change('order'));
   update public.distributors set default_rank = case key when 'lunar' then 1 when 'prh' then 2 else default_rank end;
-  assert public.settle_default_changes() = 1 and pg_temp.notes() like '%, 5 []', 'the rule off: settled with nothing: ' || pg_temp.notes();
+  assert public.settle_default_changes() = 1, 'the rule off: settled';
+  assert (select reached from public.default_change_notes where change_id = 5) = '[]', 'the rule off: settled with nothing: ' || pg_temp.notes();
   update public.distributor_rule set enabled = true;
 
   -- The order, reached; then more than three notes: the newest three, newest first.

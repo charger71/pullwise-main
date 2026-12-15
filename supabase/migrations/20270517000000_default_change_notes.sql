@@ -156,6 +156,11 @@ $$;
 revoke execute on function public.default_change_preview(jsonb) from public, anon, authenticated;
 grant execute on function public.default_change_preview(jsonb) to service_role;
 
+-- When this shop first copied a change row: a change that reaches the shop long after the catalog applied it (a new shop, or
+-- one whose copy was stopped) settles with nothing, as it is old news there. Null in the catalog, which writes its own rows.
+alter table public.default_changes add column copied_at timestamptz;
+comment on column public.default_changes.copied_at is 'When this shop first copied the row (catalog_apply_default_changes()); never updated. Null in the catalog.';
+
 -- The hourly copy of the catalog's default_changes rows: [{ id, changes, changed_at }], upserted by id (the catalog's id, so a
 -- note keeps pointing at the same change). Shaped as the other catalog_apply_* answers.
 create function public.catalog_apply_default_changes(p_rows jsonb)
@@ -179,8 +184,8 @@ begin
         where c.id = r.id and (c.changes, c.changed_at) is distinct from (r.changes, r.changed_at);
         if found then v_upd := v_upd + 1; else v_same := v_same + 1; end if;
       else
-        insert into public.default_changes (id, changes, changed_at) overriding system value
-        values (r.id, r.changes, coalesce(r.changed_at, now()));
+        insert into public.default_changes (id, changes, changed_at, copied_at) overriding system value
+        values (r.id, r.changes, coalesce(r.changed_at, now()), now());
         v_ins := v_ins + 1;
       end if;
     exception when others then
@@ -214,7 +219,8 @@ grant select on public.default_change_notes to authenticated;
 -- After each copy: settles the changes that have arrived, oldest first, and returns how many. A change whose new defaults
 -- have all arrived gets the changes that reach this shop: their effective value differs between the "from" defaults and the
 -- ones the shop has now, worked out in a block that is rolled back; none with the rule off. One whose defaults haven't all
--- arrived waits for the next copy, unless a newer change exists or it is a week old: then nothing reached the shop.
+-- arrived waits for the next copy, unless a newer change exists or it is a week old: then nothing reached the shop. One the
+-- shop first copied more than 24 hours after the catalog applied it settles with nothing too, so a late copy shows no note.
 create function public.settle_default_changes()
 returns int
 language plpgsql security definer set search_path = public
@@ -235,6 +241,11 @@ begin
     where not exists (select 1 from public.default_change_notes d where d.change_id = x.id)
     order by x.id
   loop
+    if c.copied_at is not null and c.changed_at < c.copied_at - interval '24 hours' then
+      insert into public.default_change_notes (change_id, reached) values (c.id, '[]') on conflict (change_id) do nothing;
+      if found then n := n + 1; end if;
+      continue;
+    end if;
     v_now := public._defaults_now();
     select coalesce(jsonb_agg(r.key order by r.value::int, r.key), '[]') into v_order
     from jsonb_each(v_now -> 'ranks') r where jsonb_typeof(r.value) = 'number';
