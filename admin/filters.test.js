@@ -6,6 +6,7 @@ import { searchTerm, customerFilter, titleFilter, listingIds, emailMatch, digits
 assert.equal(searchTerm('  Jane,(Smith)  '), 'Jane  Smith');
 assert.equal(searchTerm('a%b_c"d\\e'), 'a b c d e');
 assert.equal(searchTerm(null), '');
+assert.equal(searchTerm('12*34 1***'), '12 34 1', 'a * is a wildcard in ilike: it goes too');
 
 // Customer search: name, email, phone digits, plus each word when asked.
 assert.equal(customerFilter(''), '');
@@ -36,6 +37,7 @@ assert.equal(titleFilter('spiderman'), 'search_norm.like.%spiderman%');
 assert.equal(titleFilter('Pokémon 7'), 'and(search_norm.like.%pokemon%,search_norm.like.%7%)');
 assert.equal(titleFilter('75960620', { codes: true }), 'search_norm.like.%75960620%,sku.ilike.%75960620%,upc.ilike.%75960620%,isbn.ilike.%75960620%');
 assert.ok(!titleFilter('x,evil.eq.1', { codes: true }).includes(',evil'), 'a comma in the search cannot add a clause');
+assert.ok(!titleFilter('12*34', { codes: true }).includes('*'), 'no * in the code clauses');
 
 // Another distributor's code: the titles listing it are added by id.
 assert.equal(titleFilter('1125DC0412', { codes: true, ids: [4, 9] }), `${titleFilter('1125DC0412', { codes: true })},id.in.(4,9)`);
@@ -59,12 +61,13 @@ assert.equal(titleFilter('saga', { ids: ['1),evil.eq.(1', 2.5, 7] }), 'search_no
     },
   });
   const rows = { data: [{ item_id: 4 }, { item_id: 9 }, { item_id: 4 }], error: null };
-  for (const q of ['', 'dc0', 'Saga', 'Night Sentinel', '  12  ']) assert.deepEqual(await listingIds(client(rows), q), [], `nothing asked for "${q}"`);
-  assert.equal(asked.length, 0, 'no query for text under 4 characters or without a digit');
+  for (const q of ['', 'dc0', 'Saga', 'Night Sentinel', '  12  ', 'Batman 12', 'spider-man 7', 'Saga 2024', '97817,99(5)', '1***']) assert.deepEqual(await listingIds(client(rows), q), [], `nothing asked for "${q}"`);
+  assert.equal(asked.length, 0, 'only one word of 4 characters or more with a digit is looked up');
   assert.deepEqual(await listingIds(client(rows), ' 1125dc0412 '), [4, 9]);
   assert.deepEqual(asked.at(-1), { table: 'item_listings', select: 'item_id', ilike: ['stock_code', '%1125dc0412%'], limit: 100 });
-  await listingIds(client(rows), '97817,99(5)');
-  assert.deepEqual(asked.at(-1).ilike, ['stock_code', '%97817 99 5%'], 'made safe like any search');
+  await listingIds(client(rows), '1125DC*');
+  assert.deepEqual(asked.at(-1).ilike, ['stock_code', '%1125DC%'], 'no * wildcard in the pattern');
+  assert.equal(asked.length, 2);
   assert.deepEqual(await listingIds(client({ data: null, error: { message: 'Failed to fetch' } }), '1125DC0412'), [], 'an error: no ids');
   assert.deepEqual(await listingIds(client(() => Promise.reject(new TypeError('Failed to fetch'))), '1125DC0412'), [], 'no answer: no ids');
 }

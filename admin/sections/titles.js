@@ -11,7 +11,7 @@ import { confirmUnorderable } from '../unorderable.js';
 import { addDays, weekStart } from '../../js/dates.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, IS_CATALOG } from '../../js/config.js';
 import { prhApiItem } from '../../js/import/distributors.js';
-import { loadDistributors, orderReason } from '../distributors.js';
+import { orderReason } from '../distributors.js';
 
 const PAGE = 50;
 let state = { q: '', status: '', category: '', flag: '', visibility: '', sort: 'updated', dir: 'desc', offset: 0, foc: '', release: '' };
@@ -571,19 +571,20 @@ export function showWhoOrdered(ctx, itemId) {
   return whoOrdered(itemId);
 }
 
+/** A listing's distributor as Title Info names it: the registry's name, else its key. */
+const listingName = (r) => r.name || r.distributor;
+
 /**
- * A title's distributors: staff_title_listings() for Title Info's table, and the ones that list it now (not withdrawn, not
- * Other), named from the registry (a key it doesn't know is shown as it is), for Source and Edit's note. Throws when any of it
- * can't be read.
+ * A title's distributors: staff_title_listings() for Title Info's table, in its order, and of those the ones that list it now
+ * (not withdrawn, not Other), with the table's names, for Source and Edit's note. Throws when any of it can't be read.
  */
 async function titleListings(id) {
-  const [rows, dists, own] = await Promise.all([
+  const [rows, own] = await Promise.all([
     must(sb.rpc('staff_title_listings', { p_item: id })),
-    loadDistributors(sb),
-    must(sb.from('item_listings').select('distributor,stock_code').eq('item_id', id).is('withdrawn_on', null).neq('distributor', 'other').order('id')),
+    must(sb.from('item_listings').select('distributor,stock_code').eq('item_id', id).is('withdrawn_on', null).neq('distributor', 'other')),
   ]);
-  const name = (key) => dists.list.find((d) => d.key === key)?.name ?? key;
-  return { rows, listedBy: own.map((l) => ({ name: name(l.distributor), code: l.stock_code })) };
+  const now = new Set(own.map((l) => `${l.distributor}\n${l.stock_code}`));
+  return { rows, listedBy: rows.filter((r) => now.has(`${r.distributor}\n${r.stock_code}`)).map((r) => ({ name: listingName(r), code: r.stock_code })) };
 }
 
 const TRADES = ['trades', 'omnibuses'];
@@ -592,14 +593,11 @@ const TRADES = ['trades', 'omnibuses'];
 function listingsTable(item, rows) {
   const opts = { publisher: item.publisher, trades: TRADES.includes(item.catalog_category ?? categories.find((c) => c.id === item.category_id)?.slug) };
   const here = rows.find((r) => r.orders_here);
-  const nameOf = (r) => r?.name || r?.distributor;
-  // stays names the one the rule would pick (the first other one the shop orders from), next the one orders go to.
-  const first = (r) => (r === here ? nameOf(rows.find((o) => o !== here && o.reason === 'next')) : nameOf(here));
   return `<div class="admin-table-wrap"><table class="admin-table cards is-stack">
       <thead><tr><th scope="col">Distributor</th><th scope="col">Code</th><th scope="col">Orders</th></tr></thead>
       <tbody>${rows.map((r) => {
-        const why = orderReason(r, { ...opts, first: first(r) });
-        return `<tr><td class="card-title">${esc(nameOf(r))}</td><td class="card-line font-mono">${esc(r.stock_code)}</td><td class="card-wide">${r.orders_here ? '<span class="pill pill--done">Orders go here</span> ' : ''}${esc(why)}</td></tr>`;
+        const why = orderReason(r, { ...opts, first: here && listingName(here) }); // next names the one orders go to
+        return `<tr><td class="card-title">${esc(listingName(r))}</td><td class="card-line font-mono">${esc(r.stock_code)}</td><td class="card-wide">${r.orders_here ? '<span class="pill pill--done">Orders go here</span> ' : ''}${esc(why)}</td></tr>`;
       }).join('')}</tbody></table></div>`;
 }
 
@@ -617,8 +615,10 @@ async function titleInfo(listEl, id) {
     const orders = new Set(lines.map((l) => l.order_id)).size;
     const copies = lines.reduce((n, l) => n + l.quantity, 0);
     const category = categories.find((c) => c.id === item.category_id)?.name;
-    const listedBy = listings.listedBy?.map((l) => l.name).join(', ');
-    const source = item.catalog_id ? 'Master catalog' : listedBy || (listings.error && item.distributor && item.distributor !== 'other' ? item.distributor : 'Added by hand');
+    // Source: where the title came from, and every distributor that lists it (once each, in the table's order).
+    const listedBy = [...new Set(listings.listedBy?.map((l) => l.name))].join(', ');
+    const source = item.catalog_id ? ['Master catalog', listedBy].filter(Boolean).join(' · ')
+      : listedBy || (listings.error && item.distributor && item.distributor !== 'other' ? item.distributor : 'Added by hand');
     // Laid out like the shop's own title details (cover beside the title, description under it), plus what only staff see.
     const pills = [
       `<span class="pill pill--${esc(item.status)}">${esc(STATUS_LABELS[item.status] ?? item.status)}</span>`,

@@ -4,8 +4,8 @@
 
 import { searchWords } from '../js/util.js';
 
-/** A search box's text made safe to put inside a filter. */
-export const searchTerm = (q) => String(q ?? '').trim().replace(/[%_,()"\\]/g, ' ').trim();
+/** A search box's text made safe to put inside a filter (* too: PostgREST reads it as a wildcard in like and ilike). */
+export const searchTerm = (q) => String(q ?? '').trim().replace(/[%_*,()"\\]/g, ' ').trim();
 
 /** Filter matching customers by name, email or phone digits; `words` also matches each word of a "Last First" search. */
 export function customerFilter(q, { words = false } = {}) {
@@ -55,13 +55,14 @@ export function titleFilter(q, { codes = false, ids = [] } = {}) {
 
 /**
  * The titles a distributor lists under a code like the search (any distributor, not only the one a title is ordered from
- * today), for titleFilter's ids. Only text that looks like a code (4 characters or more, with a digit) is looked up. Up to
- * 100; none when they can't be read, so the search still finds everything else.
+ * today), for titleFilter's ids. Only text that looks like a code is looked up: one word of 4 characters or more with a
+ * digit, so "Batman 12" doesn't wait for a scan of every listing. Up to 100; none when they can't be read, so the search
+ * still finds everything else.
  * @returns {Promise<number[]>}
  */
 export async function listingIds(sb, q) {
   const text = searchTerm(q);
-  if (text.length < 4 || !/\d/.test(text)) return [];
+  if (text.length < 4 || /\s/.test(text) || !/\d/.test(text)) return [];
   try {
     const { data, error } = await sb.from('item_listings').select('item_id').ilike('stock_code', `%${text}%`).limit(100);
     if (error) return [];

@@ -222,12 +222,12 @@ const used = (list) => keys(list.filter((d) => d.used));
   assert.equal(orderReason(row('prh', 'PRH', 'ranked', true), opts), 'First in your order');
   assert.equal(orderReason(row('prh', 'PRH', 'only', true), opts), 'The only one you use that lists it');
   assert.equal(orderReason(row('prh', 'PRH', 'on_order', true), opts), 'Copies are on order');
-  assert.equal(orderReason(row('lunar', 'Lunar', 'stays', true), { ...opts, first: 'PRH' }), 'PRH’s cutoff has passed');
+  assert.equal(orderReason(row('lunar', 'Lunar', 'stays', true), opts), 'Stays here: the other distributor’s cutoff has passed, or another title has its code');
+  assert.equal(orderReason(row('lunar', 'Lunar', 'stays', true), {}), 'Stays here: the other distributor’s cutoff has passed, or another title has its code', 'names nobody');
   assert.equal(orderReason(row('prh', 'PRH', 'next'), opts), 'Next if Lunar stops listing it');
   assert.equal(orderReason(row('prh', 'PRH', 'off'), opts), 'You don’t order from them');
   assert.equal(orderReason(row('prh', 'PRH', 'unlisted'), opts), 'No longer lists it');
   for (const reason of ['rule_off', null, undefined, 'something_new', 'toString', '__proto__']) assert.equal(orderReason(row('prh', 'PRH', reason), opts), '', `nothing for ${reason}`);
-  assert.equal(orderReason(row('lunar', 'Lunar', 'stays', true), { ...opts, first: undefined }), '', 'no name to give: nothing');
   assert.equal(orderReason(row('prh', 'PRH', 'next'), { ...opts, first: '' }), '');
   assert.equal(orderReason(row('lunar', null, 'publisher', true), { publisher: '', trades: false }), 'Publisher’s choice → lunar', 'no publisher, no name: the key');
 }

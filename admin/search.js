@@ -107,13 +107,16 @@ async function search() {
   // "#123" is a customer's pickup code (their number), as in the Customers search box; a scanned code's link works too.
   const code = pickupCode(q);
   const people = code ? '' : customerFilter(q, { words: true });
-  const ids = code ? [] : await listingIds(sb, q);
-  if (mine !== run) return;
-  const items = code ? '' : titleFilter(q, { codes: true, ids });
+  // Customers don't wait for the code lookup; titles do (it adds the titles another distributor lists under the code).
+  const titles = async () => {
+    if (code) return { data: [] };
+    const items = titleFilter(q, { codes: true, ids: await listingIds(sb, q) });
+    return items ? sb.from('items').select('id,title,issue_number,variant,publisher,cover_url').or(items).order('release_date', { ascending: false, nullsFirst: false }).limit(TITLES) : { data: [] };
+  };
   const [c, t] = await Promise.all([
     code ? sb.from('customer_list').select('id,name,email,phone').eq('id', Number(code)).limit(1)
-    : people ?sb.from('customer_list').select('id,name,email,phone').or(people).order('name').limit(CUSTOMERS) : { data: [] },
-    items ? sb.from('items').select('id,title,issue_number,variant,publisher,cover_url').or(items).order('release_date', { ascending: false, nullsFirst: false }).limit(TITLES) : { data: [] },
+    : people ? sb.from('customer_list').select('id,name,email,phone').or(people).order('name').limit(CUSTOMERS) : { data: [] },
+    titles(),
   ]);
   if (mine !== run || input().value.trim() !== q) return;
   render(q, c.data ?? [], t.data ?? []);

@@ -74,8 +74,8 @@ export function storeOrderChoices(list, cutoffs, { today, remembered }) {
  * A listing's reason in words, from staff_title_listings(). Nothing while the rule is off, where the database gives no reason,
  * and for a reason this doesn't know.
  * @param {{ distributor: string, name: string|null, reason: string|null }} row
- * @param {{ publisher?: string|null, trades?: boolean, first?: string }} opts  first: the distributor the reason names (stays:
- *   the one the rule would pick; next: the one orders go to). Without it, stays and next say nothing.
+ * @param {{ publisher?: string|null, trades?: boolean, first?: string }} opts  first: for next, the distributor orders go to.
+ *   Without it, next says nothing.
  * @returns {string}
  */
 export function orderReason(row, { publisher, trades = false, first } = {}) {
@@ -84,7 +84,7 @@ export function orderReason(row, { publisher, trades = false, first } = {}) {
     ranked: () => 'First in your order',
     only: () => 'The only one you use that lists it',
     on_order: () => 'Copies are on order',
-    stays: () => (first ? `${first}’s cutoff has passed` : ''),
+    stays: () => 'Stays here: the other distributor’s cutoff has passed, or another title has its code',
     next: () => (first ? `Next if ${first} stops listing it` : ''),
     off: () => 'You don’t order from them',
     unlisted: () => 'No longer lists it',
