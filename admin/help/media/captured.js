@@ -2,12 +2,13 @@
 // only shows media that exists. Don't edit by hand; run the capture again instead.
 export const CAPTURED = {
   "from": "demo.pullwise.shop",
-  "at": "2026-11-18",
+  "at": "2026-12-15",
   "shots": [
     "account-menu",
     "admin-overview",
     "analytics",
     "backup",
+    "cant-order",
     "chat",
     "customer-add-title",
     "customer-profile",
@@ -44,6 +45,7 @@ export const CAPTURED = {
     "received-mark-ready",
     "reorder",
     "series-list",
+    "settings-distributors",
     "settings-look",
     "settings-pickups",
     "settings-shop",

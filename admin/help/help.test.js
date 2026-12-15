@@ -98,6 +98,7 @@ assert.ok(allowed('POST', `${API}/auth/v1/token?grant_type=password`));
 assert.ok(allowed('POST', `${API}/auth/v1/token?grant_type=refresh_token`));
 assert.ok(!allowed('POST', `${API}/auth/v1/logout`));
 assert.ok(allowed('POST', `${API}/rest/v1/rpc/staff_order_rows`));
+assert.ok(allowed('POST', `${API}/rest/v1/rpc/admin_startup`), 'the admin reads its first screen through admin_startup');
 assert.ok(!allowed('POST', `${API}/rest/v1/rpc/staff_mark_ordered`), 'a writing function is stopped');
 assert.ok(!allowed('POST', `${API}/rest/v1/rpc/something_new`), 'an unknown function is stopped');
 assert.ok(!allowed('PATCH', `${API}/rest/v1/items?id=eq.1`));
