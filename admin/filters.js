@@ -38,14 +38,35 @@ export const anyOf = (...clauses) => clauses.flat().filter(Boolean).join(',');
 /**
  * Filter for a title search, matched like the site search: every word of the search (case, accents and punctuation
  * ignored, any order) in the title, cover, creators or issue number, so "spiderman 7" finds SPIDER-MAN #7.
- * `codes` also matches the search as typed against SKU, UPC and ISBN.
+ * `codes` also matches the search as typed against SKU, UPC and ISBN. `ids` adds these titles (listingIds: another
+ * distributor's code); only whole numbers go in.
  */
-export function titleFilter(q, { codes = false } = {}) {
+export function titleFilter(q, { codes = false, ids = [] } = {}) {
   const words = searchWords(q);
   const text = searchTerm(q);
   const byWords = words.map((w) => `search_norm.like.%${w}%`); // letters and digits only, nothing to escape
   const clauses = [];
   if (byWords.length) clauses.push(byWords.length === 1 ? byWords[0] : `and(${byWords.join(',')})`);
   if (codes && text) clauses.push(...['sku', 'upc', 'isbn'].map((c) => `${c}.ilike.%${text}%`));
+  const whole = ids.filter(Number.isInteger);
+  if (whole.length) clauses.push(`id.in.(${whole.join(',')})`);
   return clauses.join(',');
+}
+
+/**
+ * The titles a distributor lists under a code like the search (any distributor, not only the one a title is ordered from
+ * today), for titleFilter's ids. Only text that looks like a code (4 characters or more, with a digit) is looked up. Up to
+ * 100; none when they can't be read, so the search still finds everything else.
+ * @returns {Promise<number[]>}
+ */
+export async function listingIds(sb, q) {
+  const text = searchTerm(q);
+  if (text.length < 4 || !/\d/.test(text)) return [];
+  try {
+    const { data, error } = await sb.from('item_listings').select('item_id').ilike('stock_code', `%${text}%`).limit(100);
+    if (error) return [];
+    return [...new Set((data ?? []).map((r) => r.item_id))];
+  } catch {
+    return [];
+  }
 }

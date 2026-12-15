@@ -1066,6 +1066,9 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
 .title-info__variant { font-weight: 700; margin: 0 0 var(--sp-2); }
 .title-info__desc { margin-top: var(--sp-16); }
 .title-info__desc p { margin: 0 0 var(--sp-10); }
+/* Title Info → Distributors: every listing, its code, and where orders go */
+.title-info__dists { margin-top: var(--sp-20); }
+.title-info__dists h4 { margin: 0 0 var(--sp-8); font-size: var(--fs-base); }
 .title-info__more { margin-top: var(--sp-20); padding-top: var(--sp-12); border-top: var(--border); }
 .title-info__more h4 { margin: 0; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 @media (min-width: 700px) {

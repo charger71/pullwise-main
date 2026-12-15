@@ -2,7 +2,7 @@
 // status, lookup by name/phone/email, CSV export — plus a "To order" view that
 // totals reserved copies per title for each order cutoff.
 
-import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
+import { $, $$, esc, must, toast, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, customerFilter, withCustomers, formatPhone, solidIcon, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, listLocations, locationFilterField, fmtTime, fetchAll, debounce, titleFilter, listingIds, STATUS_LABELS, toListTop, hintSlot, setHint, openDialog, titleLink } from '../lib.js';
 import { LINE_STATUS, lineStatusChoices } from '../../js/labels.js';
 import { addDays, todayIn, dayIn, stampIn, holdUntil as holdDate } from '../../js/dates.js';
 import { confirmUnorderable, UNORDERABLE_NOTE, CANT_ORDER_PILL } from '../unorderable.js';
@@ -1518,16 +1518,22 @@ async function renderReorders(body) {
   };
   showFor();
 
+  let titleRun = 0; // an answer to an older search, arriving after a newer one, is dropped
   const searchTitles = async (text) => {
-    const match = titleFilter(text, { codes: true });
-    if (text.trim().length < 2 || !match) return void (results.innerHTML = '');
+    const mine = ++titleRun;
+    if (text.trim().length < 2 || !titleFilter(text, { codes: true })) return void (results.innerHTML = '');
+    const ids = await listingIds(sb, text); // every distributor's code
+    if (mine !== titleRun) return;
+    const match = titleFilter(text, { codes: true, ids });
     // Pre-orders go through Place Order (customers reserve them before the cutoff), so they're left out here.
     let data;
     try {
       [data] = await Promise.all([must(sb.from('items').select(REORDER_ITEM).neq('status', 'pre_order').or(match).order('title').order('issue_number').order('variant').limit(30)), haveDistributors()]);
     } catch (err) {
-      return void (results.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`);
+      if (mine === titleRun) results.innerHTML = `<p class="form-error">${esc(friendlyError(err))}</p>`;
+      return;
     }
+    if (mine !== titleRun) return;
     reorderFound.clear();
     for (const i of data) reorderFound.set(i.id, i);
     results.innerHTML = data.length

@@ -1,10 +1,10 @@
 // The header's search box: finds customers (name, email, phone, #pickup code) and titles (the same matching as the Titles screen,
-// plus SKU, UPC and ISBN) from any screen. It is a combobox: results show in a list under the box as staff type, the
+// plus SKU, UPC, ISBN and every distributor's code) from any screen. It is a combobox: results show in a list under the box as staff type, the
 // arrow keys move through them and Enter opens one. A customer opens on Customers; a title opens its Title Info dialog
 // over the screen staff are on. The last row of each group opens that screen's full list already searched.
 // "/" anywhere outside a field jumps to the box.
 
-import { $, esc, formatPhone, itemName, customerFilter, titleFilter } from './lib.js';
+import { $, esc, formatPhone, itemName, customerFilter, titleFilter, listingIds } from './lib.js';
 
 const CUSTOMERS = 5;
 const TITLES = 6;
@@ -107,7 +107,9 @@ async function search() {
   // "#123" is a customer's pickup code (their number), as in the Customers search box; a scanned code's link works too.
   const code = pickupCode(q);
   const people = code ? '' : customerFilter(q, { words: true });
-  const items = code ? '' : titleFilter(q, { codes: true });
+  const ids = code ? [] : await listingIds(sb, q);
+  if (mine !== run) return;
+  const items = code ? '' : titleFilter(q, { codes: true, ids });
   const [c, t] = await Promise.all([
     code ? sb.from('customer_list').select('id,name,email,phone').eq('id', Number(code)).limit(1)
     : people ?sb.from('customer_list').select('id,name,email,phone').or(people).order('name').limit(CUSTOMERS) : { data: [] },

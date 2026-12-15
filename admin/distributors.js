@@ -67,6 +67,32 @@ export function storeOrderChoices(list, cutoffs, { today, remembered }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Title Info → Distributors: why orders go where they go
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A listing's reason in words, from staff_title_listings(). Nothing while the rule is off, where the database gives no reason,
+ * and for a reason this doesn't know.
+ * @param {{ distributor: string, name: string|null, reason: string|null }} row
+ * @param {{ publisher?: string|null, trades?: boolean, first?: string }} opts  first: the distributor the reason names (stays:
+ *   the one the rule would pick; next: the one orders go to). Without it, stays and next say nothing.
+ * @returns {string}
+ */
+export function orderReason(row, { publisher, trades = false, first } = {}) {
+  const WORDS = {
+    publisher: () => `${publisher ? `${publisher} ${trades ? 'trades' : 'issues'}` : 'Publisher’s choice'} → ${row.name || row.distributor}`,
+    ranked: () => 'First in your order',
+    only: () => 'The only one you use that lists it',
+    on_order: () => 'Copies are on order',
+    stays: () => (first ? `${first}’s cutoff has passed` : ''),
+    next: () => (first ? `Next if ${first} stops listing it` : ''),
+    off: () => 'You don’t order from them',
+    unlisted: () => 'No longer lists it',
+  };
+  return Object.hasOwn(WORDS, row.reason ?? '') ? WORDS[row.reason]() : '';
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Shop Settings → Distributors: what the settings are called
 // ---------------------------------------------------------------------------------------------------------------------
 

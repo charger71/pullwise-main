@@ -1,6 +1,6 @@
 // Run: node admin/filters.test.js
 import assert from 'node:assert/strict';
-import { searchTerm, customerFilter, titleFilter, emailMatch, digitsMatch, anyOf } from './filters.js';
+import { searchTerm, customerFilter, titleFilter, listingIds, emailMatch, digitsMatch, anyOf } from './filters.js';
 
 // Search text: characters that could change the filter become spaces.
 assert.equal(searchTerm('  Jane,(Smith)  '), 'Jane  Smith');
@@ -28,7 +28,6 @@ assert.equal(anyOf('id.eq.5', '', emailMatch('email', 'a,b'), digitsMatch('phone
 assert.equal(anyOf('', null, undefined), '');
 assert.equal(anyOf(['a.eq.1', 'b.eq.2'], 'c.eq.3'), 'a.eq.1,b.eq.2,c.eq.3');
 
-console.log('filter tests passed');
 
 // Title search: every word in search_norm (like the site search), codes as typed.
 assert.equal(titleFilter(''), '');
@@ -37,3 +36,37 @@ assert.equal(titleFilter('spiderman'), 'search_norm.like.%spiderman%');
 assert.equal(titleFilter('Pokémon 7'), 'and(search_norm.like.%pokemon%,search_norm.like.%7%)');
 assert.equal(titleFilter('75960620', { codes: true }), 'search_norm.like.%75960620%,sku.ilike.%75960620%,upc.ilike.%75960620%,isbn.ilike.%75960620%');
 assert.ok(!titleFilter('x,evil.eq.1', { codes: true }).includes(',evil'), 'a comma in the search cannot add a clause');
+
+// Another distributor's code: the titles listing it are added by id.
+assert.equal(titleFilter('1125DC0412', { codes: true, ids: [4, 9] }), `${titleFilter('1125DC0412', { codes: true })},id.in.(4,9)`);
+assert.ok(titleFilter('1125DC0412', { codes: true, ids: [4, 9] }).endsWith(',id.in.(4,9)'));
+assert.equal(titleFilter('1125DC0412', { codes: true, ids: [] }), titleFilter('1125DC0412', { codes: true }), 'no ids: unchanged');
+assert.equal(titleFilter('saga', { ids: ['1),evil.eq.(1', 2.5, 7] }), 'search_norm.like.%saga%,id.in.(7)', 'only whole numbers go in');
+
+// The titles listing a code: only for code-like text, at most 100, and [] when it can't be read.
+{
+  const asked = [];
+  const client = (answer) => ({
+    from: (table) => {
+      const call = { table };
+      asked.push(call);
+      const q = {
+        select: (cols) => ((call.select = cols), q),
+        ilike: (col, pattern) => ((call.ilike = [col, pattern]), q),
+        limit: (n) => ((call.limit = n), typeof answer === 'function' ? answer() : Promise.resolve(answer)),
+      };
+      return q;
+    },
+  });
+  const rows = { data: [{ item_id: 4 }, { item_id: 9 }, { item_id: 4 }], error: null };
+  for (const q of ['', 'dc0', 'Saga', 'Night Sentinel', '  12  ']) assert.deepEqual(await listingIds(client(rows), q), [], `nothing asked for "${q}"`);
+  assert.equal(asked.length, 0, 'no query for text under 4 characters or without a digit');
+  assert.deepEqual(await listingIds(client(rows), ' 1125dc0412 '), [4, 9]);
+  assert.deepEqual(asked.at(-1), { table: 'item_listings', select: 'item_id', ilike: ['stock_code', '%1125dc0412%'], limit: 100 });
+  await listingIds(client(rows), '97817,99(5)');
+  assert.deepEqual(asked.at(-1).ilike, ['stock_code', '%97817 99 5%'], 'made safe like any search');
+  assert.deepEqual(await listingIds(client({ data: null, error: { message: 'Failed to fetch' } }), '1125DC0412'), [], 'an error: no ids');
+  assert.deepEqual(await listingIds(client(() => Promise.reject(new TypeError('Failed to fetch'))), '1125DC0412'), [], 'no answer: no ids');
+}
+
+console.log('filter tests passed');

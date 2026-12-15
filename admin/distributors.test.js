@@ -1,6 +1,6 @@
 // Run: node admin/distributors.test.js
 import assert from 'node:assert/strict';
-import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, publisherOptions, refusedSave, savedText, shelfMarkedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
+import { arrangeDistributors, cantOrderQuestion, changeText, heldCount, markedText, distributorName, loadDistributors, menuChange, menuKey, MODE_LABELS, modeOptions, offSummary, orderReason, publisherOptions, refusedSave, savedText, shelfMarkedText, shelfOrderQuestion, storeOrderChoices } from './distributors.js';
 
 const LUNAR = { key: 'lunar', name: 'Lunar', status: 'active', default_rank: 2 };
 const PRH = { key: 'prh', name: 'PRH', status: 'active', default_rank: 1 };
@@ -211,6 +211,25 @@ const used = (list) => keys(list.filter((d) => d.used));
   assert.deepEqual(heldCount(held, new Set()), { copies: 8, customers: 3 });
   assert.deepEqual(heldCount(held, new Set([3, 4])), { copies: 3, customers: 1 });
   assert.deepEqual(heldCount(held, new Set([1, 2, 3, 4])), { copies: 0, customers: 0 });
+}
+
+// Title Info: why orders go where they go, as staff_title_listings() gives it. first: the other distributor the reason names.
+{
+  const row = (distributor, name, reason, orders_here = false) => ({ distributor, name, stock_code: 'X1', orders_here, reason });
+  const opts = { publisher: 'DC', trades: true, first: 'Lunar' };
+  assert.equal(orderReason(row('lunar', 'Lunar', 'publisher', true), opts), 'DC trades → Lunar');
+  assert.equal(orderReason(row('lunar', 'Lunar', 'publisher', true), { ...opts, trades: false }), 'DC issues → Lunar');
+  assert.equal(orderReason(row('prh', 'PRH', 'ranked', true), opts), 'First in your order');
+  assert.equal(orderReason(row('prh', 'PRH', 'only', true), opts), 'The only one you use that lists it');
+  assert.equal(orderReason(row('prh', 'PRH', 'on_order', true), opts), 'Copies are on order');
+  assert.equal(orderReason(row('lunar', 'Lunar', 'stays', true), { ...opts, first: 'PRH' }), 'PRH’s cutoff has passed');
+  assert.equal(orderReason(row('prh', 'PRH', 'next'), opts), 'Next if Lunar stops listing it');
+  assert.equal(orderReason(row('prh', 'PRH', 'off'), opts), 'You don’t order from them');
+  assert.equal(orderReason(row('prh', 'PRH', 'unlisted'), opts), 'No longer lists it');
+  for (const reason of ['rule_off', null, undefined, 'something_new', 'toString', '__proto__']) assert.equal(orderReason(row('prh', 'PRH', reason), opts), '', `nothing for ${reason}`);
+  assert.equal(orderReason(row('lunar', 'Lunar', 'stays', true), { ...opts, first: undefined }), '', 'no name to give: nothing');
+  assert.equal(orderReason(row('prh', 'PRH', 'next'), { ...opts, first: '' }), '');
+  assert.equal(orderReason(row('lunar', null, 'publisher', true), { publisher: '', trades: false }), 'Publisher’s choice → lunar', 'no publisher, no name: the key');
 }
 
 console.log('distributors tests passed');
