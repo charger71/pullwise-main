@@ -420,7 +420,7 @@ async function renderDrift(box) {
     return;
   }
   box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr>${sortHead(0, 'Name')}${sortHead(1, 'Phone')}${sortHead(2, 'Email')}${sortHead(3, 'Pickup', true, 'Last pickup')}${sortHead(4, 'Waiting', true)}${sortHead(5, 'Value', true)}</tr></thead>
+      <thead><tr>${sortHead(0, 'Name')}<th scope="col">Phone</th><th scope="col">Email</th>${sortHead(3, 'Pickup', true, 'Last pickup')}${sortHead(4, 'Waiting', true)}${sortHead(5, 'Value', true)}</tr></thead>
       <tbody></tbody></table></div>
     ${PAGER_HTML}`;
   const values = [(c) => c.name || c.email, (c) => formatPhone(c.phone), (c) => c.email, (c) => c.last_pickup, (c) => c.waiting, (c) => Number(c.waiting_value)];

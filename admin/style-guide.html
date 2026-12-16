@@ -541,7 +541,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             <h3>List Table</h3>
             <div class="sg-demo sg-demo--flush">
               <div class="admin-table-wrap"><table class="admin-table cards" data-sg-stack>
-                <thead><tr><th scope="col" class="col-cust-name" data-sort="text">Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" class="center" data-sort="num" data-first="desc">Ready</th><th scope="col" data-sort="text" data-first="desc">Updated</th><th scope="col" data-sort="text">Status</th></tr></thead>
+                <thead><tr><th scope="col" class="col-cust-name" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center" data-sort="num" data-first="desc">Ready</th><th scope="col" data-sort="text" data-first="desc">Updated</th><th scope="col" data-sort="text">Status</th></tr></thead>
                 <tbody>
                   <tr class="is-clickable"><td class="card-title"><a href="#tables"><strong>Smith, Jane</strong></a></td><td class="nowrap">(555) 123-4567</td><td class="card-action"><button type="button" class="btn btn--ghost btn--small cust-email">Email</button></td><td class="center card-key card-label"><span class="pill pill--accent">2</span></td><td class="card__meta nowrap">Oct 22</td><td class="card-wide"><span class="pill pill--open">Open</span></td></tr>
                   <tr class="is-clickable"><td class="card-title"><a href="#tables"><strong>Lee, Sam</strong></a></td><td class="nowrap">(555) 444-5555</td><td class="card-action"><button type="button" class="btn btn--ghost btn--small cust-email">Email</button></td><td class="center card-key card-label">–</td><td class="card__meta nowrap">Sep 18</td><td class="card-wide"><span class="pill pill--done">Picked up</span></td></tr>
@@ -554,6 +554,7 @@ setHtml(quill, saved); … getHtml(quill)</pre>
           <ul class="sg-rules">
             <li>Customer columns always run <strong>Name, Phone, Email</strong>, then the rest of the columns.</li>
             <li>Phone numbers use <code>formatPhone()</code> from <code>lib.js</code>. Emails are the small <code>Email</code> button, not raw addresses.</li>
+            <li>Phone and Email columns are never sortable: staff look a person up by name or search.</li>
             <li>Sortable columns put <code>data-sort</code> on the <code>&lt;th&gt;</code>; <code>sortableTable()</code> from <code>lib.js</code> adds the buttons and arrows. Sortable and plain headings are the same height: a list may tighten its rows, not its <code>th</code> padding. A <code>th scope="colgroup"</code> heading row stays on top of its <code>tbody</code> while the rows under it sort. A list shown a page at a time sorts every row, not just the page showing, and the heading for the order it opens in starts marked.</li>
               <li>A row that opens something opens it from anywhere on the row: give the <code>&lt;tr&gt;</code> <code>class="is-clickable" data-row-open</code> and its View / Edit / Open control <code>data-row-target</code>; <code>admin.js</code> passes a click on the row (not on its own links, buttons or fields) to that control. Customer rows open the customer.</li>
             <li>Use <code>.center</code> for numeric columns and <code>.nowrap</code> for dates, phones and IDs.</li>
