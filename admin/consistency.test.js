@@ -229,6 +229,20 @@ check('the style guide shows every shared component', () => {
   assert.equal(missing.length, 0, `style-guide.html has no example of: ${missing.join(', ')}.\nAdd it to the guide in the same change.`);
 });
 
+// A function or constant the guide names must exist, or the guide sends the next change looking for something gone.
+check('every code name the style guide cites exists', () => {
+  const root = join(dir, '..');
+  const source = ['admin', 'js', 'css', 'supabase'].flatMap((top) => readdirSync(join(root, top), { recursive: true })
+    .filter((f) => /\.(js|mjs|ts|css|sql)$/.test(f) && !/\.test\.|node_modules|vendor/.test(f))
+    .map((f) => readFileSync(join(root, top, f), 'utf8')));
+  const known = new Set(source.join('\n').match(/[A-Za-z_]\w*/g));
+  // camelCase, snake_case and CONSTANT_CASE names inside <code>; class names and tokens have hyphens and are left out.
+  const cited = [...guide.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)]
+    .flatMap((m) => m[1].match(/(?<![\w.#-])(?:[a-z]+[A-Z]\w*|[A-Za-z]+_\w+)(?![\w-])/g) || []);
+  const gone = uniq(cited.filter((n) => !known.has(n)));
+  assert.equal(gone.length, 0, `style-guide.html names code that does not exist: ${gone.join(', ')}.\nUse the current name.`);
+});
+
 // ---- Row colours ---------------------------------------------------------------------------------------------------
 // Rows are painted, never their cells, from one block in priority order; an !important or a cell colour starts the fight again.
 check('table row colours paint the row, without !important', () => {
