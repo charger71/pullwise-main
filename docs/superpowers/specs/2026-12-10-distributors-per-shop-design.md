@@ -479,7 +479,7 @@ Three steps, each shippable on its own:
      lists in Place Order and Reservations, staff code search, titles export, settings history, distributors at shop
      setup, help and demo. The owner can choose.
    - **2d. The catalog's Distributors screen**, the reach of a default change and the note to affected shops.
-     Pullwise can change defaults.
+     Pullwise can change defaults. Design: `2026-12-15-catalog-distributor-defaults-design.md`.
 3. **Closing and moves.** The closed status, the banner and dialog, stopping the import; withdrawn listings (per
    sheet, apart from cancels); publisher moves and the note to affected shops.
 

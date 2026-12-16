@@ -196,6 +196,10 @@ npx wrangler secret put GITHUB_TOKEN --name pullwise-canary
 
 The repository is `GITHUB_REPO` in `wrangler.jsonc`. Without the secret the buttons say it isn't set up.
 
+The same token starts **Check Reach** in the catalog's Shop Settings → Distributors (catalog owners only): the **Default
+reach** Action (`.github/workflows/default-reach.yml`, started by `worker/default-reach.js`), which asks every shop what a
+change to the distributor defaults would do there. It needs no other secret than the Deploy ones.
+
 **Daily jobs.** The main Worker uses the same token to start the nightly backup, both imports and the status report on
 time (`worker/daily-jobs.js`), so the token on `pullwise` must stay valid. Its expiry date is in GitHub → your picture →
 Settings → Developer settings → Fine-grained tokens. Before it expires, choose Regenerate token there and run both
