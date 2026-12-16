@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Admin Style Guide</title>
-  <script>try{var t=localStorage.getItem('admin-theme');document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}</script>
+  <script>try{var t=localStorage.getItem('admin-theme');var d=document.documentElement.dataset,p=t==='pullwise';d.theme=p||t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';if(p)d.skin='pullwise'}catch(e){}</script>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="admin.css">
   <style>
@@ -39,7 +39,7 @@
     .sg-dialog { width: min(520px, 100%); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); background: var(--surface); }
     .sg-theme { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
     .sg-theme .btn { min-width: 0; }
-    .sg-theme button[aria-pressed='true'] { background: var(--brand-primary); color: #fff; box-shadow: none; }
+    .sg-theme button[aria-pressed='true'] { background: var(--brand-primary); color: var(--on-primary); box-shadow: none; }
     .sg-lede-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
     .sg-lede-row .lede { margin: 0; max-width: 70ch; }
     .sg-spacer { display: inline-block; background: var(--brand-accent); height: 14px; vertical-align: middle; }
@@ -62,6 +62,7 @@
         <button class="btn btn--ghost btn--small" type="button" data-sg-theme="auto" aria-pressed="false">Auto</button>
         <button class="btn btn--ghost btn--small" type="button" data-sg-theme="light" aria-pressed="false">Light</button>
         <button class="btn btn--ghost btn--small" type="button" data-sg-theme="dark" aria-pressed="false">Dark</button>
+        <button class="btn btn--ghost btn--small" type="button" data-sg-theme="pullwise" aria-pressed="false">Pullwise</button>
       </div>
     </div>
 
@@ -95,7 +96,7 @@
         <!-- ===================================================== -->
         <section class="sg-section" id="tokens">
           <h2>Colors &amp; Tokens</h2>
-          <p>The admin has a light and a dark theme (Staff → My Account → Appearance, or the switch above). Both use one slate hue; the variables below change with the theme, so always use them and never a raw hex or <code>#fff</code> for a background. The value under each name is the live value in the current theme.</p>
+          <p>The admin has three themes: Light, Dark and Pullwise (Staff → My Account → Appearance, or the switch above). Light and Dark use one slate hue. <strong>Pullwise</strong> is the marketing site's look: it sits on Dark (<code>data-theme="dark"</code> plus <code>data-skin="pullwise"</code> on <code>&lt;html&gt;</code>) and only changes tokens, with Archivo headings and Inter text. There, cyan is action and the current place, magenta is menu group names and go-ahead buttons, yellow is highlights and Fix buttons, and text on those fills is dark. The variables below change with the theme, so always use them and never a raw hex or <code>#fff</code> for a background. The value under each name is the live value in the current theme.</p>
           <div class="sg-item">
             <h3>Brand and Text</h3>
             <div class="sg-tokens">
@@ -105,6 +106,10 @@
               <div class="sg-token"><i style="background:var(--muted)"></i><span>Muted text<code data-var="--muted">--muted</code></span></div>
               <div class="sg-token"><i style="background:var(--danger-ink)"></i><span>Danger text<code data-var="--danger-ink">--danger-ink</code></span></div>
               <div class="sg-token"><i style="background:var(--success-ink)"></i><span>Success text<code data-var="--success-ink">--success-ink</code></span></div>
+              <div class="sg-token"><i style="background:var(--on-primary)"></i><span>Text on Primary<code data-var="--on-primary">--on-primary</code></span></div>
+              <div class="sg-token"><i style="background:var(--action)"></i><span>Add and go-ahead buttons<code data-var="--action">--action</code></span></div>
+              <div class="sg-token"><i style="background:var(--fix)"></i><span>Fix buttons<code data-var="--fix">--fix</code></span></div>
+              <div class="sg-token"><i style="background:var(--nav-current)"></i><span>Menu's current page<code data-var="--nav-current">--nav-current</code></span></div>
             </div>
           </div>
           <div class="sg-item">
@@ -180,10 +185,12 @@
               <button class="btn" type="button">Default (Gold)</button>
               <button class="btn btn--ghost" type="button">Ghost</button>
               <button class="btn btn--green" type="button">Green</button>
+              <button class="btn btn--primary btn--fix" type="button">Fix</button>
               <button class="btn btn--blue" type="button">Blue</button>
               <button class="btn btn--danger" type="button"><svg class="solid-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg> Delete</button>
               <button class="btn btn--primary" type="button" disabled>Disabled</button>
             </div></div>
+            <p class="admin-hint">Color buttons by role, never by hex: <code>btn--green</code> and <code>btn--add</code> fill with <code>--action</code> (green; magenta in Pullwise), and a button that leads to something to fix adds <code>btn--fix</code> to <code>btn--primary</code> (the same red in Light and Dark; yellow in Pullwise). Text on a fill follows the fill (<code>--on-primary</code>, <code>--on-action</code>, <code>--on-fix</code>), so a light custom Main color stays readable.</p>
           </div>
           <div class="sg-item" data-code>
             <h3>Small</h3>
@@ -1382,10 +1389,12 @@ text-muted · text-danger · text-success · text-right · font-mono · nowrap</
     (function () {
       var KEY = 'admin-theme';
       var dark = matchMedia('(prefers-color-scheme: dark)');
-      var get = function () { try { var t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } };
+      var get = function () { try { var t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' || t === 'pullwise' ? t : 'auto'; } catch (e) { return 'auto'; } };
       var paint = function () {
         var c = get();
-        document.documentElement.dataset.theme = c === 'dark' || (c === 'auto' && dark.matches) ? 'dark' : 'light';
+        var on = document.documentElement.dataset;
+        on.theme = c === 'pullwise' || c === 'dark' || (c === 'auto' && dark.matches) ? 'dark' : 'light';
+        if (c === 'pullwise') on.skin = 'pullwise'; else delete on.skin;
         document.querySelectorAll('[data-sg-theme]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.sgTheme === c)); });
         document.querySelectorAll('[data-var]').forEach(function (el) { el.textContent = el.dataset.var + ' ' + getComputedStyle(document.documentElement).getPropertyValue(el.dataset.var).trim(); });
       };

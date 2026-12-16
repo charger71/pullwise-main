@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Staff · Admin</title>
-  <script>try{var t=localStorage.getItem('admin-theme');document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}</script>
+  <script>try{var t=localStorage.getItem('admin-theme');var d=document.documentElement.dataset,p=t==='pullwise';d.theme=p||t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';if(p)d.skin='pullwise'}catch(e){}</script>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="admin.css">
   <script type="module" src="admin.js"></script>

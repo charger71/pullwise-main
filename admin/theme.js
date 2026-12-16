@@ -1,10 +1,11 @@
-// Admin appearance: "auto" follows the device, or force "light" / "dark". The choice is saved on the
+// Admin appearance: "auto" follows the device, or force "light" / "dark" / "pullwise" (the dark theme with the
+// marketing site's colors: data-skin="pullwise" on <html>). The choice is saved on the
 // staff member's sign-in (user metadata) so it follows them to any device, and cached in
 // localStorage so the page can paint in the right theme before anything loads (see the snippet in
 // the <head> of index.html and style-guide.html, which does the same lookup).
 
 const KEY = 'admin-theme';
-const CHOICES = ['auto', 'light', 'dark'];
+const CHOICES = ['auto', 'light', 'dark', 'pullwise'];
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
 export const getTheme = () => {
@@ -17,17 +18,21 @@ export const getTheme = () => {
 };
 
 function paint(choice) {
-  document.documentElement.dataset.theme = choice === 'dark' || (choice === 'auto' && dark.matches) ? 'dark' : 'light';
+  const on = document.documentElement.dataset;
+  const skin = choice === 'pullwise';
+  on.theme = skin || choice === 'dark' || (choice === 'auto' && dark.matches) ? 'dark' : 'light';
+  if (skin) on.skin = 'pullwise';
+  else delete on.skin;
   paintColors();
 }
 
 // ---- Custom colors -------------------------------------------------------------------------------
-// Staff can override the main admin color variables, separately for the light and the dark theme.
+// Staff can override the main admin color variables, separately for each theme.
 // Inline styles on <html> beat both :root rules in base.css, so clearing them restores the defaults.
 const COLORS_KEY = 'admin-colors';
 export const COLOR_VARS = [
   ['--brand-primary', 'Main color', 'Tabs, charts, alerts and primary buttons'],
-  ['--brand-accent', 'Accent', 'Highlights, the menu\u2019s current page, badges'],
+  ['--brand-accent', 'Accent', 'Highlights and badges, and the menu\u2019s current page in Light and Dark'],
   ['--brand-ink', 'Text', 'Body text'],
   ['--brand-paper', 'Page background', 'Behind everything'],
   ['--surface', 'Cards and panels', 'Boxes sitting on the page'],
@@ -41,7 +46,7 @@ const lum = (hex) => {
 };
 export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
-/** All saved overrides: { light: {'--var': '#rrggbb'}, dark: {...} }. */
+/** All saved overrides: { light: {'--var': '#rrggbb'}, dark: {...}, pullwise: {...} }. */
 export function getColors() {
   try {
     const c = JSON.parse(localStorage.getItem(COLORS_KEY));
@@ -51,15 +56,18 @@ export function getColors() {
   }
 }
 
-/** The theme in effect right now: 'light' or 'dark'. */
-export const currentMode = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+/** The theme in effect right now: 'light', 'dark' or 'pullwise'. */
+export const currentMode = () => document.documentElement.dataset.skin ?? (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
 function paintColors() {
   const root = document.documentElement.style;
   const mine = getColors()[currentMode()] ?? {};
   for (const [v] of COLOR_VARS) isHex6(mine[v]) ? root.setProperty(v, mine[v]) : root.removeProperty(v);
-  // Text on the accent follows it so any pick stays readable.
-  isHex6(mine['--brand-accent']) ? root.setProperty('--on-accent', contrast(mine['--brand-accent'], '#161616') >= contrast(mine['--brand-accent'], '#ffffff') ? '#161616' : '#ffffff') : root.removeProperty('--on-accent');
+  // Text on a fill follows the fill so any pick stays readable.
+  for (const [fill, text] of [['--brand-accent', '--on-accent'], ['--brand-primary', '--on-primary']]) {
+    const c = mine[fill];
+    isHex6(c) ? root.setProperty(text, contrast(c, '#161616') >= contrast(c, '#ffffff') ? '#161616' : '#ffffff') : root.removeProperty(text);
+  }
 }
 
 /** Show these overrides now and remember them on this device. */

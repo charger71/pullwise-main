@@ -2,7 +2,7 @@
 
 .admin-header { background: var(--header-bg); color: var(--header-fg); position: sticky; top: 0; z-index: var(--z-header); }
 .admin-header__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); min-height: var(--header-h); }
-.admin-header .brand__name { color: var(--brand-accent); }
+.admin-header .brand__name { color: var(--brand-name); }
 .admin-header__user { display: flex; align-items: center; gap: var(--sp-12); font-size: var(--fs-ui); }
 /* Header search: one wide box between the shop name and the account menu (search.js). Results drop down under it. */
 .admin-search-group { display: flex; flex: 1 1 auto; min-width: 0; max-width: 43rem; margin: 0 auto; }
@@ -65,8 +65,11 @@ body.keys-off .admin-nav__key, body.keys-off .admin-search__key { display: none;
 :root { --btn-w: 8.5rem; --btn-w-sm: 7rem; }
 .btn { min-width: var(--btn-w); justify-content: center; text-align: center; }
 .btn--small { min-width: var(--btn-w-sm); }
-.btn--green { background: var(--success); border-color: var(--success); color: #fff; }
-.btn--green:hover { background: var(--success-hover); border-color: var(--success-hover); color: #fff; }
+.btn--green { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.btn--green:hover { background: var(--action-hover); border-color: var(--action-hover); color: var(--on-action); }
+/* A button that leads to something to fix: with .btn--primary */
+.btn--fix { background: var(--fix); border-color: var(--fix); color: var(--on-fix); }
+.btn--fix:hover { color: var(--on-fix); }
 .btn--blue { background: var(--info); border-color: var(--info); color: #fff; }
 .btn--blue:hover { background: var(--info-hover); border-color: var(--info-hover); color: #fff; }
 
@@ -84,11 +87,11 @@ body.keys-off .admin-nav__key, body.keys-off .admin-search__key { display: none;
   background: var(--tab-bg); border: 1px solid var(--field-line); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   color: var(--muted);
 }
-.admin-tab__badge { display: inline-block; min-width: 1.5em; margin-left: var(--sp-4); padding: 0 var(--sp-8); border-radius: var(--radius-pill); background: var(--brand-primary); color: #fff; font-size: var(--fs-xs); line-height: 1.5; text-align: center; }
-.admin-tab[aria-selected='true'] .admin-tab__badge { background: #fff; color: var(--brand-primary); }
+.admin-tab__badge { display: inline-block; min-width: 1.5em; margin-left: var(--sp-4); padding: 0 var(--sp-8); border-radius: var(--radius-pill); background: var(--brand-primary); color: var(--on-primary); font-size: var(--fs-xs); line-height: 1.5; text-align: center; }
+.admin-tab[aria-selected='true'] .admin-tab__badge { background: var(--on-primary); color: var(--brand-primary); }
 .admin-tab__badge[hidden] { display: none; }
 /* The same count on a menu item (unread chats), pushed to the end of the row; the phone menu button shows it too. */
-.admin-nav__badge { display: inline-block; min-width: 1.5em; margin-left: auto; padding: 0 var(--sp-8); border-radius: var(--radius-pill); background: var(--brand-primary); color: #fff; font-size: var(--fs-xs); line-height: 1.5; text-align: center; }
+.admin-nav__badge { display: inline-block; min-width: 1.5em; margin-left: auto; padding: 0 var(--sp-8); border-radius: var(--radius-pill); background: var(--brand-primary); color: var(--on-primary); font-size: var(--fs-xs); line-height: 1.5; text-align: center; }
 .admin-nav__badge[hidden] { display: none; }
 /* position: relative keeps the hidden phone label inside its tab; anchored outside the scrolling tab row, Safari
    repainted only part of a tab when it was chosen, leaving it half red. */
@@ -103,7 +106,7 @@ body.keys-off .admin-nav__key, body.keys-off .admin-search__key { display: none;
 .admin-tab:disabled { opacity: .5; cursor: not-allowed; }
 .admin-tab:disabled:hover { background: var(--tab-bg); color: var(--muted); }
 .admin-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
-.admin-tab[aria-selected='true'] { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; cursor: default; margin-bottom: -3px; }
+.admin-tab[aria-selected='true'] { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--on-primary); cursor: default; margin-bottom: -3px; }
 
 
 .editor-block { margin-bottom: var(--sp-24); }
@@ -249,13 +252,13 @@ body.keys-off .admin-nav__key, body.keys-off .admin-search__key { display: none;
 /* Groups (Pull List, Web Page, Utilities): a collapsible heading over its own list of sections. */
 .admin-nav__group { grid-column: 1 / -1; }
 .admin-nav ul[hidden] { display: none !important; }
-.admin-nav__heading { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: var(--sp-10); padding: var(--sp-8) var(--sp-10) var(--sp-4); border: 0; border-top: var(--border); background: none; cursor: pointer; font: 700 var(--fs-2xs) var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.admin-nav__heading { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: var(--sp-10); padding: var(--sp-8) var(--sp-10) var(--sp-4); border: 0; border-top: var(--border); background: none; cursor: pointer; font: 700 var(--fs-2xs) var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--nav-label); }
 .admin-nav__heading:hover { color: var(--ink); }
 .admin-nav__heading:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .admin-nav__chev { flex: none; fill: currentColor; transition: transform var(--dur); }
 .admin-nav__heading[aria-expanded='false'] .admin-nav__chev { transform: rotate(-90deg); }
 .admin-nav a:hover { background: var(--hover-bg); color: var(--ink); }
-.admin-nav a[aria-current='page'], .admin-nav a[aria-current='page']:hover { background: var(--brand-accent); color: var(--on-accent); }
+.admin-nav a[aria-current='page'], .admin-nav a[aria-current='page']:hover { background: var(--nav-current); color: var(--on-nav-current); }
 .admin-nav__grid, .admin-nav__title, .admin-nav__shade { display: none; } /* desktop only: below */
 @media (max-width: 899px) { .admin-wide:has(#app:not([hidden])) .brand { display: none; } } /* the menu button under the header names the section */
 /* Desktop: the page is full width. The menu is one button at the left of the header, which opens every section in columns
@@ -296,7 +299,7 @@ body.keys-off .admin-nav__key, body.keys-off .admin-search__key { display: none;
   #admin-nav-list > .admin-nav__group[hidden] { display: none; }
   .admin-nav .admin-nav__items, .admin-nav .admin-nav__items[hidden] { display: grid !important; gap: 0; grid-template-columns: minmax(0, 1fr); margin: 0; }
   .admin-nav__heading { display: none; }
-  #admin-nav-list .admin-nav__title { display: block; margin: 0; padding: var(--sp-4) var(--sp-10) var(--sp-8); font: 700 var(--fs-2xs) var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  #admin-nav-list .admin-nav__title { display: block; margin: 0; padding: var(--sp-4) var(--sp-10) var(--sp-8); font: 700 var(--fs-2xs) var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--nav-label); }
   #admin-nav-list > .admin-nav__title { margin: 0 var(--sp-12); }
   #admin-nav-list a { min-height: var(--tap); font-size: var(--fs-md); }
   .admin-nav__shade { display: block; position: fixed; inset: var(--header-h) 0 0; background: var(--menu-shade); opacity: 0; pointer-events: none; transition: opacity var(--dur-menu); }
@@ -363,8 +366,8 @@ th[aria-sort='ascending'], th[aria-sort='descending'] { color: #fff; }
 .admin-table tr.is-hidden :is(img, .thumb) { opacity: .55; }
 .select--small { height: 38px; padding-block: 0; font-size: var(--fs-ui); min-width: 150px; }
 .thumb { display: block; flex: none; width: 96px; min-width: 96px; max-width: none; height: 144px; object-fit: contain; background: #fff; border-radius: var(--radius-xs); }
-.thumb--fix { display: grid; place-content: center; justify-items: center; gap: var(--sp-2); background: var(--brand-primary); color: #fff; font: 700 var(--fs-2xs)/1 var(--font-body); text-decoration: none; }
-.thumb--fix:hover { filter: brightness(1.1); color: #fff; }
+.thumb--fix { display: grid; place-content: center; justify-items: center; gap: var(--sp-2); background: var(--fix); color: var(--on-fix); font: 700 var(--fs-2xs)/1 var(--font-body); text-decoration: none; }
+.thumb--fix:hover { filter: brightness(1.1); color: var(--on-fix); }
 /* A canceled title's cover: .thumb-box around the .thumb, with a red bar across it, its word sized to the cover (cqw). */
 .thumb-box { position: relative; display: block; width: fit-content; }
 .canceled-bar { position: absolute; inset: 0; overflow: hidden; container-type: inline-size; border-radius: inherit; pointer-events: none; }
@@ -570,7 +573,7 @@ textarea { padding: var(--sp-10) var(--sp-12); line-height: 1.45; }
   .admin-table.is-grid:not(.titles-table) > tbody > tr > td:has(> :is(.btn, .icon-btn, input))::before { content: none; }
 }
 .view-switch { display: inline-flex; gap: var(--sp-2); }
-.view-switch .icon-btn[aria-pressed='true'] { background: var(--brand-primary); color: #fff; }
+.view-switch .icon-btn[aria-pressed='true'] { background: var(--brand-primary); color: var(--on-primary); }
 /* List view: one row per image, thumbnail, name and the icons at the right. */
 .media-grid.media-grid--list { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
 .media-grid--list .media-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-12); }
@@ -639,7 +642,7 @@ textarea { padding: var(--sp-10) var(--sp-12); line-height: 1.45; }
 .pill--off, .pill--staff, .pill--released, .pill--cancelled, .pill--sold_out { background: var(--pill-off); color: var(--pill-off-text); }
 .pill--accent, .pill--arrived, .pill--new, .pill--pull, .pill--owner, .pill--just_arrived, .pill--new_this_wednesday { background: var(--brand-accent); color: var(--on-accent); }
 .pill--clearance { background: var(--pill-pink); }
-.pill--sale { background: var(--brand-primary); color: #fff; }
+.pill--sale { background: var(--brand-primary); color: var(--on-primary); }
 .pill--danger, .pill--failed, .pill--canceled, .pill--title_canceled { background: var(--danger); color: #fff; }
 .pill--super { background: #161616; color: #f6d365; }
 
@@ -685,8 +688,8 @@ td.dash-top__n { text-align: center; font: var(--fs-sub) var(--font-display); }
 .icon-btn:hover { background: var(--head-bg); }
 .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .icon-btn[disabled] { opacity: .45; cursor: not-allowed; }
-.btn--add { background: var(--success); color: #fff; }
-.btn--add:hover { color: #fff; }
+.btn--add { background: var(--action); color: var(--on-action); }
+.btn--add:hover { color: var(--on-action); }
 .icon-btn--sm { width: 26px; height: 26px; }
 .icon-btn--add { color: var(--success-ink); }
 .icon-btn--remove { color: var(--danger-ink); }
@@ -1184,21 +1187,25 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
 .tier-row .field { margin: 0; }
 
 /* ---------- Dark theme fixes ----------
-   Colors come from the variables in base.css. This is only for things variables can't reach:
-   the Quill editor (its stylesheet comes from a CDN) and the select arrow, a picture with its own color. */
+   Colors come from the variables in base.css. This is only for what variables can't reach:
+   the select arrow, a picture with its own color. */
 :root[data-theme='dark'] select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ccc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-:root[data-theme='dark'] .ql-snow .ql-stroke { stroke: var(--ink); }
-:root[data-theme='dark'] .ql-snow .ql-fill, :root[data-theme='dark'] .ql-snow .ql-stroke.ql-fill { fill: var(--ink); }
-:root[data-theme='dark'] .ql-snow .ql-picker, :root[data-theme='dark'] .ql-snow .ql-picker-label { color: var(--ink); }
-:root[data-theme='dark'] .ql-snow .ql-picker-options, :root[data-theme='dark'] .ql-snow .ql-tooltip { background: var(--surface); color: var(--ink); border-color: var(--field-line); box-shadow: var(--shadow); }
-:root[data-theme='dark'] .ql-snow .ql-tooltip input[type='text'] { background: var(--paper); color: var(--ink); border-color: var(--field-line); }
-:root[data-theme='dark'] .ql-container.ql-snow { border-color: var(--field-line); }
-:root[data-theme='dark'] .ql-editor.ql-blank::before { color: var(--muted); }
-:root[data-theme='dark'] .ql-editor { background: var(--surface); color: var(--ink); }
-:root[data-theme='dark'] .ql-editor a { color: var(--focus); }
-:root[data-theme='dark'] .ql-snow.ql-toolbar button:hover .ql-stroke, :root[data-theme='dark'] .ql-snow .ql-picker-label:hover .ql-stroke { stroke: var(--brand-accent); }
+/* ---------- Rich text editor colors ----------
+   Quill's own stylesheet has fixed colors that variables can't reach, so these point it at ours in every theme. */
+.ql-snow .ql-stroke { stroke: var(--ink); }
+.ql-snow .ql-fill, .ql-snow .ql-stroke.ql-fill { fill: var(--ink); }
+.ql-snow .ql-picker, .ql-snow .ql-picker-label { color: var(--ink); }
+.ql-snow .ql-picker-options, .ql-snow .ql-tooltip { background: var(--surface); color: var(--ink); border-color: var(--field-line); box-shadow: var(--shadow); }
+.ql-snow .ql-tooltip input[type='text'] { background: var(--paper); color: var(--ink); border-color: var(--field-line); }
+.ql-container.ql-snow { border-color: var(--field-line); }
+.ql-editor.ql-blank::before { color: var(--muted); }
+.ql-editor { background: var(--surface); color: var(--ink); }
+.ql-editor a { color: var(--focus); }
+.ql-snow.ql-toolbar :is(button:hover, button.ql-active, .ql-picker-label:hover, .ql-picker-label.ql-active, .ql-picker-item:hover, .ql-picker-item.ql-selected) { color: var(--focus); }
+.ql-snow.ql-toolbar :is(button:hover, button.ql-active, .ql-picker-label:hover, .ql-picker-label.ql-active, .ql-picker-item:hover, .ql-picker-item.ql-selected) .ql-stroke { stroke: var(--focus); }
+.ql-snow.ql-toolbar :is(button:hover, button.ql-active, .ql-picker-label:hover, .ql-picker-label.ql-active, .ql-picker-item:hover, .ql-picker-item.ql-selected) .ql-fill, .ql-snow.ql-toolbar :is(button:hover, button.ql-active, .ql-picker-label:hover, .ql-picker-label.ql-active, .ql-picker-item:hover, .ql-picker-item.ql-selected) .ql-stroke.ql-fill { fill: var(--focus); }
 
 /* ---------- Utilities ----------
    Single-purpose helpers, loaded last so they win over component rules (hence !important).
@@ -1778,3 +1785,6 @@ p > .admin-link-button { padding-block: var(--sp-4); margin-block: calc(-1 * var
 .help-pager__link--next { grid-column: 2; text-align: right; }
 .help-pager__dir { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
 @media (max-width: 599px) { .help-pager { grid-template-columns: minmax(0, 1fr); } .help-pager__link--next { grid-column: 1; } }
+
+/* Pullwise theme: a rule under the header, as on the marketing site. */
+:root[data-skin='pullwise'] .admin-header { border-bottom: var(--border); }
