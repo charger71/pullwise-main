@@ -7,6 +7,7 @@
 
 import { $, esc, formatPhone, itemName, customerFilter, titleFilter, listingIds } from './lib.js';
 import { targetsFor, matchTargets } from './nav-targets.js';
+import { plainKey } from './shortcuts.js';
 import { IS_CATALOG } from '../js/config.js';
 
 const CUSTOMERS = 5;
@@ -218,8 +219,7 @@ export function setupHeaderSearch() {
   document.addEventListener('click', (e) => !e.target.closest('#admin-search') && setOpen(false));
   q.addEventListener('blur', () => setTimeout(() => !box().contains(document.activeElement) && setOpen(false), 0));
   document.addEventListener('keydown', (e) => {
-    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || box().hidden) return;
-    if (e.target.closest('input, textarea, select, [contenteditable="true"], .ql-editor, dialog[open]')) return;
+    if (plainKey(e) !== '/' || box().hidden) return;
     e.preventDefault();
     q.focus();
     q.select();
