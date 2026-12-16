@@ -242,58 +242,92 @@ export function renderTop(box, top) {
 
 const SEARCH_LOG_MAX = 200;
 
-/** A list, ten rows a page. `cols` is [heading, cell classes, row → text]; a row whose search found no titles is red. */
-function renderRows(box, rows, cols, empty = 'No searches yet.') {
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/**
+ * A paged list whose column headings sort every row, not just the page showing. `values` has one (row → number or
+ * text) per heading; blanks go last either way, and ties keep the order the rows came in. `sorted` is [column, dir]:
+ * the order they came in, so its heading starts marked.
+ */
+function sortedPages(box, rows, values, sorted, drawRows) {
+  let shown = rows;
+  const firstPage = setupPager(box, rows.length, (start, end) => drawRows(shown.slice(start, end)));
+  sortableTable($('table', box), {
+    sort: String(sorted[0]),
+    dir: sorted[1],
+    onSort: (key, dir) => {
+      const value = values[Number(key)];
+      const sign = dir === 'asc' ? 1 : -1;
+      shown = [...rows].sort((a, b) => {
+        const x = value(a) ?? '', y = value(b) ?? '';
+        if ((x === '') !== (y === '')) return x === '' ? 1 : -1;
+        return sign * (typeof x === 'number' ? x - y : collator.compare(x, y));
+      });
+      firstPage();
+    },
+  });
+}
+
+/** The heading that sorts column `i`: numbers and dates (`desc`) start high to low. */
+const sortHead = (i, head, desc, tip) => `<th scope="col" data-sort="${i}"${desc ? ' data-first="desc"' : ''}${tip ? ` data-sort-label="${esc(tip)}" title="${esc(tip)}"` : ''}>${head}</th>`;
+
+/**
+ * A list, ten rows a page. `cols` is { head, cls, text: row → shown, value: row → sorted by, desc, tip }; a row whose
+ * search found no titles is red.
+ */
+function renderRows(box, rows, cols, { sorted = [0, 'asc'], empty = 'No searches yet.' } = {}) {
   if (!rows.length) {
     box.innerHTML = `<p class="empty">${empty}</p>`;
     return;
   }
   box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr>${cols.map(([head, , , tip]) => `<th scope="col"${tip ? ` title="${esc(tip)}"` : ''}>${head}</th>`).join('')}</tr></thead>
+      <thead><tr>${cols.map((c, i) => sortHead(i, c.head, c.desc, c.tip)).join('')}</tr></thead>
       <tbody></tbody></table></div>
     ${PAGER_HTML}`;
-  setupPager(box, rows.length, (start, end) => {
-    $('tbody', box).innerHTML = rows
-      .slice(start, end)
-      .map((r) => `<tr${r.titles === 0 ? ' class="is-overdue"' : ''}>${cols.map(([, cls, text]) => `<td class="${cls}">${esc(text(r))}</td>`).join('')}</tr>`)
+  sortedPages(box, rows, cols.map((c) => c.value), sorted, (page) => {
+    $('tbody', box).innerHTML = page
+      .map((r) => `<tr${r.titles === 0 ? ' class="is-overdue"' : ''}>${cols.map((c) => `<td class="${c.cls}">${esc(c.text(r))}</td>`).join('')}</tr>`)
       .join('');
   });
 }
 
-const SEARCH_TERM = ['Search', 'card-title', (r) => r.term];
-const SEARCH_TITLES = ['Titles found', 'center card-label', (r) => r.titles.toLocaleString()];
+/** A number column, and a date and time one. */
+const numberCol = (head, key, cls = 'center card-label', tip) => ({ head, cls, text: (r) => r[key].toLocaleString(), value: (r) => r[key], desc: true, tip });
+const timeCol = (head, key) => ({ head, cls: 'nowrap', text: (r) => fmtDateTime(r[key]), value: (r) => r[key], desc: true });
 
-const SEARCH_TIMES = ['Times', 'center card-key card-label', (r) => r.times.toLocaleString()];
+const SEARCH_TERM = { head: 'Search', cls: 'card-title', text: (r) => r.term, value: (r) => r.term };
+const SEARCH_TITLES = numberCol('Titles found', 'titles');
+const SEARCH_TIMES = numberCol('Times', 'times', 'center card-key card-label');
 
 export async function renderTopSearches(box) {
   renderRows(box, await must(sb.rpc('search_log_top', { p_days: SEARCH_DAYS })), [
     SEARCH_TERM,
     SEARCH_TIMES,
     SEARCH_TITLES,
-    ['Last searched', 'nowrap', (r) => fmtDateTime(r.last_at)],
-  ]);
+    timeCol('Last searched', 'last_at'),
+  ], { sorted: [1, 'desc'] });
 }
 
 async function renderLatestSearches(box) {
   renderRows(box, await must(sb.from('search_log').select('term,titles,searched_at').order('searched_at', { ascending: false }).limit(SEARCH_LOG_MAX)), [
     SEARCH_TERM,
     SEARCH_TITLES,
-    ['When', 'nowrap', (r) => fmtDateTime(r.searched_at)],
-  ]);
+    timeCol('When', 'searched_at'),
+  ], { sorted: [2, 'desc'] });
 }
 
 async function renderNoResults(box) {
   renderRows(box, await must(sb.rpc('search_log_no_results', { p_days: SEARCH_DAYS })), [
     SEARCH_TERM,
     SEARCH_TIMES,
-    ['Last searched', 'nowrap', (r) => fmtDateTime(r.last_at)],
-  ], 'Every recent search found something.');
+    timeCol('Last searched', 'last_at'),
+  ], { sorted: [1, 'desc'], empty: 'Every recent search found something.' });
 }
 
 /** How many searches end in a reservation, and the words behind them (search_log_reservations in the database). */
 async function renderLed(box) {
   const rows = await must(sb.rpc('search_log_reservations', { p_days: SEARCH_DAYS }));
-  if (!rows.length) return renderRows(box, rows, [], 'No reservations have followed a search yet.');
+  if (!rows.length) return renderRows(box, rows, [], { empty: 'No reservations have followed a search yet.' });
   const { found_searches: found, led_searches: led } = rows[0];
   box.innerHTML = `
     <p class="dash-big">${Math.round((led / found) * 100)}% <span>of searches that found titles led to a reservation</span></p>
@@ -302,29 +336,29 @@ async function renderLed(box) {
   renderRows($('[data-led-rows]', box), rows, [
     SEARCH_TERM,
     SEARCH_TIMES,
-    ['Led to a reservation', 'center card-label', (r) => r.led.toLocaleString()],
-    ['Titles reserved', 'center card-label', (r) => r.reserved.toLocaleString()],
-    ['Last searched', 'nowrap', (r) => fmtDateTime(r.last_at)],
-  ]);
+    numberCol('Led to a reservation', 'led'),
+    numberCol('Titles reserved', 'reserved'),
+    timeCol('Last searched', 'last_at'),
+  ], { sorted: [3, 'desc'] });
 }
 
 /** Titles with stock alerts: who is waiting now (analytics_stock_alert_titles in the database). */
 async function renderWaiting(box) {
   renderRows(box, await must(sb.rpc('analytics_stock_alert_titles')), [
-    ['Title', 'card-title', itemName],
-    ['Waiting', 'center card-key card-label', (r) => r.waiting.toLocaleString()],
-    ['Last asked', 'nowrap', (r) => fmtDateTime(r.last_at)],
-  ], 'Nobody is waiting on a title.');
+    { head: 'Title', cls: 'card-title', text: itemName, value: itemName },
+    numberCol('Waiting', 'waiting', 'center card-key card-label'),
+    timeCol('Last asked', 'last_at'),
+  ], { sorted: [1, 'desc'], empty: 'Nobody is waiting on a title.' });
 }
 
 /** The most-followed series (analytics_series_demand in the database). */
 async function renderSeries(box) {
   renderRows(box, await must(sb.rpc('analytics_series_demand', { p_days: DEMAND_DAYS })), [
-    ['Series', 'card-title', (r) => r.label],
-    ['Followers', 'center card-key card-label', (r) => r.followers.toLocaleString()],
-    ['CPI', 'center card-label', (r) => r.copies.toLocaleString(), 'Copies per issue'],
-    [`${DEMAND_DAYS} Days`, 'center card-label', (r) => r.new_followers.toLocaleString(), `New in ${DEMAND_DAYS} Days`],
-  ], 'Nobody follows a series yet.');
+    { head: 'Series', cls: 'card-title', text: (r) => r.label, value: (r) => r.label },
+    numberCol('Followers', 'followers', 'center card-key card-label'),
+    numberCol('CPI', 'copies', 'center card-label', 'Copies per issue'),
+    numberCol(`${DEMAND_DAYS} Days`, 'new_followers', 'center card-label', `New in ${DEMAND_DAYS} Days`),
+  ], { sorted: [1, 'desc'], empty: 'Nobody follows a series yet.' });
 }
 
 const PUBLISHERS_SHOWN = 10;
@@ -372,9 +406,10 @@ async function renderGrowth(box) {
       </li>`)
       .join('')}</ul>
     <details class="dash-details"><summary>Show Orders by Month</summary>
-      <table class="admin-table"><thead><tr><th scope="col">Month</th><th scope="col" data-sort-label="New customers" title="New customers">New Cust.</th><th scope="col" data-sort-label="Customer orders" title="Customer orders">Cust. Orders</th><th scope="col">Guest Orders</th></tr></thead>
-      <tbody>${months.map((m) => `<tr><td>${month(m)}</td><td>${m.new_customers.toLocaleString()}</td><td>${m.customer_orders.toLocaleString()}</td><td>${m.guest_orders.toLocaleString()}</td></tr>`).join('')}</tbody></table>
+      <table class="admin-table"><thead><tr><th scope="col" data-sort="text" data-first="desc">Month</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="New customers" title="New customers">New Cust.</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Customer orders" title="Customer orders">Cust. Orders</th><th scope="col" data-sort="num" data-first="desc">Guest Orders</th></tr></thead>
+      <tbody>${months.map((m) => `<tr><td data-sort="${esc(m.month)}">${month(m)}</td><td>${m.new_customers.toLocaleString()}</td><td>${m.customer_orders.toLocaleString()}</td><td>${m.guest_orders.toLocaleString()}</td></tr>`).join('')}</tbody></table>
     </details>`;
+  sortableTable($('table', box), { sort: '0', dir: months[0]?.month > months.at(-1)?.month ? 'desc' : 'asc' });
 }
 
 /** Pull list customers worth a call: name, contact, last pickup, and what's waiting for them (drifting_customers in the database). */
@@ -385,12 +420,12 @@ async function renderDrift(box) {
     return;
   }
   box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort-label="Last pickup" title="Last pickup">Pickup</th><th scope="col">Waiting</th><th scope="col">Value</th></tr></thead>
+      <thead><tr>${sortHead(0, 'Name')}${sortHead(1, 'Phone')}${sortHead(2, 'Email')}${sortHead(3, 'Pickup', true, 'Last pickup')}${sortHead(4, 'Waiting', true)}${sortHead(5, 'Value', true)}</tr></thead>
       <tbody></tbody></table></div>
     ${PAGER_HTML}`;
-  setupPager(box, rows.length, (start, end) => {
-    $('tbody', box).innerHTML = rows
-      .slice(start, end)
+  const values = [(c) => c.name || c.email, (c) => formatPhone(c.phone), (c) => c.email, (c) => c.last_pickup, (c) => c.waiting, (c) => Number(c.waiting_value)];
+  sortedPages(box, rows, values, [5, 'desc'], (page) => {
+    $('tbody', box).innerHTML = page
       .map((c) => `<tr class="is-clickable${c.past_window ? ' is-overdue' : ''}" data-row-open>
         <td class="card-title"><a href="#customers" data-customer="${c.id}" data-row-target><strong>${esc(c.name || c.email || '(no name)')}</strong></a></td>
         <td class="nowrap">${esc(formatPhone(c.phone))}</td>
@@ -434,10 +469,11 @@ export function renderTrend(box, recent, since) {
     </div>
     <div class="dash-chart__x" aria-hidden="true"><span>${fmtDate(days[0][0], { month: 'short', day: 'numeric' })}</span><span>Today</span></div>
     <details class="dash-details"><summary>Show as Table</summary>
-      <table class="admin-table"><thead><tr><th scope="col">Day</th><th scope="col">Orders</th></tr></thead>
-      <tbody>${days.slice().reverse().map(([d, n]) => `<tr><td>${fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' })}</td><td>${n}</td></tr>`).join('')}</tbody></table>
+      <table class="admin-table"><thead><tr><th scope="col" data-sort="text" data-first="desc">Day</th><th scope="col" data-sort="num" data-first="desc">Orders</th></tr></thead>
+      <tbody>${days.slice().reverse().map(([d, n]) => `<tr><td data-sort="${d}">${fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' })}</td><td>${n}</td></tr>`).join('')}</tbody></table>
     </details>`;
 
+  sortableTable($('table', box), { sort: '0', dir: 'desc' });
   const chart = $('.dash-chart', box);
   const tip = $('.dash-chart__tip', box);
   $$('.dash-chart__col', box).forEach((col) => {

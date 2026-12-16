@@ -399,11 +399,11 @@ async function updateLater(ev, row) {
 
 /** The signups table (with email and remove buttons) for one event's rows. */
 function signupsTable(rows) {
-  return `<table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="num" data-first="desc">People</th><th scope="col">Notes</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead><tbody>${rows
+  return `<table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" data-sort="num" data-first="desc">People</th><th scope="col" data-sort="text">Notes</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead><tbody>${rows
       .map((r) => `<tr>
         <td class="card-title">${esc(r.name)}${r.seen ? '' : ' <span class="pill pill--new">New</span>'}</td>
         <td class="nowrap card-line">${esc(formatPhone(r.phone))}</td>
-        <td class="card-foot"><button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(r.email)}" aria-label="Email ${esc(r.name)}" data-email-to="${esc(r.email)}" data-email-name="${esc(r.name)}">Email</button>
+        <td class="card-foot" data-sort="${esc(r.email ?? '')}"><button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(r.email)}" aria-label="Email ${esc(r.name)}" data-email-to="${esc(r.email)}" data-email-name="${esc(r.name)}">Email</button>
         </td>
         <td class="card-key card-label">${r.party_size}</td>
         <td class="card-wide">${esc(r.notes)}</td>

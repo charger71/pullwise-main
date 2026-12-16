@@ -659,7 +659,7 @@ textarea { padding: var(--sp-10) var(--sp-12); line-height: 1.45; }
 .order__messages > summary { cursor: pointer; font-weight: 700; }
 .order__messages .cust-messages { margin-top: var(--sp-8); }
 .dash-top { font-size: var(--fs-sm); }
-.dash-top th, .dash-top td { padding: var(--sp-4) var(--sp-8); }
+.dash-top td { padding: var(--sp-4) var(--sp-8); } /* rows only: the header keeps the shared height */
 .dash-top__rank { width: 2.2em; text-align: center; font: 700 var(--fs-md) var(--font-body); color: var(--muted); }
 .dash-top__cover { width: 32px; padding-right: 0; }
 td.dash-top__n { text-align: center; font: var(--fs-sub) var(--font-display); }

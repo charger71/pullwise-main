@@ -537,7 +537,7 @@ async function countApprovals(el) {
 /** Phone and Email cells, as in the customer list: the number, then the small Email button. */
 const contactCells = (r, customerId) =>
   `<td class="nowrap card-line">${esc(formatPhone(r.phone))}</td>
-          <td class="card-action">${r.email ? `<button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(r.email)}" aria-label="Email ${esc(r.name || r.email)}" data-email-to="${esc(r.email)}" data-email-name="${esc(r.first_name || r.name || '')}"${customerId ? ` data-email-customer="${customerId}"` : ''}>Email</button>` : ''}</td>`;
+          <td class="card-action" data-sort="${esc(r.email ?? '')}">${r.email ? `<button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(r.email)}" aria-label="Email ${esc(r.name || r.email)}" data-email-to="${esc(r.email)}" data-email-name="${esc(r.first_name || r.name || '')}"${customerId ? ` data-email-customer="${customerId}"` : ''}>Email</button>` : ''}</td>`;
 const askedFor = (n, copies, cents) => (n ? `${n} ${n === 1 ? 'title' : 'titles'}${copies !== n ? ` (${copies} copies)` : ''} · ${dollars(cents)}` : 'Nothing yet');
 
 async function loadApprovals(el) {
@@ -550,12 +550,12 @@ async function loadApprovals(el) {
   box.innerHTML = `
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>New Accounts<span class="fold__note">${accounts.data.length || 'None'} waiting</span></h2></div><div class="fold__body">
       ${accounts.data.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Signed Up</th><th scope="col">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" data-sort="text" data-first="desc">Signed Up</th><th scope="col" data-sort="num" data-first="desc">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
         <tbody>${accounts.data.map((r) => `<tr class="is-clickable" data-open="${r.customer_id}">
           <td class="card-title"><a href="#customers" data-open="${r.customer_id}"><strong>${esc(listName(r))}</strong></a>${r.unapproved_reason === 'staff' ? ' <span class="pill pill--warn">Unverified by staff</span>' : ''}</td>
           ${contactCells(r, r.customer_id)}
           <td class="nowrap card__meta card-label" data-label="Signed up" data-sort="${esc(r.created_at)}">${esc(fmtDate(r.created_at))}</td>
-          <td class="card-label" data-label="Asked for">${esc(askedFor(r.open_titles, r.open_copies, r.open_cents))}</td>
+          <td class="card-label" data-label="Asked for" data-sort="${r.open_cents}">${esc(askedFor(r.open_titles, r.open_copies, r.open_cents))}</td>
           <td class="nowrap card-foot"><button class="btn btn--primary btn--small" type="button" data-approve-account="${r.customer_id}">Approve</button></td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="empty">No accounts waiting for approval.</p>'}
     </div></section>
@@ -573,12 +573,12 @@ async function loadApprovals(el) {
     </div></section>
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Guest Orders<span class="fold__note">Orders from people without an account that don’t match an approved customer</span></h2></div><div class="fold__body">
       ${guests.data.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Placed</th><th scope="col">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" data-sort="text" data-first="desc">Placed</th><th scope="col" data-sort="num" data-first="desc">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
         <tbody>${guests.data.map((r) => `<tr>
           <td class="card-title"><strong>${esc(r.name)}</strong><span class="card__meta"> · Order #${r.order_id}</span></td>
           ${contactCells(r)}
           <td class="nowrap card__meta card-label" data-label="Placed" data-sort="${esc(r.created_at)}">${esc(fmtDate(r.created_at))}</td>
-          <td class="card-label" data-label="Asked for">${esc(askedFor(r.open_titles, r.open_copies, r.open_cents))}</td>
+          <td class="card-label" data-label="Asked for" data-sort="${r.open_cents}">${esc(askedFor(r.open_titles, r.open_copies, r.open_cents))}</td>
           <td class="nowrap card-foot"><button class="btn btn--primary btn--small" type="button" data-approve-guest="${r.order_id}">Approve</button></td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="empty">No guest orders waiting.</p>'}
     </div></section>`;
@@ -612,7 +612,7 @@ async function loadApprovals(el) {
 const unclaimedHtml = () => `
     <p class="results-count" role="status" data-count></p>
     <div class="admin-table-wrap"><table class="admin-table cust-unclaimed cards">
-      <thead><tr><th scope="col" data-sort>Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center" data-sort="num" data-first="desc">Books</th><th scope="col" class="text-right" data-sort="num" data-first="desc">Value</th><th scope="col" data-sort="num" data-first="desc">Oldest</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Last pickup" title="Last pickup">Pickup</th><th scope="col">Status</th>${trust.pickup_pause_enabled ? '<th scope="col" data-sort-label="Reminder &amp; pause" title="Reminder &amp; pause">Reminder</th>' : ''}</tr></thead>
+      <thead><tr><th scope="col" data-sort>Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" class="center" data-sort="num" data-first="desc">Books</th><th scope="col" class="text-right" data-sort="num" data-first="desc">Value</th><th scope="col" data-sort="num" data-first="desc">Oldest</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Last pickup" title="Last pickup">Pickup</th><th scope="col" data-sort="text">Status</th>${trust.pickup_pause_enabled ? '<th scope="col" data-sort="text" data-sort-label="Reminder &amp; pause" title="Reminder &amp; pause">Reminder</th>' : ''}</tr></thead>
       <tbody data-rows><tr><td colspan="${trust.pickup_pause_enabled ? 9 : 8}" class="empty">Loading…</td></tr></tbody>
     </table></div>`;
 
@@ -939,8 +939,10 @@ async function loadOrders(el, c, { offerPickup = false } = {}) {
       ${shown.length ? summaryChips(shown, disc) : ''}
       ${readyIds.length ? `<div class="admin-actions cust-pickup"><button class="btn btn--green btn--small" type="button" data-pickup-all>Mark ${readyIds.length === 1 ? 'the Ready Title' : `All ${readyIds.length} Ready Titles`} Picked Up</button></div>` : ''}
       ${shown.length ? `<div class="admin-table-wrap"><table class="admin-table cust-lines">
-        <thead><tr><th scope="col">Title</th><th scope="col" class="cl-out">Out</th><th scope="col" class="cl-qty">Qty</th><th scope="col" class="cl-status">Status</th><th scope="col" class="cl-by" data-sort-label="Added by" title="Added by">By</th><th scope="col" class="cl-rm"><span class="visually-hidden">Remove</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" class="cl-out" data-sort="text">Out</th><th scope="col" class="cl-qty" data-sort="num" data-first="desc">Qty</th><th scope="col" class="cl-status" data-sort="text">Status</th><th scope="col" class="cl-by" data-sort="text" data-sort-label="Added by" title="Added by">By</th><th scope="col" class="cl-rm"><span class="visually-hidden">Remove</span></th></tr></thead>
         ${groupedRows(shown, c, staffNames)}</table></div>${discountTotals(shown, disc)}` : '<p class="empty">Nothing on this customer’s pull list yet.</p>'}`;
+    // The rows arrive in Out date order, so that heading starts marked. A sort picked here survives redraws.
+    if (shown.length) sortableTable($('table', box), { sort: '1', remember: 'cust-lines' });
     if (offerPickup && readyIds.length) readyDialog(el, c, lines.filter((l) => l.status === 'arrived'));
     box.onchange = (e) => editLine(el, c, lines, e);
     box.onclick = async (e) => {
@@ -1071,11 +1073,11 @@ function lineRow(l, c, staffNames, alt = false) {
   const tip = `Last updated ${fmtDateTime(l.updated_at)}${l.updated_via ? ` by ${whoLabel(l, c, staffNames)}` : ''}`;
   const rowClass = [l.status === 'cancelled' && 'is-hidden', alt && 'is-alt'].filter(Boolean).join(' ');
   return `<tr${rowClass ? ` class="${rowClass}"` : ''}${autoAddedRecently(l) ? ' data-auto-new' : ''} title="${esc(tip)}">
-    <td class="cl-title">${autoAddedRecently(l) ? `<span class="pill pill--new" title="Added automatically by a follow on ${esc(fmtDateTime(l.created_at))}">New</span> ` : ''}${esc(name)}${l.updated_via && l.updated_via !== 'customer' ? `<br><span class="cust-updated">Updated ${esc(fmtDateTime(l.updated_at))} by ${esc(whoLabel(l, c, staffNames))}</span>` : ''}${closed ? '<br><span class="cust-warn">Order cutoff has passed — the order may already be in</span>' : ''}${l.cap === 'over_cap' ? `<br><span class="cust-warn">Over the weekly limit: not ordered until approved</span> <button class="admin-link-button" type="button" data-approve-cap="${l.id}">Approve</button>` : l.cap === 'approved' ? '<br><span class="cust-updated">Approved over the weekly limit</span>' : ''}</td>
-    <td class="nowrap cl-out">${fmtDate(l.item?.release_date, { month: 'short', day: 'numeric' })}</td>
+    <td class="cl-title" data-sort="${esc(name)}">${autoAddedRecently(l) ? `<span class="pill pill--new" title="Added automatically by a follow on ${esc(fmtDateTime(l.created_at))}">New</span> ` : ''}${esc(name)}${l.updated_via && l.updated_via !== 'customer' ? `<br><span class="cust-updated">Updated ${esc(fmtDateTime(l.updated_at))} by ${esc(whoLabel(l, c, staffNames))}</span>` : ''}${closed ? '<br><span class="cust-warn">Order cutoff has passed — the order may already be in</span>' : ''}${l.cap === 'over_cap' ? `<br><span class="cust-warn">Over the weekly limit: not ordered until approved</span> <button class="admin-link-button" type="button" data-approve-cap="${l.id}">Approve</button>` : l.cap === 'approved' ? '<br><span class="cust-updated">Approved over the weekly limit</span>' : ''}</td>
+    <td class="nowrap cl-out" data-sort="${esc(l.item?.release_date ?? '')}">${fmtDate(l.item?.release_date, { month: 'short', day: 'numeric' })}</td>
     <td class="cl-qty"><label class="visually-hidden" for="cq-${l.id}">Copies of ${esc(name)}</label>
       <input id="cq-${l.id}" class="cust-qty" type="number" inputmode="numeric" min="1" max="100" value="${l.quantity}" data-qty="${l.id}"></td>
-    <td class="cl-status"><label class="visually-hidden" for="cs-${l.id}">Status of ${esc(name)}</label>
+    <td class="cl-status" data-sort="${esc(lineStatusChoices(l.status).find(([v]) => v === l.status)?.[1] ?? l.status)}"><label class="visually-hidden" for="cs-${l.id}">Status of ${esc(name)}</label>
       <select id="cs-${l.id}" class="select--small" data-status="${l.id}">${lineStatusChoices(l.status).map(([v, lbl]) => `<option value="${v}"${v === l.status ? ' selected' : ''}>${lbl}</option>`).join('')}</select></td>
     <td class="card__meta cl-by">${esc(SOURCE[l.source] ?? l.source)}</td>
     <td class="cl-rm">${l.status === 'cancelled' ? '' : `<button class="icon-btn icon-btn--remove" type="button" data-remove="${l.id}" aria-label="Remove ${esc(name)} from pull list" title="Remove from pull list">${solidIcon('remove')}</button>`}</td>

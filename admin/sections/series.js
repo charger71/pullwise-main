@@ -277,6 +277,7 @@ function mountArtists(el, sb, isOwner) {
   let all = null;
   let page = 0;
   let order = { key: 'name', dir: 'asc' };
+  const statusOf = (r) => (r.blocked ? 'Blocked' : r.source === 'staff' ? 'Added by staff' : 'Credited');
   const load = async (refresh = false) => {
     if (refresh === true || !all) {
       try {
@@ -289,7 +290,8 @@ function mountArtists(el, sb, isOwner) {
     const show = $('#ar-show', el).value;
     const data = all.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!show || (show === 'blocked' ? r.blocked : r.source === 'staff')));
     const sign = order.dir === 'asc' ? 1 : -1;
-    data.sort((a, b) => sign * (order.key === 'name' ? a.name.localeCompare(b.name) : a[order.key] - b[order.key]) || a.name.localeCompare(b.name));
+    const by = { name: (a, b) => a.name.localeCompare(b.name), status: (a, b) => statusOf(a).localeCompare(statusOf(b)) }[order.key] ?? ((a, b) => a[order.key] - b[order.key]);
+    data.sort((a, b) => sign * by(a, b) || a.name.localeCompare(b.name));
     $('[data-ar-count]', el).textContent = q || show ? `${data.length.toLocaleString()} of ${all.length.toLocaleString()} creatives` : `${all.length.toLocaleString()} creatives`;
     page = Math.min(page, Math.max(0, Math.ceil(data.length / PAGE) - 1));
     const rows = data.slice(page * PAGE, (page + 1) * PAGE);
@@ -300,9 +302,9 @@ function mountArtists(el, sb, isOwner) {
       ? `<label for="ar-jump" class="visually-hidden">Go to page</label><select id="ar-jump" aria-label="Go to page">${Array.from({ length: pages }, (_, n) => `<option value="${n}"${n === page ? ' selected' : ''}>Page ${n + 1} · ${esc(stem(data[n * PAGE]))}–${esc(stem(data[Math.min(data.length, (n + 1) * PAGE) - 1]))}</option>`).join('')}</select>`
       : '';
     box.innerHTML = data.length
-      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="name">Name</th><th scope="col" class="center" data-sort="credits" data-first="desc">Credits</th><th scope="col" class="center" data-sort="covers" data-first="desc">Covers</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col" data-sort="name">Name</th><th scope="col" class="center" data-sort="credits" data-first="desc">Credits</th><th scope="col" class="center" data-sort="covers" data-first="desc">Covers</th><th scope="col" data-sort="status">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>${rows.map((r) => `<tr class="is-clickable${r.blocked ? ' is-overdue' : ''}" data-row-open><td class="card-title"><strong>${esc(r.name)}</strong></td><td class="center card-key card-label">${count(r, 'credits')}</td><td class="center card-key card-label">${count(r, 'covers')}</td>
-            <td>${r.blocked ? 'Blocked' : r.source === 'staff' ? 'Added by staff' : 'Credited'}</td>
+            <td>${statusOf(r)}</td>
             <td class="nowrap card-foot"><span class="cluster gap-6">
               <button class="btn btn--ghost btn--small" type="button" data-edit="${esc(r.key)}" data-row-target>${solidIcon('edit', 16)} Edit<span class="visually-hidden"> ${esc(r.name)}</span></button>
               ${r.blocked
@@ -361,11 +363,12 @@ function mountArtists(el, sb, isOwner) {
         $('.dialog__body', dlg).innerHTML = `<p class="admin-hint">${kind === 'covers'
           ? 'Titles whose cover is by this creative: credited as the cover artist, or named in the cover text.'
           : 'Titles that credit this person.'} ${rows.length.toLocaleString()} ${rows.length === 1 ? 'title' : 'titles'}; faded ones are hidden on the site.</p>
-          ${rows.length ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Cover</th><th scope="col">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort-label="Release" title="Release">Out</th></tr></thead><tbody>${rows
+          ${rows.length ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Cover</th><th scope="col" data-sort="text">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort-label="Release" title="Release">Out</th></tr></thead><tbody>${rows
             .map((t) => `<tr${t.hidden ? ' class="is-hidden"' : ''}><td>${t.cover_url ? `<img class="thumb thumb--sm" src="${esc(t.cover_url)}" alt="" loading="lazy">` : ''}</td>
               <td class="card-title"><strong>${esc(t.title)}${t.issue_number ? ` #${esc(t.issue_number)}` : ''}</strong>${t.variant ? `<br><span class="card__meta">${esc(t.variant)}</span>` : ''}</td>
-              <td class="card-key">${esc(t.publisher)}</td><td class="nowrap card-key card-label">${t.release_date ? fmtDate(t.release_date) : ''}</td></tr>`)
+              <td class="card-key">${esc(t.publisher)}</td><td class="nowrap card-key card-label" data-sort="${esc(t.release_date ?? '')}">${t.release_date ? fmtDate(t.release_date) : ''}</td></tr>`)
             .join('')}</tbody></table></div>` : '<p class="empty">No titles.</p>'}`;
+        if (rows.length) sortableTable($('.dialog__body table', dlg));
       } catch (err) {
         $('.dialog__body', dlg).innerHTML = `<p class="form-error" role="alert">${esc(friendlyError(err))}</p>`;
       }

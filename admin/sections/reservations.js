@@ -1190,7 +1190,7 @@ async function loadPastCutoff(d) {
     ].filter(Boolean).join(', ');
     out.innerHTML = rows.length
       ? `<table class="admin-table past-table cards order-cards">
-        <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col">Status</th></tr></thead>
+        <thead><tr>${orderHead(['title', 'publisher', 'distributor', 'customers', 'store', 'copies', ...(sent ? ['sent'] : [])])}<th scope="col" data-sort="text">Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
           ${titleCell(r, r.item_id, itemName(r), { pill: r.waits && pending(r) ? CANT_ORDER_PILL : '' })}
           ${aboutCells(r, distributorName(r.distributor))}
@@ -1382,9 +1382,11 @@ async function distributorFile(btn, fileBox, foc, dist) {
       : `<p class="empty" role="status">${p.mode === 'changes' ? 'Nothing new to add to the PRH cart since the last order.' : 'Nothing to export: no title in this cutoff has copies to order.'}</p>`)
     + (p.decreases.length
       ? `<div class="order-file__list"><p><strong>Lower by hand in the PRH cart</strong> (a paste can only add):</p>
-        <table class="admin-table cards"><thead><tr><th scope="col">Title</th><th scope="col">UPC / ISBN</th><th scope="col" class="center">Sent</th><th scope="col" class="center">Now</th></tr></thead>
+        <table class="admin-table cards"><thead><tr><th scope="col" data-sort="text">Title</th><th scope="col" data-sort="text">UPC / ISBN</th><th scope="col" class="center" data-sort="num" data-first="desc">Sent</th><th scope="col" class="center" data-sort="num" data-first="desc">Now</th></tr></thead>
         <tbody>${p.decreases.map((d) => `<tr><td class="card-title">${esc(rowName(d.row))}</td><td class="nowrap">${esc(d.code || '–')}</td><td class="center card-key card-label">${d.submitted}</td><td class="center card-key card-label"><strong>${d.now}</strong></td></tr>`).join('')}</tbody></table></div>`
       : '');
+  const lower = $('.order-file__list table', out);
+  if (lower) sortableTable(lower);
 }
 
 /** Copy one PRH batch to the clipboard, or save it as an .xlsx, and mark it Copied. */
