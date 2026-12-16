@@ -140,6 +140,8 @@ comment on column public.default_draft.reach_at is 'When the reach was stored.';
 comment on column public.default_draft.reach_started_at is 'When the last Check Reach started.';
 alter table public.default_draft enable row level security;
 revoke all on public.default_draft from anon, authenticated;
+-- The reach job reads the draft with the service key. Said here because Supabase no longer grants new tables to it by itself.
+grant select on public.default_draft to service_role;
 
 -- Everything the catalog's Distributors tab shows.
 create function public.catalog_defaults()

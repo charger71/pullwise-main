@@ -96,6 +96,7 @@ begin
      and not has_table_privilege('anon', 'public.default_draft', 'select')
      and not has_table_privilege('authenticated', 'public.catalog_marker', 'select')
      and not has_table_privilege('authenticated', 'public.catalog_marker', 'insert'), 'the draft and the marker are not readable';
+  assert has_table_privilege('service_role', 'public.default_draft', 'select'), 'the reach job reads the draft with the service key';
   assert has_table_privilege('anon', 'public.default_changes', 'select') and has_table_privilege('authenticated', 'public.default_changes', 'select')
      and not has_table_privilege('authenticated', 'public.default_changes', 'insert'), 'everyone reads default changes, nobody writes them';
 end $$;
