@@ -23,8 +23,18 @@ const aDark = Object.fromEntries(varsOf(base, ":root[data-theme='dark'] {"));
 const aBtn = varsOf(adminCss, ':root {');
 
 const ADMIN_NOTE = {
-  'brand-primary': 'Main color: the tab row underline, primary buttons, link hover, tick boxes and radios, the Sale pill. White text on it.',
-  'brand-accent': 'Accent yellow: the default button, notices, the Arrived / New / Pull list pills and the shop name in the header. Text on it is admin-on-accent. Never text on paper (1.3:1).',
+  'brand-primary': 'Main color: the tab row underline, primary buttons, link hover, tick boxes and radios, the Sale pill. Cyan in the Pullwise theme. Text on it is admin-on-primary.',
+  'on-primary': 'Text on admin-brand-primary: white, dark in the Pullwise theme. A light custom Main color turns it dark too.',
+  action: 'Fill of Add and go-ahead buttons (.btn--add, .btn--green): admin-success, magenta in the Pullwise theme.',
+  'action-hover': 'Hover fill of go-ahead buttons.',
+  'on-action': 'Text on admin-action: white, dark in the Pullwise theme.',
+  fix: 'Fill of buttons that lead to something to fix (.btn--fix) and the missing-cover tile: admin-brand-primary, yellow in the Pullwise theme.',
+  'on-fix': 'Text on admin-fix.',
+  'nav-current': 'The menu\'s current page: admin-brand-accent, admin-brand-primary (cyan) in the Pullwise theme.',
+  'on-nav-current': 'Text on admin-nav-current.',
+  'nav-label': 'The menu\'s group names: admin-muted, magenta in the Pullwise theme.',
+  'brand-name': 'The shop name in the header: admin-brand-accent, admin-brand-primary in the Pullwise theme.',
+  'brand-accent': 'Accent yellow: the default button, notices, the Arrived / New / Pull list pills and (in Light and Dark) the shop name and the menu\'s current page. Text on it is admin-on-accent. Never text on paper (1.3:1).',
   'on-accent': 'Text on admin-brand-accent in both themes (admin-ink turns light in the dark theme).',
   'brand-ink': 'Text color source; admin-ink aliases it.',
   'brand-paper': 'Page background source; admin-paper aliases it.',

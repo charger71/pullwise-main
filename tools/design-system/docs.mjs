@@ -117,17 +117,20 @@ The shop's back office: customers and pull lists, reservations, Place Order, tit
 
 ## Color
 
-- **Light and dark.** Staff choose in My Account → Appearance; both use one slate hue. Use the \`admin-*\` tokens, which change with the theme; never a raw hex, and never \`#fff\` for a background.
+- **Three themes.** Staff choose Light, Dark or Pullwise in My Account → Appearance; Light and Dark use one slate hue. Use the \`admin-*\` tokens, which change with the theme; never a raw hex, and never \`#fff\` for a background.
+- **Pullwise** is the marketing site's look, layered on Dark: \`data-theme="dark"\` plus \`data-skin="pullwise"\`. It changes tokens only (values are in components/bundle.css, under \`[data-skin="pullwise"]\`), so the Light and Dark token values listed here are not the ones it shows. Cyan is action and the current place, magenta is menu group names and go-ahead buttons, yellow is highlights and Fix buttons, and text on those fills is dark.
+- **Fills have roles:** \`admin-action\` for Add and go-ahead buttons, \`admin-fix\` for Fix buttons (\`btn--fix\`), each with its own \`admin-on-*\` text color.
 - **Surfaces:** \`admin-paper\` (page) → \`admin-surface\` (panels, folds, inputs, dialogs) → \`admin-stripe\` (every other row, callouts). Lines: \`admin-line\` (dividers), \`admin-field-line\` (field and ghost-button edges, 3:1).
 - **The slate band** \`admin-fold-head-bg\` with white text is every header: folds and table heads. One look for one job.
-- **Accents:** \`admin-brand-primary\` (red) for the main action, selected tab and tab rule; \`admin-brand-accent\` (yellow) for the default button, notices and "arrived" states, always with \`admin-on-accent\` text.
-- **Status:** fills \`admin-success\` (green buttons), \`admin-danger\` (Delete) and \`admin-info\` (blue buttons) carry white text; as text or an icon use \`admin-success-ink\` (Saved, Add) and \`admin-danger-ink\` (errors, Remove), which read in both themes. Amber heads-up text is \`admin-warn-text\`. Rows: \`admin-danger-soft\` overdue, \`admin-select-bg\` open, \`admin-merge-bg\` / \`admin-keep-bg\` Series merge. Pill tones: \`admin-pill-*\`.
+- **Accents (Light and Dark):** \`admin-brand-primary\` (red) for the main action, selected tab and tab rule; \`admin-brand-accent\` (yellow) for the default button, notices and "arrived" states, always with \`admin-on-accent\` text.
+- **Status:** fills \`admin-success\` (success messages and switches; go-ahead buttons through \`admin-action\`), \`admin-danger\` (Delete) and \`admin-info\` (blue buttons) carry white text; as text or an icon use \`admin-success-ink\` (Saved, Add) and \`admin-danger-ink\` (errors, Remove), which read in both themes. Amber heads-up text is \`admin-warn-text\`. Rows: \`admin-danger-soft\` overdue, \`admin-select-bg\` open, \`admin-merge-bg\` / \`admin-keep-bg\` Series merge. Pill tones: \`admin-pill-*\`.
 - Pair every color with a word or icon.
 
 ## Type
 
 - **Display** (Archivo Black, \`admin-display\`): page titles (\`admin-type-h1\`, \`admin-type-page\`), the shop name in the header and dashboard numbers (\`admin-type-stat\`) only.
 - **Body** (the system font, \`admin-body\`): everything else, including card, panel and fold headings (\`admin-type-card\`, bold).
+- **Pullwise theme** swaps both: Archivo 800 for headings and Inter for text, with rounder 10px corners.
 - Every font size is an \`admin-fs-*\` step; a bare rem value fails consistency.test.js. Body is \`admin-fs-base\` (16px), so phones never zoom into fields.
 
 ## Spacing, size and layers
