@@ -274,4 +274,29 @@ begin
   assert (select count(*) from public.distributor_publisher_defaults) = 3, 'no row deleted';
 end $$;
 
+-- The places in the order. With gaps and a closed distributor between the others, a change to a publisher leaves them alone; a
+-- new order is stored as 1 to n, the closed one last, as default_change_preview() tries it; the old order again is no change.
+do $$
+declare
+  v_base jsonb;
+  v jsonb;
+begin
+  insert into public.distributors (key, name, status, closed_on, default_rank) values
+    ('gone', 'Gone', 'closed', public.shop_today() - 30, 3), ('never', 'Never Ranked', 'closed', public.shop_today() - 30, null);
+  update public.distributors set default_rank = 6 where key = 'prh';
+  v_base := public._defaults_now() -> 'ranks';
+  assert v_base = '{"lunar":1,"gone":3,"prh":6,"never":null}', 'setup: ' || v_base;
+
+  v := public.save_default_draft(jsonb_set(pg_temp.with_pub('dc:trades', 'lunar'), '{ranks}', '{"lunar":1,"prh":2}'), null);
+  assert v -> 'draft' -> 'target' -> 'ranks' = v_base, 'the same order keeps its ranks: ' || (v -> 'draft' ->> 'target');
+  assert jsonb_array_length(v -> 'draft' -> 'changes') = 1, 'only the publisher changes: ' || (v -> 'draft' ->> 'changes');
+
+  v := public.save_default_draft(jsonb_set(public._defaults_now(), '{ranks}', '{"prh":1,"lunar":6}'), 1);
+  assert v -> 'draft' -> 'target' -> 'ranks' = '{"prh":1,"lunar":2,"gone":3,"never":null}', 'a new order is 1 to n: ' || (v -> 'draft' ->> 'target');
+  assert v -> 'draft' -> 'changes' = '[{"what":"order","from":["lunar","gone","prh"],"to":["prh","lunar","gone"]}]', 'its change: ' || (v -> 'draft' ->> 'changes');
+
+  v := public.save_default_draft(jsonb_set(public._defaults_now(), '{ranks}', '{"lunar":1,"prh":2}'), 2);
+  assert v -> 'draft' = 'null', 'the old order again: nothing to apply';
+end $$;
+
 rollback;

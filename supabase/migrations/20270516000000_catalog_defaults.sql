@@ -178,7 +178,10 @@ revoke execute on function public.catalog_defaults() from public, anon;
 grant execute on function public.catalog_defaults() to authenticated;
 
 -- A target checked and put in one form, so the same defaults are always the same jsonb:
---  * ranks: exactly the active distributors, each a positive whole number of its own. Closed ones keep the rank they have.
+--  * ranks: exactly the active distributors, each a positive whole number of its own. A new order is stored as the places 1 to
+--    n, the closed distributors that have a rank after the active ones, in the order they had: a shop's own ranks are compared
+--    with these numbers, so they must be the ones default_change_preview() tries. The same order keeps the base's ranks as
+--    they are, so a change to a publisher never renumbers them.
 --  * publishers: "<publisher key>:<issues|trades>" to a distributor (not Other, not coming soon) or null. A key in the defaults
 --    that the target leaves out is a removed default (null); a new key set to null is no default, so it is left out.
 -- p_base is the draft's base: a publisher already in it may stay even if no title has it any more.
@@ -204,9 +207,18 @@ begin
      or (select count(distinct r.value) <> count(*) from jsonb_each(p_target -> 'ranks') r) then
     raise exception 'Give each distributor its own place in the order.' using errcode = 'P0001';
   end if;
-  select (p_target -> 'ranks') || coalesce(jsonb_object_agg(d.key, d.default_rank) filter (where d.key is not null), '{}')
-  into v_ranks
-  from public.distributors d where d.key <> 'other' and d.status = 'closed';
+  if (select array_agg(r.key order by r.value::int, r.key) from jsonb_each(p_target -> 'ranks') r)
+     is not distinct from (select array_agg(r.key order by r.value::int, r.key) from jsonb_each(p_base -> 'ranks') r
+                           where jsonb_typeof(r.value) = 'number' and p_target -> 'ranks' ? r.key) then
+    v_ranks := p_base -> 'ranks';
+  else
+    select jsonb_object_agg(x.key, case when x.rank is not null then x.n end) into v_ranks
+    from (
+      select d.key, coalesce((p_target -> 'ranks' ->> d.key)::int, d.default_rank) as rank,
+             row_number() over (order by d.status = 'closed', coalesce((p_target -> 'ranks' ->> d.key)::int, d.default_rank) nulls last, d.key) as n
+      from public.distributors d where d.key <> 'other' and d.status in ('active', 'closed')
+    ) x;
+  end if;
 
   if exists (select 1 from jsonb_object_keys(p_target -> 'publishers') k where k !~ '^.+:(issues|trades)$') then
     raise exception 'Pick issues or trades.' using errcode = 'P0001';

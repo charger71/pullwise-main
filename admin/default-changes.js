@@ -106,7 +106,8 @@ export function reachTotal(shops) {
 
 /**
  * The ranks to save for the active distributors, `keys` first choice first. They share out the places they have now, so a
- * closed distributor between them keeps its own and an edit elsewhere never looks like a new order.
+ * closed distributor between them keeps its own and an edit elsewhere never looks like a new order. The database stores a
+ * new order as the places 1 to n (_default_target()).
  */
 export function activeRanks(keys, ranks) {
   const places = keys.map((key) => ranks[key]).sort((a, b) => a - b);
