@@ -7,7 +7,9 @@
 # Uses Supabase's own Postgres image, so roles, auth, vault, pg_cron and pg_net match a hosted project.
 set -euo pipefail
 
-IMAGE=${SUPABASE_PG_IMAGE:-supabase/postgres:15.8.1.085}
+# From Supabase's Amazon ECR mirror, the registry its CLI pulls from: a Docker Hub login problem on the CI runner
+# can't block it.
+IMAGE=${SUPABASE_PG_IMAGE:-public.ecr.aws/supabase/postgres:15.8.1.085}
 PORT=${PORT:-54329}
 NAME=pullwise-migration-test
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
