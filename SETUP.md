@@ -380,6 +380,19 @@ Sign in at `https://<your site>/admin/` as the owner, then:
 4. **Import**: drop in your first distributor FOC sheets.
 5. **Backup**: nightly backups start on their own once the shop is in shops.json; check the next day that Backup → Backup Log lists one (see `BACKUPS.md`).
 
+## A new table (when you write a migration)
+
+Supabase no longer lets the site, the admin or the jobs into a new table by itself, so the migration that creates it says who
+may use it, beside its row security:
+
+```sql
+grant select, insert, update, delete on public.my_table to service_role;  -- always: tools/ and the Edge Functions
+grant select on public.my_table to authenticated;                         -- only what its policies let staff or customers do
+grant select on public.my_table to anon;                                  -- only if visitors read it on the shop's site
+```
+
+`supabase/tests/table_grants.test.sql` fails when a grant is missing. A table visitors read also goes on that test's list.
+
 ## Checklist
 
 - [ ] Migrations and seed applied (`supabase db push --include-seed`)
