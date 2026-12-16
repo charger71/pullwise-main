@@ -104,6 +104,21 @@ ${h('Sticky save bar (shown in place)')}
 ${demo('Sticky save bar')}`),
   },
   {
+    name: 'AdminDraftBar', group: G('Actions'), height: 525, width: 960,
+    readme: `# AdminDraftBar
+
+Changes that wait until someone has seen what they would do. For a setting that reaches every shop, such as the master catalog's distributor defaults, nothing applies at once.
+
+- \`section.draft-bar\` (\`admin-head-bg\`, \`admin-radius\`) sits under the settings: how many changes wait (\`.draft-bar__count\`), what they are in the history's own words (\`.draft-bar__changes\`), then **Check Reach**, **Apply** and **Discard** in an \`.admin-actions\` row that wraps on phones.
+- The next step is the primary button, the others are ghosts. Apply stays disabled until the reach is in, and editing again clears the reach. Discard doesn't ask first.
+- **Reach:** a \`cards\` table (\`.reach-table\`) with one row per shop: numbers centered, a dash where a shop has none, a shop that couldn't be checked as a \`tr.is-overdue\` row. \`.reach-total\` sums it up, with when it was checked under it. On phones each shop becomes a card (AdminCardList).
+- While the check runs an \`.admin-hint\` says so. If it fails, an \`.admin-status--error\` line says why and the button reads Try Again.
+- When the button just used is off or gone, focus goes to the count (\`tabindex="-1"\`), never to Discard unless Discard itself was refused.
+- Use AdminSaveBar for an ordinary form that only changes one shop.
+- Consumer provides: the changes in words, the reach per shop and its total.`,
+    html: page('AdminDraftBar', demo('Changes That Wait, and Their Reach (Catalog Distributors)')),
+  },
+  {
     name: 'AdminField', group: G('Forms'), height: 704, width: 960,
     readme: `# AdminField
 
@@ -467,6 +482,20 @@ Inline messages, from quiet to loud: hint, status, notice, warning and the empty
     html: page('AdminMessage', `
 ${demo('Hints, status and notices')}
 ${demo('Empty state')}`),
+  },
+  {
+    name: 'AdminNotice', group: G('Feedback'), height: 253, width: 960,
+    readme: `# AdminNotice
+
+Full-width notes above the staff header: the shop's own notice, and a note for each Pullwise default change that moved the shop's orders.
+
+- \`.admin-notice\`: the shop's own staff notice (Shop Settings → Admin Notice), one bold centered line, \`admin-on-accent\` on \`admin-brand-accent\`.
+- \`.admin-notice--change\` goes under it, one per change, quieter: \`admin-ink\` on \`admin-select-bg-light\` with an \`admin-select-edge\` line below, so two notes in a row read as two. The words are in \`.admin-notice__text\` (a paragraph per change, up to 75ch) and the buttons in \`.admin-notice__actions\`, which wrap under the words on phones.
+- Say what changed and what it did here: "Pullwise changed the default for DC trades to PRH; your DC trades now go to PRH." A note shows only while it still holds for the shop.
+- **Dismiss** removes the note for the whole shop and points at its words with \`aria-describedby\`. If it fails, the reason shows beside the button in an \`.admin-status--error\` with \`role="alert"\`. Only owners get the link to the settings.
+- Use AdminMessage for a message inside a screen and AdminToast for one that goes away by itself.
+- Consumer provides: the sentences, the link for owners and what Dismiss does.`,
+    html: page('AdminNotice', demo('Notes Above the Header'), 'pw-admin'),
   },
   {
     name: 'AdminToast', group: G('Feedback'), height: 142,
