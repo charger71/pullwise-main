@@ -1,5 +1,6 @@
 # Runs on every pull request, and as the first step of every deploy (deploy.yml): the unit tests and migration rules
-# (npm test), and a fresh install of every migration on a blank Supabase database, the way a new shop is set up.
+# (npm test), a fresh install of every migration on a blank Supabase database, the way a new shop is set up, and the SQL
+# tests (supabase/tests) on a throwaway Postgres.
 name: CI
 
 on:
@@ -31,3 +32,14 @@ jobs:
         with:
           version: 2.121.0
       - run: tools/test-migrations.sh
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Uses the Postgres the runner image already has; no Docker, and no shop's project.
+      - run: tools/test-db.sh
