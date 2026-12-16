@@ -1,6 +1,7 @@
 // Staff: your own account (change your name and password) and, for owners, who has access to the admin.
 // Account changes go through the staff-admin Edge Function; the staff table is read-only here.
 
+import { shortcutsOn, setShortcuts } from '../shortcuts.js';
 import { getTheme, saveTheme, COLOR_VARS, getColors, saveColors, currentMode } from '../theme.js';
 import { $, $$, esc, must, toast, setStatus, openDialog, fmtDateTime, solidIcon, friendlyError, setupTabs, sortableTable, hintFold, hintSlot } from '../lib.js';
 
@@ -128,6 +129,11 @@ export async function mount(el, ctx) {
           <p class="field__hint">Changes the admin for you only, on every device you sign in from.</p></div>
         <p class="admin-status" role="status" data-theme-status></p>
       </form>
+      <form class="admin-form">
+        <div class="field"><label for="st-keys">Keyboard Shortcuts</label>
+          <select id="st-keys">${[['on', 'On'], ['off', 'Off']].map(([v, l]) => `<option value="${v}"${(v === 'on') === shortcutsOn() ? ' selected' : ''}>${l}</option>`).join('')}</select>
+          <p class="field__hint">On this device: <strong>m</strong> opens the menu and then a letter opens a screen; <strong>/</strong> goes to the search box.</p></div>
+      </form>
       </div>
     </section>
     <details class="fold fold--compact" data-colors-fold>
@@ -191,6 +197,8 @@ export async function mount(el, ctx) {
       </div>
     </section>
     </div>` : '<p class="field__hint">Ask an owner to add or remove staff.</p>'}`;
+
+  $('#st-keys', el).addEventListener('change', (e) => setShortcuts(e.target.value === 'on'));
 
   // Light or dark: applied at once, then saved on my account.
   $('#st-theme', el).addEventListener('change', async (e) => {

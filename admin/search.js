@@ -2,9 +2,13 @@
 // plus SKU, UPC, ISBN and every distributor's code) from any screen. It is a combobox: results show in a list under the box as staff type, the
 // arrow keys move through them and Enter opens one. A customer opens on Customers; a title opens its Title Info dialog
 // over the screen staff are on. The last row of each group opens that screen's full list already searched.
+// Screens and their tabs that match by name come first, under Go To (nav-targets.js).
 // "/" anywhere outside a field jumps to the box.
 
 import { $, esc, formatPhone, itemName, customerFilter, titleFilter, listingIds } from './lib.js';
+import { targetsFor, matchTargets } from './nav-targets.js';
+import { plainKey } from './shortcuts.js';
+import { IS_CATALOG } from '../js/config.js';
 
 const CUSTOMERS = 5;
 const TITLES = 6;
@@ -63,12 +67,37 @@ function openPickup(id) {
   location.hash === hash ? window.dispatchEvent(new HashChangeEvent('hashchange')) : (location.hash = hash);
 }
 
+/** The screens in this person's menu (items hidden for them are left out). */
+const menuScreens = () =>
+  [...document.querySelectorAll('#admin-nav-list a[href^="#"]')]
+    .filter((a) => !a.closest('li[hidden]'))
+    .map((a) => ({ screen: a.hash.slice(1), label: a.querySelector('span:not(.admin-nav__badge)').textContent.trim() }));
+
+let waiting; // a tab to choose once its screen has opened
+/** Open a screen, then its tab. The tab is clicked only on the screen asked for, never on the one being left. */
+function openTarget({ screen, selector }) {
+  waiting?.abort();
+  waiting = new AbortController();
+  const { signal } = waiting;
+  const hash = `#${screen}`;
+  const tab = () => selector && $(`#section [role="tab"]${selector}`)?.click();
+  if (location.hash === hash) return tab();
+  // Staying after "You have unsaved changes" puts the old address back, so give up then.
+  window.addEventListener('hashchange', () => location.hash !== hash && waiting.abort(), { signal });
+  window.addEventListener('admin:screen', (e) => {
+    waiting.abort();
+    if (e.detail === screen && location.hash === hash) tab();
+  }, { signal });
+  location.hash = hash;
+}
+
 async function openTitle(id) {
   const { showTitleInfo } = await import('./sections/titles.js');
   showTitleInfo({ sb, isOwner }, id);
 }
 
-function render(q, customers, titles) {
+function render(q, targets, customers, titles) {
+  const kept = active >= 0 && active < targets.length ? active : -1; // a highlighted screen stays highlighted when results arrive
   options = [];
   const row = (html, open) => {
     const id = `admin-search-opt-${options.length}`;
@@ -78,20 +107,25 @@ function render(q, customers, titles) {
   const group = (label, rows) => `<li class="admin-search__group" role="presentation"><span class="admin-search__label" aria-hidden="true">${label}</span><ul role="group" aria-label="${label}">${rows}</ul></li>`;
   const quoted = `“${esc(q)}”`;
   const code = pickupCode(q);
+  const targetRows = targets.map((t) =>
+    row(`<span class="admin-search__main">${esc([t.tab, t.label].filter(Boolean).join(' · '))}</span>`, () => openTarget(t)),
+  ).join('');
   const customerRows = customers.map((c) =>
     row(`<span class="admin-search__main">${esc(c.name || c.email || 'No name')}</span><span class="admin-search__meta">${esc([code && `Pickup code #${c.id}`, c.email, c.phone && formatPhone(c.phone)].filter(Boolean).join(' · '))}</span>`, () => (code ? openPickup(c.id) : openCustomer(c.id))),
   ).join('') + (customers.length && !code ? row(`<span class="admin-search__more">All customers matching ${quoted}</span>`, () => openList('customers', 'admin-customers-q', q)) : '');
   const titleRows = titles.map((t) =>
     row(`${t.cover_url ? `<img class="thumb thumb--sm" src="${esc(t.cover_url)}" alt="" loading="lazy">` : '<span class="thumb thumb--sm admin-search__nocover" aria-hidden="true"></span>'}<span class="admin-search__text"><span class="admin-search__main">${esc(itemName(t))}</span><span class="admin-search__meta">${esc(t.publisher || '')}</span></span>`, () => openTitle(t.id)),
   ).join('') + (titles.length ? row(`<span class="admin-search__more">All titles matching ${quoted}</span>`, () => openList('titles', 'admin-titles-filter', JSON.stringify({ q }))) : '');
-  panel().innerHTML = customers.length || titles.length
-    ? (customerRows ? group('Customers', customerRows) : '') + (titleRows ? group('Titles', titleRows) : '')
+  const found = targets.length + customers.length + titles.length;
+  panel().innerHTML = found
+    ? (targetRows ? group('Go To', targetRows) : '') + (customerRows ? group('Customers', customerRows) : '') + (titleRows ? group('Titles', titleRows) : '')
     : `<li class="admin-search__empty" role="presentation">Nothing found for ${quoted}.</li>`;
   options.forEach((o) => (o.el = document.getElementById(o.id)));
-  $('#admin-search-status').textContent = customers.length || titles.length
-    ? `${customers.length} ${customers.length === 1 ? 'customer' : 'customers'} and ${titles.length} ${titles.length === 1 ? 'title' : 'titles'} found.`
+  const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
+  $('#admin-search-status').textContent = found
+    ? `${targets.length ? `${count(targets.length, 'screen')}, ` : ''}${count(customers.length, 'customer')} and ${count(titles.length, 'title')} found.`
     : 'Nothing found.';
-  setActive(-1);
+  setActive(kept);
   setOpen(true);
 }
 
@@ -104,6 +138,10 @@ async function search() {
     $('#admin-search-status').textContent = '';
     return setOpen(false);
   }
+  // Screens need no database, so they show at once.
+  const targets = matchTargets(q, targetsFor(menuScreens(), { isOwner, isCatalog: IS_CATALOG }));
+  if (targets.length) render(q, targets, [], []);
+  else setActive(-1);
   // "#123" is a customer's pickup code (their number), as in the Customers search box; a scanned code's link works too.
   const code = pickupCode(q);
   const people = code ? '' : customerFilter(q, { words: true });
@@ -119,12 +157,14 @@ async function search() {
     titles(),
   ]);
   if (mine !== run || input().value.trim() !== q) return;
-  render(q, c.data ?? [], t.data ?? []);
+  render(q, targets, c.data ?? [], t.data ?? []);
 }
 
 function choose(i) {
   const o = options[i];
   if (!o) return;
+  clearTimeout(timer); // a search still pending or running must not reopen the list over what was chosen
+  run++;
   setOpen(false);
   input().blur();
   o.open();
@@ -181,8 +221,7 @@ export function setupHeaderSearch() {
   document.addEventListener('click', (e) => !e.target.closest('#admin-search') && setOpen(false));
   q.addEventListener('blur', () => setTimeout(() => !box().contains(document.activeElement) && setOpen(false), 0));
   document.addEventListener('keydown', (e) => {
-    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || box().hidden) return;
-    if (e.target.closest('input, textarea, select, [contenteditable="true"], .ql-editor, dialog[open]')) return;
+    if (plainKey(e) !== '/' || box().hidden) return;
     e.preventDefault();
     q.focus();
     q.select();
