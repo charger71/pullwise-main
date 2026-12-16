@@ -256,7 +256,7 @@ function renderList(el) {
     <p class="results-count" role="status" data-count></p>
     ${phone ? `<details class="admin-hint-fold"><summary>Status Icon Key</summary>${iconLegend()}</details>` : iconLegend()}
     <div class="admin-table-wrap"><table class="admin-table cust-list cards">
-      <thead><tr><th scope="col" class="col-cust-name" data-sort="name">Name</th><th scope="col" data-sort="phone">Phone</th><th scope="col" data-sort="email">Email</th><th scope="col" class="center" data-sort="ready">Ready</th><th scope="col" class="center" data-sort="active">Active</th><th scope="col" data-sort="updated">Updated</th><th scope="col" class="col-cust-status" data-sort="notes">Status</th></tr></thead>
+      <thead><tr><th scope="col" class="col-cust-name" data-sort="name">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center" data-sort="ready">Ready</th><th scope="col" class="center" data-sort="active">Active</th><th scope="col" data-sort="updated">Updated</th><th scope="col" class="col-cust-status" data-sort="notes">Status</th></tr></thead>
       <tbody data-rows></tbody>
     </table></div>
     <div class="admin-pager"><button class="btn btn--ghost" type="button" data-prev>← Previous</button><span data-page></span><button class="btn btn--ghost" type="button" data-next>Next →</button></div>
@@ -342,9 +342,7 @@ async function loadList(el) {
   if (state.show === 'new_week') q = q.not('user_id', 'is', null).gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString());
   const asc = state.dir === 'asc';
   q =
-    state.sort === 'email' ? q.order('email', { ascending: asc, nullsFirst: false })
-    : state.sort === 'phone' ? q.order('phone_digits', { ascending: asc, nullsFirst: false })
-    : state.sort === 'ready' ? q.order('ready_count', { ascending: asc })
+    state.sort === 'ready' ? q.order('ready_count', { ascending: asc })
     : state.sort === 'active' ? q.order('active_count', { ascending: asc })
     : state.sort === 'updated' ? q.order('last_updated', { ascending: asc, nullsFirst: false })
     : state.sort === 'notes' ? q.order('notes_text', { ascending: asc })
@@ -537,7 +535,7 @@ async function countApprovals(el) {
 /** Phone and Email cells, as in the customer list: the number, then the small Email button. */
 const contactCells = (r, customerId) =>
   `<td class="nowrap card-line">${esc(formatPhone(r.phone))}</td>
-          <td class="card-action" data-sort="${esc(r.email ?? '')}">${r.email ? `<button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(r.email)}" aria-label="Email ${esc(r.name || r.email)}" data-email-to="${esc(r.email)}" data-email-name="${esc(r.first_name || r.name || '')}"${customerId ? ` data-email-customer="${customerId}"` : ''}>Email</button>` : ''}</td>`;
+          <td class="card-action">${r.email ? `<button type="button" class="btn btn--ghost btn--small cust-email" title="Write an email to ${esc(r.email)}" aria-label="Email ${esc(r.name || r.email)}" data-email-to="${esc(r.email)}" data-email-name="${esc(r.first_name || r.name || '')}"${customerId ? ` data-email-customer="${customerId}"` : ''}>Email</button>` : ''}</td>`;
 const askedFor = (n, copies, cents) => (n ? `${n} ${n === 1 ? 'title' : 'titles'}${copies !== n ? ` (${copies} copies)` : ''} · ${dollars(cents)}` : 'Nothing yet');
 
 async function loadApprovals(el) {
@@ -550,7 +548,7 @@ async function loadApprovals(el) {
   box.innerHTML = `
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>New Accounts<span class="fold__note">${accounts.data.length || 'None'} waiting</span></h2></div><div class="fold__body">
       ${accounts.data.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" data-sort="text" data-first="desc">Signed Up</th><th scope="col" data-sort="num" data-first="desc">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Signed Up</th><th scope="col" data-sort="num" data-first="desc">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
         <tbody>${accounts.data.map((r) => `<tr class="is-clickable" data-open="${r.customer_id}">
           <td class="card-title"><a href="#customers" data-open="${r.customer_id}"><strong>${esc(listName(r))}</strong></a>${r.unapproved_reason === 'staff' ? ' <span class="pill pill--warn">Unverified by staff</span>' : ''}</td>
           ${contactCells(r, r.customer_id)}
@@ -573,7 +571,7 @@ async function loadApprovals(el) {
     </div></section>
     <section class="fold fold--compact fold--static"><div class="fold__head"><h2>Guest Orders<span class="fold__note">Orders from people without an account that don’t match an approved customer</span></h2></div><div class="fold__body">
       ${guests.data.length ? `<div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" data-sort="text" data-first="desc">Placed</th><th scope="col" data-sort="num" data-first="desc">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" data-sort="text" data-first="desc">Placed</th><th scope="col" data-sort="num" data-first="desc">Asked For</th><th scope="col"><span class="visually-hidden">Approve</span></th></tr></thead>
         <tbody>${guests.data.map((r) => `<tr>
           <td class="card-title"><strong>${esc(r.name)}</strong><span class="card__meta"> · Order #${r.order_id}</span></td>
           ${contactCells(r)}
@@ -612,7 +610,7 @@ async function loadApprovals(el) {
 const unclaimedHtml = () => `
     <p class="results-count" role="status" data-count></p>
     <div class="admin-table-wrap"><table class="admin-table cust-unclaimed cards">
-      <thead><tr><th scope="col" data-sort>Name</th><th scope="col" data-sort="text">Phone</th><th scope="col" data-sort="text">Email</th><th scope="col" class="center" data-sort="num" data-first="desc">Books</th><th scope="col" class="text-right" data-sort="num" data-first="desc">Value</th><th scope="col" data-sort="num" data-first="desc">Oldest</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Last pickup" title="Last pickup">Pickup</th><th scope="col" data-sort="text">Status</th>${trust.pickup_pause_enabled ? '<th scope="col" data-sort="text" data-sort-label="Reminder &amp; pause" title="Reminder &amp; pause">Reminder</th>' : ''}</tr></thead>
+      <thead><tr><th scope="col" data-sort>Name</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col" class="center" data-sort="num" data-first="desc">Books</th><th scope="col" class="text-right" data-sort="num" data-first="desc">Value</th><th scope="col" data-sort="num" data-first="desc">Oldest</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Last pickup" title="Last pickup">Pickup</th><th scope="col" data-sort="text">Status</th>${trust.pickup_pause_enabled ? '<th scope="col" data-sort="text" data-sort-label="Reminder &amp; pause" title="Reminder &amp; pause">Reminder</th>' : ''}</tr></thead>
       <tbody data-rows><tr><td colspan="${trust.pickup_pause_enabled ? 9 : 8}" class="empty">Loading…</td></tr></tbody>
     </table></div>`;
 
