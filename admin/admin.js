@@ -357,7 +357,9 @@ async function route() {
     console.error(err);
     el.innerHTML = `<p class="form-error">Couldn’t open this section: ${esc(friendlyError(err))}</p>`;
   }
-  if (mine === routeRun) el.focus({ preventScroll: true });
+  if (mine !== routeRun) return;
+  el.focus({ preventScroll: true });
+  window.dispatchEvent(new CustomEvent('admin:screen', { detail: name })); // the header search then chooses a tab
 }
 
 // Collapsible groups in the section list (Pull List, Website, Utilities). Each starts as its markup says (Pull List

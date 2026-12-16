@@ -8,6 +8,7 @@ The admin is where you and your staff run the shop's pull lists, orders and webs
 
 - The **menu** is the button with four squares, at the left of the black bar. Click it to see every screen, grouped into **Pull List**, **Website** and (for owners) **Utilities**. The name of the screen you're on is beside it. A red number on it counts what's waiting, such as unread chats.
 - On a phone or tablet the menu is a wide button at the top of the screen.
+- The **search box** finds customers and titles, and screens too: type the start of a name, such as **place order**, and pick it under **Go To**.
 - The **store icon** beside the search box opens your website in a new tab.
 - Screens with tabs show the open tab as the title, for example **Out This Week** in Titles. A refresh keeps you on the same tab.
 
