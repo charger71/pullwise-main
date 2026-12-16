@@ -7,8 +7,9 @@ begin;
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'owner@example.com'),
+  ('00000000-0000-0000-0000-0000000000b1', 'staff@example.com'),
   ('00000000-0000-0000-0000-0000000000c1', 'customer@example.com');
-insert into public.staff (user_id, name, is_owner) values ('00000000-0000-0000-0000-0000000000a1', 'Olive Owner', true);
+insert into public.staff (user_id, name, is_owner) values ('00000000-0000-0000-0000-0000000000a1', 'Olive Owner', true), ('00000000-0000-0000-0000-0000000000b1', 'Stan Staff', false);
 
 -- The defaults as in catalog_defaults.test.sql: PRH first, Lunar second; DC issues and Titan Comics issues default to Lunar,
 -- so DC trades follow the issues to Lunar.
@@ -34,6 +35,7 @@ create function pg_temp.listing(p_title text, p_distributor text, p_cutoff int d
 create function pg_temp.id(p_title text) returns bigint language sql as $$ select id from public.items where title = p_title $$;
 create function pg_temp.become(p_user text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', case p_user when 'owner' then '00000000-0000-0000-0000-0000000000a1'
+    when 'staff' then '00000000-0000-0000-0000-0000000000b1'
     else '00000000-0000-0000-0000-0000000000c1' end, true) $$;
 -- The error a call ends with, as "code message"; null when it works (its changes then stay).
 create function pg_temp.error(p_sql text) returns text language plpgsql as $$
@@ -205,6 +207,16 @@ begin
      and v -> 0 -> 'effective' = '{"order":["prh","lunar"],"dc:trades":"prh"}' and v -> 0 ? 'changed_at',
     'the admin lists it, with what the shop uses now: ' || v;
 
+  -- The publisher's name is kept with the note, as staff who aren't owners can't ask distributor_publishers() for it.
+  perform pg_temp.become('staff');
+  assert pg_temp.error('select * from public.distributor_publishers()') = '42501 Owners only.', 'setup: not an owner';
+  set local role authenticated;
+  v := public.default_notes();
+  reset role;
+  assert v -> 0 -> 'publishers' = '[{"key": "dc", "name": "DC"}]', 'staff see the publisher''s name: ' || v::text;
+  perform pg_temp.become('owner');
+  assert (select name from public.distributor_publishers() where key = 'dc') = v #>> '{0,publishers,0,name}', 'the name the Distributors tab shows';
+
   perform pg_temp.become('customer');
   set local role authenticated;
   assert (select count(*) from public.default_change_notes) = 0, 'a customer reads no notes';
@@ -221,6 +233,7 @@ begin
   perform pg_temp.copy(3, '[{"what":"issues","publisher":"dc","from":"prh","to":null}]');
   update public.distributor_publisher_defaults set distributor = null where publisher_key = 'dc' and format = 'issues';
   assert public.settle_default_changes() = 2, 'both settled';
+  assert (select publishers from public.default_change_notes where change_id = 2) = '[]', 'nothing reached: no names kept';
   assert pg_temp.notes() = '1 ' || pg_temp.change('dc trades')::text || ', 2 [], 3 [{"to": null, "from": "prh", "what": "issues", "publisher": "dc"}]',
     'the older settles with nothing, the newer reached the shop: ' || pg_temp.notes();
 
@@ -257,6 +270,15 @@ begin
   assert (select jsonb_agg(n -> 'id') from jsonb_array_elements(v) n) = '[8, 7, 6]', 'the newest three, newest first: ' || v;
   assert v -> 2 -> 'effective' = '{"order":["prh","lunar"]}', 'the order note names the shop''s order: ' || (v -> 2);
   assert v -> 0 -> 'effective' = '{"order":["prh","lunar"],"dc:trades":"lunar"}', 'a publisher note: ' || (v -> 0);
+  assert v -> 2 -> 'publishers' = '[]', 'an order note has no publishers: ' || (v -> 2)::text;
+  assert v -> 1 -> 'publishers' = '[{"key": "titan comics", "name": "titan comics"}]', 'no titles from a publisher: its key: ' || (v -> 1)::text;
+
+  -- One publisher's issues and trades in one change: its name once.
+  perform pg_temp.copy(10, '[{"what":"issues","publisher":"dc","from":null,"to":"prh"},{"what":"trades","publisher":"dc","from":"lunar","to":"prh"}]');
+  update public.distributor_publisher_defaults set distributor = 'prh' where publisher_key = 'dc';
+  assert public.settle_default_changes() = 1, 'settled';
+  v := pg_temp.default_notes();
+  assert jsonb_array_length(v -> 0 -> 'reached') = 2 and v -> 0 -> 'publishers' = '[{"key": "dc", "name": "DC"}]', 'each publisher once: ' || (v -> 0)::text;
 end $$;
 
 rollback;

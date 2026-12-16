@@ -988,6 +988,21 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             </div>
           </div>
           <div class="sg-item" data-code>
+            <h3>Notes Above the Header</h3>
+            <div class="sg-demo">
+              <p class="admin-notice">Closing at 3 PM on Friday for inventory.</p>
+              <div class="admin-notice admin-notice--change">
+                <div class="admin-notice__text" id="sg-change-1"><p>Pullwise changed the default for DC trades to PRH; your DC trades now go to PRH.</p></div>
+                <div class="admin-notice__actions"><a class="btn btn--ghost btn--small" href="#messages">Review Distributor Settings</a><button class="btn btn--ghost btn--small" type="button" aria-describedby="sg-change-1">Dismiss</button></div>
+              </div>
+              <div class="admin-notice admin-notice--change">
+                <div class="admin-notice__text" id="sg-change-2"><p>Pullwise changed the default order: PRH now comes before Lunar.</p><p>Pullwise changed the default for DC issues to PRH; your DC issues now go to PRH.</p></div>
+                <div class="admin-notice__actions"><button class="btn btn--ghost btn--small" type="button" aria-describedby="sg-change-2">Dismiss</button><p class="admin-status admin-status--error" role="alert">Not dismissed: check your connection and try again.</p></div>
+              </div>
+            </div>
+            <p class="admin-hint mt-8"><code>.admin-notice</code> is the shop’s own staff notice (Shop Settings → Admin Notice). <code>admin-notice--change</code> goes under it, one per Pullwise default change that moved the shop’s orders (<code>mountChangeNotes</code> in <code>admin/change-notes.js</code>, at most three): a line per setting in <code>admin-notice__text</code>, then <code>admin-notice__actions</code> with <strong>Review Distributor Settings</strong> (owners only, as only they open Shop Settings) and <strong>Dismiss</strong>, which removes the note for the whole shop. A dismiss that fails leaves the note and says why beside the button. After a dismiss, focus goes to the next note’s Dismiss, or the open screen after the last.</p>
+          </div>
+          <div class="sg-item" data-code>
             <h3>Toasts (Bottom-Right, Auto-Dismiss)</h3>
             <div class="sg-demo"><div class="sg-row"><span class="toast" style="position:static">Title marked arrived</span><span class="toast toast--error" style="position:static">Not saved: network error</span><span class="toast toast--ok" style="position:static">New chat message from Sam <a class="toast__link" href="#chat">Open chat</a></span></div></div>
             <p class="admin-hint mt-8">Call <code>toast('message')</code> or <code>toast('message', 'error')</code> from <code>lib.js</code>; do not build these by hand. For news from another screen (a visitor’s chat message), pass a link as the third argument, <code>toast('New chat message from Sam', 'ok', { href, text: 'Open chat' })</code>: it adds <code>.toast__link</code> and stays up 10 seconds. A toast disappears, so whatever it reports must also be reachable another way (the Chat menu item’s count).</p>

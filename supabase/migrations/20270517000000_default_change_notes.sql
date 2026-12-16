@@ -205,16 +205,38 @@ create table public.default_change_notes (
   change_id bigint primary key references public.default_changes (id) on delete cascade,
   settled_at timestamptz not null default now(),
   reached jsonb not null default '[]',
+  publishers jsonb not null default '[]',
   dismissed_at timestamptz,
   dismissed_by uuid
 );
 comment on table public.default_change_notes is 'What each change to the catalog''s distributor defaults changed for this shop, written by settle_default_changes().';
 comment on column public.default_change_notes.reached is 'The changes (as in default_changes.changes) whose setting this shop uses: [] when none, or the rule was off.';
+comment on column public.default_change_notes.publishers is 'The publishers in reached, by name, as the note was written: [{ key, name }].';
 comment on column public.default_change_notes.dismissed_at is 'When staff dismissed the note (dismiss_default_change()).';
 alter table public.default_change_notes enable row level security;
 create policy "staff read default change notes" on public.default_change_notes for select to authenticated using ((select public.is_staff()));
 revoke all on public.default_change_notes from anon, authenticated;
 grant select on public.default_change_notes to authenticated;
+
+-- The publishers some changes are about, for a note: [{ key, name }], named as distributor_publishers() names them (both read
+-- _publisher_names()), or by key when the shop has none of their titles. Saved with the note: distributor_publishers() is for
+-- owners, every staff member sees the note, and reading the names goes through all titles. [] without reading them when no
+-- change is about a publisher.
+create function public._change_publishers(p_changes jsonb)
+returns jsonb
+language plpgsql stable set search_path = public
+as $$
+declare
+  v_keys text[] := array(select distinct t.ch ->> 'publisher' from jsonb_array_elements(p_changes) as t (ch) where t.ch ->> 'publisher' is not null);
+begin
+  if cardinality(v_keys) = 0 then
+    return '[]';
+  end if;
+  return (select jsonb_agg(jsonb_build_object('key', k.key, 'name', coalesce(n.name, k.key)) order by k.key)
+          from unnest(v_keys) as k (key) left join public._publisher_names() n on n.key = k.key);
+end;
+$$;
+revoke execute on function public._change_publishers(jsonb) from public, anon, authenticated;
 
 -- After each copy: settles the changes that have arrived, oldest first, and returns how many. A change whose new defaults
 -- have all arrived gets the changes that reach this shop: their effective value differs between the "from" defaults and the
@@ -274,7 +296,8 @@ begin
       continue;
     end if;
 
-    insert into public.default_change_notes (change_id, reached) values (c.id, v_reached) on conflict (change_id) do nothing;
+    insert into public.default_change_notes (change_id, reached, publishers)
+    values (c.id, v_reached, public._change_publishers(v_reached)) on conflict (change_id) do nothing;
     if found then n := n + 1; end if;
   end loop;
   return n;
@@ -298,18 +321,19 @@ $$;
 revoke execute on function public.dismiss_default_change(bigint) from public, anon;
 grant execute on function public.dismiss_default_change(bigint) to authenticated;
 
--- The notes staff see: [{ id, changed_at, reached, effective }], undismissed with something reached, newest first, at most 3.
+-- The notes staff see: [{ id, changed_at, reached, publishers, effective }], undismissed with something reached, newest first,
+-- at most 3. publishers are the names saved with the note, so nothing here reads the titles.
 -- effective is what the shop uses now for the reached settings (_effective_choices()), so a note can name the new order.
 -- security definer, as _effective_choices() is internal and admin_startup() runs as the signed-in user; [] for anyone not staff.
 create function public.default_notes()
 returns jsonb
 language sql stable security definer set search_path = public
 as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'changed_at', x.changed_at, 'reached', x.reached,
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'changed_at', x.changed_at, 'reached', x.reached, 'publishers', x.publishers,
                                                'effective', public._effective_choices(x.keys))
                             order by x.changed_at desc, x.id desc), '[]')
   from (
-    select c.id, c.changed_at, d.reached,
+    select c.id, c.changed_at, d.reached, d.publishers,
            (select array_agg(public._change_key(t.ch)) from jsonb_array_elements(d.reached) as t (ch)) as keys
     from public.default_change_notes d join public.default_changes c on c.id = d.change_id
     where d.dismissed_at is null and d.reached <> '[]' and public.is_staff()

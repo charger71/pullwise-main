@@ -6,7 +6,7 @@
 import { parseAdminHash, adminHash } from './route.js';
 import { decorateTabs, tabKeys } from './tab-icons.js';
 import { DEMO, getSettings } from '../js/data.js';
-import { LOCATIONS_ENABLED, APP_ENABLED } from '../js/config.js';
+import { LOCATIONS_ENABLED, APP_ENABLED, IS_CATALOG } from '../js/config.js';
 import { $, $$, db, esc, openEmailDialog, friendlyError } from './lib.js';
 import { sizedImage } from '../js/util.js';
 import { setShopTimeZone, setShopCloseDay } from '../js/dates.js';
@@ -17,6 +17,7 @@ import { startChatAlerts, stopChatAlerts, unreadChats } from './chat-alerts.js';
 import { startSurveyAlerts, refreshSurveyAlerts, newSurveyResponses } from './survey-alerts.js';
 import { startEventAlerts, refreshEventAlerts, newEventSignups } from './event-alerts.js';
 import { listenForOpenRequests } from './staff-push.js';
+import { mountChangeNotes } from './change-notes.js';
 import { setupHeaderSearch, startHeaderSearch } from './search.js';
 
 const SECTIONS = ['dashboard', 'analytics', 'titles', 'reservations', 'customers', 'chat', 'notifications', 'series', 'import', 'events', 'news', 'media', 'pages', 'faq', 'qr', 'emails', 'surveys', 'settings', 'locations', 'backup', 'staff', 'help'];
@@ -172,6 +173,7 @@ function lockOut(message) {
   $('#admin-user').hidden = true;
   $('#admin-search').hidden = true;
   $('#admin-notice').hidden = true;
+  $('#admin-change-notes').hidden = true;
   $('#login').hidden = false;
   setTitle();
   $('#login-error').textContent = message;
@@ -204,6 +206,7 @@ async function showApp() {
     $('#admin-user').hidden = false;
     $('#admin-search').hidden = false;
     $('#admin-notice').hidden = !$('#admin-notice').textContent;
+    $('#admin-change-notes').hidden = false;
     setTitle();
     return;
   }
@@ -249,13 +252,15 @@ async function showApp() {
   };
   window.addEventListener('admin-notice', (e) => showNotice(e.detail));
   showNotice(startup.notice);
+  // What Pullwise's default changes moved here. The catalog is where they are made, so it shows none.
+  if (!IS_CATALOG) mountChangeNotes($('#admin-change-notes'), { sb, isOwner, notes: startup.default_notes, onEmpty: () => $('#section').focus() }).catch(console.error);
   window.addEventListener('hashchange', route);
   route().then(prefetchSections);
 }
 
 /**
  * admin_startup() (supabase/migrations/20270425000000_admin_startup.sql): { staff: { user_id, name } | null, is_owner,
- * settings, notice, unread_chats, new_survey_responses, new_event_signups }. A database without the function yet (a local
+ * settings, notice, unread_chats, new_survey_responses, new_event_signups, default_notes }. A database without the function yet (a local
  * copy on an older database) is asked the old way, for `userId` (getUser()'s, or a promise of it), and the menu's
  * modules read their own counts.
  */
@@ -428,6 +433,10 @@ document.addEventListener('keydown', (e) => {
 // The screen already open: choosing it again changes no address, so route() doesn't close the menu.
 $('#admin-nav-list').addEventListener('click', (e) => e.target.closest('a') && setNavOpen(false));
 $('.admin-nav__shade').addEventListener('click', () => setNavOpen(false));
+// A change note's link while its address is already open (staff went on to another tab): no hashchange, so open the tab here.
+$('#admin-change-notes').addEventListener('click', (e) => {
+  if (e.target.closest('a')?.hash === location.hash) $('#section [data-tab="distributors"]')?.click();
+});
 // Skip link: jump past the header and menu to the open screen (a plain #hash would be read as a route).
 $('.skip-link').addEventListener('click', (e) => (e.preventDefault(), ($('#app').hidden ? $('#main') : $('#section')).focus()));
 document.addEventListener('click', (e) => !e.target.closest('.admin-nav') && setNavOpen(false));

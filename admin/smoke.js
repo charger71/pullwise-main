@@ -229,6 +229,78 @@ const OPEN_MORE = {
   },
 };
 
+/** Checks that aren't a screen from the menu. */
+const ALSO = {
+  // The notes above the header about Pullwise default changes
+  'change notes': async (el) => {
+    const { mountChangeNotes } = await import('./change-notes.js');
+    const notes = [
+      { id: 8, reached: [{ what: 'trades', publisher: 'dc', from: null, to: 'prh' }], publishers: [{ key: 'dc', name: 'DC' }], effective: { order: ['prh', 'lunar'], 'dc:trades': 'prh' } },
+      { id: 7, reached: [{ what: 'order', from: ['lunar', 'prh'], to: ['prh', 'lunar'] }], publishers: [], effective: { order: ['prh', 'lunar'] } },
+    ];
+    const sb = stubClient();
+    const { rpc } = sb;
+    const dismissed = [];
+    let refuse = false;
+    sb.rpc = (name, args) => {
+      if (name !== 'dismiss_default_change') return rpc(name, args);
+      if (refuse) return chain('', false, { code: '42501', message: 'Staff only.' }, null);
+      dismissed.push(args.p_change);
+      return chain('', false, null, null);
+    };
+    const settle = () => new Promise((r) => setTimeout(r, 100));
+    const expect = (ok, problem) => {
+      if (!ok) throw new Error(problem);
+    };
+    const shown = () => [...box.querySelectorAll('.admin-notice--change')];
+    const link = () => box.querySelector('a[href="#settings/distributors"]');
+    const box = document.createElement('div');
+    el.append('Notes', box);
+
+    await mountChangeNotes(box, { sb, isOwner: true, notes: undefined });
+    expect(!box.childElementCount, 'a database without notes yet shows something');
+    await mountChangeNotes(box, { sb, isOwner: false, notes });
+    expect(shown().length === 2 && !link(), 'other staff should see both notes, without the link');
+    let emptied = 0;
+    await mountChangeNotes(box, { sb, isOwner: true, notes, onEmpty: () => emptied++ });
+    expect(link()?.textContent === 'Review Distributor Settings', 'an owner gets no link to the settings');
+    const said = shown().map((n) => n.querySelector('p').textContent);
+    expect(said[0] === 'Pullwise changed the default for DC trades to PRH; your DC trades now go to PRH.', `the first note says: ${said[0]}`);
+    expect(said[1] === 'Pullwise changed the default order: PRH now comes before Lunar.', `the second note says: ${said[1]}`);
+
+    stage.hidden = false; // focus only moves to what shows
+    try {
+      const dismiss = () => {
+        const button = shown()[0].querySelector('button');
+        button.focus();
+        button.click();
+        return settle();
+      };
+      refuse = true;
+      await dismiss();
+      const error = shown()[0].querySelector('[role="alert"]');
+      expect(shown().length === 2 && error.textContent.startsWith('Not dismissed: ') && error.parentElement.contains(document.activeElement), 'a refused Dismiss should keep the note, say why beside it and keep the focus');
+      refuse = false;
+      await dismiss();
+      expect(shown().length === 1 && dismissed.join() === '8', 'Dismiss did not remove its note');
+      expect(document.activeElement === shown()[0].querySelector('button'), 'the focus did not go to the next note');
+      await dismiss();
+      expect(!shown().length && dismissed.join() === '8,7' && emptied === 1, 'the last Dismiss did not leave the box empty');
+    } finally {
+      stage.hidden = true;
+    }
+  },
+  // The address a note links to
+  'settings/distributors': async (el) => {
+    sessionStorage.setItem('admin-settings-tab', 'shop'); // the tab left open last
+    const { mount } = await import('./sections/settings.js');
+    await mount(el, { sb: stubClient(), isOwner: true, arg: 'distributors' });
+    await new Promise((r) => setTimeout(r, 400));
+    const tab = el.querySelector('[data-tab][aria-selected="true"]').dataset.tab;
+    if (tab !== 'distributors' || !el.querySelector('[data-tabpane="distributors"] [data-ctl="mode:prh"]')) throw new Error(`it opens the ${tab} tab`);
+  },
+};
+
 const results = document.getElementById('results');
 const stage = document.getElementById('stage');
 const row = (name, ok, details) => results.insertAdjacentHTML('beforeend', `<tr><td>${name}</td><td>${ok ? '✓ passed' : '<strong class="form-error">✗ FAILED</strong>'}</td><td>${String(details).replace(/</g, '&lt;')}</td></tr>`);
@@ -238,7 +310,7 @@ async function main() {
   const sections = [...html.matchAll(/<a href="#([a-z]+)"/g)].map((m) => m[1]);
   if (!sections.length) throw new Error('Could not read the admin menu from index.html');
   let failed = 0;
-  for (const name of sections) {
+  const check = async (name, run) => {
     const problems = [];
     const onError = (e) => problems.push(`uncaught: ${e.message ?? e.reason?.message ?? e.reason ?? e}`);
     const realConsoleError = console.error;
@@ -248,10 +320,7 @@ async function main() {
     const el = document.createElement('div');
     stage.append(el);
     try {
-      const module = await import(`./sections/${name}.js`);
-      await module.mount(el, { sb: stubClient(), isOwner: true });
-      await new Promise((r) => setTimeout(r, 400)); // let the screen's own loading finish
-      await OPEN_MORE[name]?.(el);
+      await run(el);
       const shown = [...el.querySelectorAll('.form-error')].map((n) => n.textContent.trim()).filter(Boolean);
       if (shown.length) problems.push(`error shown on screen: ${shown[0].slice(0, 160)}`);
       if (!el.textContent.trim()) problems.push('screen is empty');
@@ -264,11 +333,21 @@ async function main() {
     el.remove();
     if (problems.length) failed++;
     row(name, !problems.length, problems.join(' | ') || 'opened');
+  };
+  for (const name of sections) {
+    await check(name, async (el) => {
+      const module = await import(`./sections/${name}.js`);
+      await module.mount(el, { sb: stubClient(), isOwner: true });
+      await new Promise((r) => setTimeout(r, 400)); // let the screen's own loading finish
+      await OPEN_MORE[name]?.(el);
+    });
   }
+  for (const [name, run] of Object.entries(ALSO)) await check(name, run);
+  const total = sections.length + Object.keys(ALSO).length;
   const summary = document.getElementById('summary');
-  summary.textContent = failed ? `${failed} of ${sections.length} screens failed.` : `All ${sections.length} screens opened.`;
+  summary.textContent = failed ? `${failed} of ${total} checks failed.` : `All ${total} checks passed.`;
   summary.className = `admin-status ${failed ? 'form-error' : ''}`;
-  document.title = `SMOKE ${failed ? 'FAIL' : 'PASS'}: ${sections.length - failed}/${sections.length}`;
+  document.title = `SMOKE ${failed ? 'FAIL' : 'PASS'}: ${total - failed}/${total}`;
 }
 main().catch((err) => {
   document.getElementById('summary').textContent = `Smoke test could not run: ${err.message}`;

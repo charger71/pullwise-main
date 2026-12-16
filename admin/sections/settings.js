@@ -34,7 +34,7 @@ let dirty = false;
 let previewFaces; // <style> with the font preview's @font-face rules
 export const hasUnsavedChanges = () => dirty || changeWaiting();
 
-export async function mount(el, { sb }) {
+export async function mount(el, { sb, arg }) {
   dirty = false;
   const [s, notice, trust, trustLog] = await Promise.all([
     must(sb.from('settings').select('*').eq('id', 1).single()),
@@ -203,7 +203,7 @@ export async function mount(el, { sb }) {
   const appShots = APP_ENABLED ? $$('[data-app-shot]', el).map((box, i) => imageField(box, { folder: 'brand', label: `Screenshot ${i + 1}`, exact: [1080, 2340] })) : [];
   appShots.forEach((f, i) => f.set(s.app_screenshots?.[i]));
   let distributorsOpened = false;
-  setupTabs(el, 'admin-settings-tab', 'shop', (tab) => {
+  const showTab = setupTabs(el, 'admin-settings-tab', 'shop', (tab) => {
     form.hidden = tab === 'distributors'; // and Save Settings with it
     if (tab !== 'distributors' || distributorsOpened) return;
     distributorsOpened = true;
@@ -218,6 +218,7 @@ export async function mount(el, { sb }) {
       : 'Which distributors the shop orders from, what customers see for titles from the others, and where each publisher’s books come from. Each change saves as soon as you make it; a menu changed with the keyboard saves when you press Enter or leave it.',
     trust: 'Keeps the shop from ordering books for customers who don’t pick up, and for fake accounts. Customers never see any of this. Press Save settings when you’re done.',
   });
+  if (arg === 'distributors') showTab(arg); // #settings/distributors, from a change note
   setupTrustPane(form);
 
   $('[data-link-auto]', form).addEventListener('change', (e) => ($('#c-link', form).disabled = e.target.checked));
