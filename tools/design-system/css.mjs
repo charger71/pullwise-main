@@ -75,12 +75,14 @@ export function splitSel(sel) {
 
 /**
  * Re-scope a stylesheet under `w` (".pw-admin"). :root / html / body become the wrapper; `:root[data-theme='dark'] x`
- * becomes `[data-theme="dark"] w x`. Rules `skip(sel)` returns true for are dropped, as are @media print and
+ * becomes `[data-theme="dark"] w x`, and the data-skin rules the same way. Rules `skip(sel)` returns true for are dropped, as are @media print and
  * @font-face (the design system declares fonts from tokens.json).
  */
 export function scope(css, w, { skip = () => false, wrapperDrop = [] } = {}) {
   const fix = (s) => {
     if (/^:root\[data-theme=['"]dark['"]\]/.test(s)) return `[data-theme="dark"] ${w}${s.replace(/^:root\[data-theme=['"]dark['"]\]/, '')}`;
+    // the Pullwise skin: set data-skin="pullwise" beside data-theme="dark" to see it
+    if (/^:root\[data-skin=['"]pullwise['"]\]/.test(s)) return `[data-skin="pullwise"] ${w}${s.replace(/^:root\[data-skin=['"]pullwise['"]\]/, '')}`;
     if (s === ':root' || s === 'html' || s === 'body') return w;
     if (/^body[.:[]/.test(s)) return w + s.slice(4);
     if (/^(html|body)\s/.test(s)) return w + s.replace(/^(html|body)/, '');

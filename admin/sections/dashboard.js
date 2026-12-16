@@ -288,12 +288,12 @@ async function renderAttention(box, loc = null, stale = () => false) {
   // Rows at zero are left off, so the card lists only what needs doing.
   const row = (n, text, go) => {
     if (!n) return '';
-    const btn = go.view ? { cls: 'btn--ghost', icon: 'view', word: 'View' } : { cls: 'btn--primary', icon: 'fix', word: 'Fix' };
+    const btn = go.view ? { cls: 'btn--ghost', icon: 'view', word: 'View' } : { cls: 'btn--primary btn--fix', icon: 'fix', word: 'Fix' };
     return `<li class="has-fix"><span class="dash-facts__text"><strong>${n.toLocaleString()}</strong> <span>${text}</span></span><a class="btn ${btn.cls} btn--small" href="#${go.page}" data-go-page="${go.page}" data-go-key="${go.key}" data-go="${esc(JSON.stringify(go.filter))}" aria-label="${btn.word}: ${n.toLocaleString()} ${esc(text)}">${solidIcon(btn.icon, 16)} ${btn.word}</a></li>`;
   };
   // Owners: nag when the last backup download is more than a week old (or there never was one).
   const backup = isOwner && !scoped ? await lastBackup(sb).catch(() => undefined) : undefined;
-  const backupRow = backup === undefined || (backup && backup.days <= 7) ? '' : `<li class="has-fix"><span class="dash-facts__text"><strong>${backup ? `${backup.days} days` : 'Never'}</strong> <span>${backup ? 'since the last backup' : 'backed up: download a backup'}</span></span><a class="btn btn--primary btn--small" href="#backup">${solidIcon('fix', 16)} Back Up</a></li>`;
+  const backupRow = backup === undefined || (backup && backup.days <= 7) ? '' : `<li class="has-fix"><span class="dash-facts__text"><strong>${backup ? `${backup.days} days` : 'Never'}</strong> <span>${backup ? 'since the last backup' : 'backed up: download a backup'}</span></span><a class="btn btn--primary btn--fix btn--small" href="#backup">${solidIcon('fix', 16)} Back Up</a></li>`;
   const visible = { visibility: 'visible' };
   const rows = [
     backupRow,

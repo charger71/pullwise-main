@@ -27,15 +27,25 @@ const check = (name, fn) => {
 };
 const uniq = (a) => [...new Set(a)].sort();
 
-// ---- Colors: pairs of tokens that must stay readable in both themes --------------------------------------------------
+// ---- Colors: pairs of tokens that must stay readable in every theme --------------------------------------------------
 const block = (selector) => {
   const start = base.indexOf(selector);
   assert.ok(start >= 0, `${selector} not found in base.css`);
   return base.slice(start, base.indexOf('\n}', start));
 };
 const tokens = (text) => Object.fromEntries([...text.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,6})\b/g)].map((m) => [m[1], m[2]]));
-const light = tokens(block(':root {'));
-const dark = { ...light, ...tokens(block(":root[data-theme='dark'] {")) };
+// A theme's colors with aliases (--fix: var(--brand-primary)) followed to the hex they end at.
+const theme = (...selectors) => {
+  const all = Object.assign({}, ...selectors.map((s) => Object.fromEntries([...block(s).matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,6}|var\(--[\w-]+\))\s*;/g)].map((m) => [m[1], m[2]]))));
+  const hex = (v) => (v?.startsWith('var(') ? hex(all[v.slice(6, -1)]) : v);
+  return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, hex(v)]));
+};
+const LIGHT = ':root {';
+const DARK = ":root[data-theme='dark'] {";
+const light = theme(LIGHT);
+const dark = theme(LIGHT, DARK);
+const pullwise = theme(LIGHT, DARK, ":root[data-skin='pullwise'] {");
+const THEMES = [['light', light], ['dark', dark], ['pullwise', pullwise]];
 const lum = (hex) => {
   let h = hex.slice(1);
   if (h.length === 3) h = [...h].map((c) => c + c).join('');
@@ -51,15 +61,16 @@ const PAIRS = [
   ['brand-ink', 'brand-paper'], ['brand-ink', 'surface'], ['muted', 'brand-paper'], ['muted', 'surface'], ['muted', 'stripe'],
   ['muted', 'head-bg'], ['muted', 'hover-bg'], ['danger-ink', 'surface'], ['danger-ink', 'stripe'], ['danger-ink', 'brand-paper'], ['danger-ink', 'head-bg'],
   ['success-ink', 'surface'], ['success-ink', 'stripe'], ['success-ink', 'brand-paper'],
-  ['#fff', 'fold-head-bg'], ['#fff', 'brand-primary'], ['#fff', 'success'], ['#fff', 'info'], ['#fff', 'danger'],
-  ['on-accent', 'brand-accent'],
+  ['#fff', 'fold-head-bg'], ['#fff', 'success'], ['#fff', 'info'], ['#fff', 'danger'],
+  ['on-accent', 'brand-accent'], ['on-primary', 'brand-primary'], ['on-action', 'action'], ['on-fix', 'fix'],
+  ['on-nav-current', 'nav-current'], ['nav-label', 'brand-paper'], ['nav-label', 'surface'], ['brand-name', 'header-bg'],
 ];
-for (const [name, theme] of [['light', light], ['dark', dark]]) {
+for (const [name, colors] of THEMES) {
   check(`text contrast in the ${name} theme`, () => {
     const bad = [];
     for (const [fg, bg] of PAIRS) {
-      const f = fg === '#fff' ? '#ffffff' : theme[fg];
-      const b = theme[bg];
+      const f = fg === '#fff' ? '#ffffff' : colors[fg];
+      const b = colors[bg];
       assert.ok(f && b, `a token in ${fg} / ${bg} is not defined as a hex color`);
       const r = ratio(f, b);
       if (r < 4.5) bad.push(`${fg} (${f}) on ${bg} (${b}) is ${r.toFixed(2)}:1, needs 4.5:1`);
@@ -70,10 +81,10 @@ for (const [name, theme] of [['light', light], ['dark', dark]]) {
 
 // Field borders and the focus ring are UI parts, not text: WCAG 1.4.11 needs 3:1 against what they sit on.
 const UI_PAIRS = [['field-line', 'surface'], ['field-line', 'brand-paper'], ['focus', 'surface'], ['focus', 'brand-paper']];
-for (const [name, theme] of [['light', light], ['dark', dark]]) {
+for (const [name, colors] of THEMES) {
   check(`field borders and focus ring contrast in the ${name} theme`, () => {
-    const bad = UI_PAIRS.map(([fg, bg]) => [fg, bg, ratio(theme[fg], theme[bg])]).filter(([, , r]) => r < 3);
-    assert.equal(bad.length, 0, bad.map(([fg, bg, r]) => `${fg} (${theme[fg]}) on ${bg} (${theme[bg]}) is ${r.toFixed(2)}:1, needs 3:1`).join('\n'));
+    const bad = UI_PAIRS.map(([fg, bg]) => [fg, bg, ratio(colors[fg], colors[bg])]).filter(([, , r]) => r < 3);
+    assert.equal(bad.length, 0, bad.map(([fg, bg, r]) => `${fg} (${colors[fg]}) on ${bg} (${colors[bg]}) is ${r.toFixed(2)}:1, needs 3:1`).join('\n'));
   });
 }
 // --success and --danger are fills (white text on them); as text or an icon they drop below 3:1 in the dark theme.
@@ -86,8 +97,8 @@ check('fold headers use the shared focus ring', () => {
 });
 
 check('every color token has a dark twin (or is on the same-in-both list)', () => {
-  const SAME_IN_BOTH = ['brand-primary', 'brand-accent', 'on-accent', 'pill-off-text', 'success', 'danger', 'fold-head-bg', 'pill-pink'];
-  const missing = Object.keys(light).filter((t) => !(t in tokens(block(":root[data-theme='dark'] {"))) && !SAME_IN_BOTH.includes(t));
+  const SAME_IN_BOTH = ['brand-primary', 'brand-accent', 'on-accent', 'pill-off-text', 'success', 'danger', 'fold-head-bg', 'pill-pink', 'on-primary', 'on-action'];
+  const missing = Object.keys(tokens(block(LIGHT))).filter((t) => !(t in tokens(block(DARK))) && !SAME_IN_BOTH.includes(t));
   assert.equal(missing.length, 0, `these tokens have no dark value in base.css: ${missing.join(', ')}.\nAdd them to the dark block, or to SAME_IN_BOTH here if they really are identical.`);
 });
 
@@ -96,7 +107,7 @@ check('every color token has a dark twin (or is on the same-in-both list)', () =
 // tools and the dialog backdrop), the dark text used on light fills, and the Super admin pill's black and gold.
 const PAGE_FREE_COLORS = ['#fff', '#ffffff', '#000', '#000000', '#000a', '#fff3', '#fff4', '#161616', '#f6d365'];
 // The stylesheets without their comments and :root token blocks (where the values are defined).
-const rulesOnly = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/:root(\[data-theme=['"]dark['"]\])?\s*\{[^}]*\}/g, '');
+const rulesOnly = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/:root(\[data-(theme|skin)=['"](dark|pullwise)['"]\])?\s*\{[^}]*\}/g, '');
 const declarations = (t) => [...rulesOnly(t).matchAll(/(?<![-\w])([a-z-]+)\s*:\s*([^;{}]+)/g)].map((m) => [m[1], m[2].trim()]);
 const outsideCalc = (v) => v.replace(/calc\((?:[^()]|\([^()]*\))*\)/g, '');
 

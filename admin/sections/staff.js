@@ -125,7 +125,7 @@ export async function mount(el, ctx) {
       </form>
       <form class="admin-form" data-theme-form>
         <div class="field"><label for="st-theme">Appearance</label>
-          <select id="st-theme">${[['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}"${v === getTheme() ? ' selected' : ''}>${l}</option>`).join('')}</select>
+          <select id="st-theme">${[['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark'], ['pullwise', 'Pullwise']].map(([v, l]) => `<option value="${v}"${v === getTheme() ? ' selected' : ''}>${l}</option>`).join('')}</select>
           <p class="field__hint">Changes the admin for you only, on every device you sign in from.</p></div>
         <p class="admin-status" role="status" data-theme-status></p>
       </form>
@@ -140,9 +140,9 @@ export async function mount(el, ctx) {
       <summary class="fold__head"><h2>Admin Colors<span class="fold__note">Your own colors for the admin</span></h2></summary>
       <div class="fold__body">
       <form class="admin-form" data-colors>
-        ${hintFold('Pick your own colors for the admin. They apply to the theme you are using now, light or dark (switch Appearance above to set the other one), for you only, on every device you sign in from.')}
+        ${hintFold('Pick your own colors for the admin. They apply to the theme you are using now (switch Appearance above to set another one), for you only, on every device you sign in from.')}
         <div class="form-grid form-grid--pairs color-grid">${COLOR_VARS.map(([v, label, hint], i) => `<div class="field"><label for="st-c${i}">${label}</label><input id="st-c${i}" data-var="${v}" type="color"><p class="field__hint">${hint}</p></div>`).join('')}</div>
-        <div class="admin-form__actions"><button class="btn btn--primary" type="submit">Save Colors</button> <button class="btn btn--ghost" type="button" data-colors-reset>Back to Standard Colors (Both Themes)</button></div>
+        <div class="admin-form__actions"><button class="btn btn--primary" type="submit">Save Colors</button> <button class="btn btn--ghost" type="button" data-colors-reset>Back to Standard Colors (All Themes)</button></div>
         <p class="admin-status" role="status" data-colors-status></p>
       </form>
       </div>
@@ -200,7 +200,7 @@ export async function mount(el, ctx) {
 
   $('#st-keys', el).addEventListener('change', (e) => setShortcuts(e.target.value === 'on'));
 
-  // Light or dark: applied at once, then saved on my account.
+  // The theme: applied at once, then saved on my account.
   $('#st-theme', el).addEventListener('change', async (e) => {
     const status = $('[data-theme-status]', el);
     setStatus(status, 'Saving…');
@@ -247,7 +247,7 @@ export async function mount(el, ctx) {
     $$('[data-var]', colorForm).forEach((i) => { if (i.value.toLowerCase() !== standard[i.dataset.var].toLowerCase()) mine[i.dataset.var] = i.value; });
     persist({ ...getColors(), [currentMode()]: mine }, Object.keys(mine).length ? 'Saved.' : 'Saved. Everything is on the standard colors.');
   });
-  $('[data-colors-reset]', el).addEventListener('click', () => persist({ light: {}, dark: {} }, 'Back to the standard colors in both themes.'));
+  $('[data-colors-reset]', el).addEventListener('click', () => persist({ light: {}, dark: {}, pullwise: {} }, 'Back to the standard colors in every theme.'));
   // Preview as you pick.
   colorForm.addEventListener('input', (e) => {
     const v = e.target.dataset?.var;
