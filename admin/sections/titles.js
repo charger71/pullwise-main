@@ -8,7 +8,7 @@ import { orderingFields, saveTitle } from '../title-save.js';
 import { price } from '../../js/util.js';
 import { LINE_STATUS, ITEM_BADGES } from '../../js/labels.js';
 import { confirmUnorderable } from '../unorderable.js';
-import { addDays, weekStart } from '../../js/dates.js';
+import { addDays, weekStart, focWeek, focLabel } from '../../js/dates.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, IS_CATALOG } from '../../js/config.js';
 import { prhApiItem } from '../../js/import/distributors.js';
 import { orderReason } from '../distributors.js';
@@ -194,13 +194,8 @@ export async function mount(el, ctx) {
 
 /** Today as YYYY-MM-DD on this computer's clock (the shop's day, not UTC). */
 const localToday = () => new Date().toLocaleDateString('en-CA');
-/** The week the "FOC" tab shows: this week until Tuesday, then (from Wednesday, new-release day) next week's cutoffs. */
-const focTabWeek = () => {
-  const today = localToday();
-  const weekday = new Date(`${today}T12:00:00`).getDay(); // 0 = Sunday
-  return weekday >= 3 ? addDays(weekStart(today), 7) : weekStart(today);
-};
-const focTabLabel = () => (focTabWeek() === weekStart(localToday()) ? 'FOC This Week' : 'FOC Next Week');
+const focTabWeek = () => focWeek(localToday());
+const focTabLabel = () => focLabel(localToday());
 /** The weeks the dropdowns list individually run from the shop week 13 weeks (about 3 months) back to the one 13 weeks ahead. Anything before is "Earlier", anything after is "Later". */
 const windowStart = () => weekStart(addDays(localToday(), -91));
 const laterFrom = () => addDays(weekStart(addDays(localToday(), 91)), 7);

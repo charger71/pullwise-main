@@ -16,6 +16,10 @@ export const addDays = (iso, n) => {
 
 /** The Sunday that starts the shop week containing `iso` (the week rolls over at Sunday midnight). */
 export const weekStart = (iso) => addDays(iso, -localDate(iso).getDay());
+/** The week the admin's Titles "FOC" tab shows: this week until Tuesday, then (from Wednesday, new-release day) next week's. */
+export const focWeek = (today) => (localDate(today).getDay() >= 3 ? addDays(weekStart(today), 7) : weekStart(today));
+/** That tab's name. */
+export const focLabel = (today) => (focWeek(today) === weekStart(today) ? 'FOC This Week' : 'FOC Next Week');
 
 const ymdIn = (date, timeZone) => {
   const opts = { year: 'numeric', month: '2-digit', day: '2-digit' };

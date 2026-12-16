@@ -18,6 +18,12 @@
 .admin-search input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .admin-search__icon { position: absolute; left: var(--sp-12); top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .admin-search__key { position: absolute; right: var(--sp-10); top: 50%; transform: translateY(-50%); padding: 0 var(--sp-6); border: var(--border); border-radius: var(--radius-sm); color: var(--muted); font: 600 var(--fs-xs)/1.6 var(--font-body); pointer-events: none; }
+/* The menu's key letters; gone when shortcuts are off (Staff → My Account) or there's no pointer to suggest a keyboard. */
+.admin-nav__key { margin-left: auto; min-width: 1.6em; padding: 0 var(--sp-6); border: var(--border); border-radius: var(--radius-sm); color: var(--muted); font: 600 var(--fs-xs)/1.6 var(--font-body); text-align: center; }
+.admin-nav__badge:not([hidden]) ~ .admin-nav__key { margin-left: var(--sp-6); }
+.admin-nav a[aria-current='page'] .admin-nav__key { color: inherit; }
+body.keys-off .admin-nav__key, body.keys-off .admin-search__key { display: none; }
+@media (hover: none) { .admin-nav__key { display: none; } }
 .admin-search input:focus ~ .admin-search__key, .admin-search input:not(:placeholder-shown) ~ .admin-search__key { display: none; }
 .admin-search__panel { position: absolute; top: calc(100% + var(--sp-8)); left: 0; right: 0; z-index: var(--z-float); max-height: min(70vh, 32rem); overflow-y: auto; margin: 0; padding: var(--sp-6); list-style: none; background: var(--surface); color: var(--ink); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
 .admin-search__panel[hidden] { display: none; }

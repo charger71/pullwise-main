@@ -19,6 +19,7 @@ import { startEventAlerts, refreshEventAlerts, newEventSignups } from './event-a
 import { listenForOpenRequests } from './staff-push.js';
 import { mountChangeNotes } from './change-notes.js';
 import { setupHeaderSearch, startHeaderSearch } from './search.js';
+import { KEYS, plainKey, showShortcuts } from './shortcuts.js';
 
 const SECTIONS = ['dashboard', 'analytics', 'titles', 'reservations', 'customers', 'chat', 'notifications', 'series', 'import', 'events', 'news', 'media', 'pages', 'faq', 'qr', 'emails', 'surveys', 'settings', 'locations', 'backup', 'staff', 'help'];
 // Screens only owners open (the menu item is hidden and the address redirects to the Dashboard).
@@ -357,7 +358,9 @@ async function route() {
     console.error(err);
     el.innerHTML = `<p class="form-error">Couldn’t open this section: ${esc(friendlyError(err))}</p>`;
   }
-  if (mine === routeRun) el.focus({ preventScroll: true });
+  if (mine !== routeRun) return;
+  el.focus({ preventScroll: true });
+  window.dispatchEvent(new CustomEvent('admin:screen', { detail: name })); // the header search then chooses a tab
 }
 
 // Collapsible groups in the section list (Pull List, Website, Utilities). Each starts as its markup says (Pull List
@@ -381,10 +384,14 @@ function setGroup(btn, open, remember = true) {
     /* remembering is optional */
   }
 }
+const unfoldedByKey = new Set(); // groups the m key opened, folded again when the menu closes
 $$('.admin-nav__heading').forEach((btn) => {
   const saved = savedGroups()[btn.getAttribute('aria-controls')];
   setGroup(btn, typeof saved === 'boolean' ? saved : btn.getAttribute('aria-expanded') === 'true', false);
-  btn.addEventListener('click', () => setGroup(btn, btn.getAttribute('aria-expanded') !== 'true'));
+  btn.addEventListener('click', () => {
+    unfoldedByKey.delete(btn); // staff's own choice now, not to be undone when the menu closes
+    setGroup(btn, btn.getAttribute('aria-expanded') !== 'true');
+  });
 });
 /** Open the group that holds the page being shown, so the current item is never hidden. */
 const revealCurrentGroup = () => {
@@ -423,12 +430,41 @@ document.addEventListener('keydown', (e) => {
 function setNavOpen(open) {
   $('.admin-nav').classList.toggle('is-open', open);
   $('.admin-nav__toggle').setAttribute('aria-expanded', String(open));
+  if (open || !unfoldedByKey.size) return;
+  unfoldedByKey.forEach((btn) => setGroup(btn, false, false));
+  unfoldedByKey.clear();
+  revealCurrentGroup();
 }
 $('.admin-nav__toggle').addEventListener('click', () => setNavOpen($('.admin-nav__toggle').getAttribute('aria-expanded') !== 'true'));
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !$('.admin-nav').classList.contains('is-open')) return;
   setNavOpen(false);
   if ($('.admin-nav').contains(document.activeElement)) $('.admin-nav__toggle').focus(); // not left on a hidden link
+});
+// Keyboard shortcuts (shortcuts.js): m opens the menu with every group unfolded, then a screen's letter opens it.
+$$('#admin-nav-list a').forEach((a) => {
+  const key = KEYS[a.hash.slice(1)];
+  if (key) a.insertAdjacentHTML('beforeend', `<kbd class="admin-nav__key" aria-hidden="true">${esc(key.toUpperCase())}</kbd>`);
+});
+showShortcuts();
+document.addEventListener('keydown', (e) => {
+  if ($('#app').hidden) return;
+  const key = plainKey(e);
+  if (!key) return;
+  if (!$('.admin-nav').classList.contains('is-open')) {
+    if (key !== 'm') return;
+    e.preventDefault();
+    setNavOpen(true);
+    $$('.admin-nav__heading[aria-expanded="false"]').forEach((btn) => (unfoldedByKey.add(btn), setGroup(btn, true, false)));
+    ($('.admin-nav a[aria-current="page"]') ?? $('#admin-nav-list a'))?.focus();
+    return;
+  }
+  const link = $$('#admin-nav-list a').find((a) => KEYS[a.hash.slice(1)] === key && !a.closest('li[hidden]'));
+  if (!link) return;
+  e.preventDefault();
+  const here = link.hash === location.hash;
+  link.click();
+  if (here) $('#section').focus(); // no screen change to move focus off the closed menu
 });
 // The screen already open: choosing it again changes no address, so route() doesn't close the menu.
 $('#admin-nav-list').addEventListener('click', (e) => e.target.closest('a') && setNavOpen(false));
