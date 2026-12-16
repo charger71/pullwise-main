@@ -38,6 +38,10 @@ export const STREAMS = {
     path: 'distributor_publisher_defaults', select: 'id,publisher_key,format,distributor,updated_at', id: 'id',
     rpc: 'catalog_apply_publisher_defaults', label: 'Publisher defaults', optional: true,
   },
+  default_changes: {
+    path: 'default_changes', select: 'id,changes,changed_at,updated_at', id: 'id',
+    rpc: 'catalog_apply_default_changes', label: 'Default changes', optional: true,
+  },
   listings: {
     path: 'item_listings',
     select: 'id,item_id,distributor,stock_code,full_title,price_usd,initial_order_date,foc_date,on_sale_date,sales_status_code,withdrawn_on,updated_at',
@@ -47,7 +51,7 @@ export const STREAMS = {
 /** Copied before the titles, which refer to them (items.distributor is a foreign key). */
 export const FIRST = ['distributors'];
 /** Copied after the titles. */
-export const LISTS = ['series', 'series_merges', 'artists', 'artist_renames', 'publisher_defaults', 'listings'];
+export const LISTS = ['series', 'series_merges', 'artists', 'artist_renames', 'publisher_defaults', 'default_changes', 'listings'];
 
 /** A PostgREST filter value: numbers as they are, text quoted (a key can hold spaces or commas). */
 const value = (v) => (typeof v === 'number' ? String(v) : `"${String(v).replace(/[\\"]/g, '\\$&')}"`);

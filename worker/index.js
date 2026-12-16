@@ -29,6 +29,7 @@ import { unsubscribeProxy } from './unsubscribe.js';
 import { BACKUPS_PATH, backupFiles } from './backups.js';
 import { CATALOG_FEED_PATH, catalogFeed } from './catalog-feed.js';
 import { CATALOG_IMPORT_PATH, catalogImport } from './catalog-import.js';
+import { DEFAULT_REACH_PATH, defaultReach } from './default-reach.js';
 import { startDailyJobs } from './daily-jobs.js';
 import { MEDIA_UPLOAD_PATH, MEDIA_SERVE_PATH, STORAGE_SERVE_PATH, EMAIL_LOGO_PATH, UNSUBSCRIBE_PATH, ASSET_LINKS_PATH, assetLinks, findShop, hasApp, NO_APP_PATH, appRedirect, appManifest, appSplash, configJs, fileOf, PAGE_SLUGS, NOT_FOUND_FILE, customSlugOf, customPageSlug, postSlugOf, pageTitle, headTags, hero, bodyLayoutAttrs, sitemapXml, robotsTxt, SITEMAP_MAX_POSTS, SITEMAP_MAX_EVENTS, siteUrl, readSeries, seriesPreview, seriesPreviewTags } from './shop-page.js';
 import { seriesKeyIn, seriesLink } from '../js/follow-link.js';
@@ -87,6 +88,7 @@ async function handle(request, env, ctx) {
   if (url.pathname === UNSUBSCRIBE_PATH) return unsubscribeProxy(request, shop);
   if (url.pathname === BACKUPS_PATH) return backupFiles(request, shop, env);
   if (url.pathname === CATALOG_IMPORT_PATH && shop.catalog === true) return catalogImport(request, shop, env);
+  if (url.pathname === DEFAULT_REACH_PATH && shop.catalog === true) return defaultReach(request, shop, env);
   if (url.pathname === CATALOG_FEED_PATH && shop.catalog === true) return catalogFeed(request, shop, env, { waitUntil: (p) => ctx.waitUntil(p) });
   if (url.pathname === '/js/config.js') return config(shop, request, await cachedShopData(shop));
   if (!hasApp(shop) && url.pathname === '/manifest.webmanifest') return new Response('Not found', { status: 404 }); // nothing to install

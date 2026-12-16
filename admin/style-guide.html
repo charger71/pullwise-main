@@ -616,6 +616,27 @@ setHtml(quill, saved); … getHtml(quill)</pre>
             </div>
           </div>
           <div class="sg-item" data-code>
+            <h3>Changes That Wait, and Their Reach (Catalog Distributors)</h3>
+            <p class="admin-hint">Shop Settings → Distributors in the master catalog (<code>admin/sections/catalog-defaults.js</code>), where a change reaches every shop, so nothing applies at once. Each edit saves into a shared draft, and a <code>section.draft-bar</code> under the settings says how many changes wait (<code>draft-bar__count</code>), lists them in the history’s own words (<code>draft-bar__changes</code>, from <code>changeText</code>), and holds <strong>Check Reach</strong>, <strong>Apply</strong> and <strong>Discard</strong>. The next step is the primary button, the others are ghosts. Apply stays disabled until the reach is in; editing again clears the reach. While the check runs an <code>admin-hint</code> says so; if it fails, an <code>admin-status--error</code> line says why and Check Reach reads <strong>Try Again</strong>; when a check doesn’t start, the <code>dist-status</code> line repeats the reason in a <code>visually-hidden</code> span for screen readers, and shows it only when the bar doesn’t. A draft that can’t be applied any more says so and offers only Discard, with the settings above disabled. When the button just used is off or gone, focus goes to the bar’s first line (<code>tabindex="-1"</code>): it never moves to Discard, which doesn’t ask first, unless Discard itself was refused. The reach is a <code>cards</code> table, <code>reach-table</code>: numbers centred, a dash where a shop has none, a shop that couldn’t be checked as an <code>is-overdue</code> row, and a <code>reach-total</code> line under it. On phones each shop is a card and the buttons wrap. The rest of the tab is the shops’ own: <code>dist-table</code>, the <a href="#containers">ranked list</a> and the <code>dist-status</code> line (<code>saveAtOnce</code> in <code>admin/sections/settings-distributors.js</code>).</p>
+            <div class="sg-demo">
+              <section class="draft-bar" aria-label="Changes not applied">
+                <p class="draft-bar__count" tabindex="-1">2 changes not applied</p>
+                <ul class="draft-bar__changes"><li>Order: PRH, Lunar → Lunar, PRH</li><li>DC trades: Same as issues → PRH</li></ul>
+                <div class="admin-table-wrap"><table class="admin-table cards reach-table" aria-label="Reach" data-sg-stack>
+                  <thead><tr><th scope="col">Shop</th><th scope="col">Rule</th><th scope="col">Follows</th><th scope="col" class="center">Titles That Move</th><th scope="col" class="center">Customers</th><th scope="col" class="center">Copies</th></tr></thead>
+                  <tbody>
+                    <tr><td class="card-title"><strong>Galaxy Comics</strong></td><td class="card-label">On</td><td class="card-wide card-label">Yes</td><td class="center card-key card-label">412</td><td class="center card-key card-label">23</td><td class="center card-key card-label">61</td></tr>
+                    <tr><td class="card-title"><strong>Corner Books</strong></td><td class="card-label">Off</td><td class="card-wide card-label">Rule off: nothing moves now; follows the new default when switched on.</td><td class="center card-key card-label">–</td><td class="center card-key card-label">–</td><td class="center card-key card-label">–</td></tr>
+                    <tr class="is-overdue"><td class="card-title"><strong>Main Street Comics</strong></td><td class="card-label">–</td><td class="card-wide card-label">Couldn't check</td><td class="center card-key card-label">–</td><td class="center card-key card-label">–</td><td class="center card-key card-label">–</td></tr>
+                  </tbody>
+                </table></div>
+                <p class="reach-total">Total: 412 titles move, 23 customers, 61 copies. 1 of 3 shops follows this. 1 shop couldn't be checked.</p>
+                <p class="card__meta">Checked Dec 15, 2:40 PM</p>
+                <div class="admin-actions"><button class="btn btn--ghost" type="button">Check Reach</button><button class="btn btn--primary" type="button">Apply</button><button class="btn btn--ghost" type="button">Discard</button></div>
+              </section>
+            </div>
+          </div>
+          <div class="sg-item" data-code>
             <h3>Distributor File (Place Order)</h3>
             <p class="admin-hint">Under the cutoff and distributor pickers of the tools panel, <code>.order-file</code> holds the file for one cutoff and one distributor (Lunar or PRH; any other choice says to pick one, or that the CSV and PDF cover it). A heading, an <code>admin-hint</code> saying exactly where the file goes and why (Lunar’s Upload FOC Edits page replaces quantities; PRH’s paste adds), then one primary button. What it built appears under the button: titles with no usable code first, as an <code>admin-status--error</code> line and a list (<code>.order-file__list</code>), then the batches as <code>ol.order-file__batches</code>, one row each with its range and copies, <code>btn--small</code> Copy and Download .xlsx (<code>.order-file__acts</code>), and a <code>pill--done</code> Copied once used. Titles that went down since the last order follow in a <code>cards</code> table of Sent and Now, to change by hand. Nothing to export is said in a plain <code>empty</code> line. The builders are pure functions in <code>admin/order-export.js</code>.</p>
             <div class="sg-demo">
@@ -965,6 +986,21 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
               <p class="notice">3 earlier guest orders match this customer’s phone or email.</p>
               <p class="cust-warn">Heads up: this customer has email turned off.</p>
             </div>
+          </div>
+          <div class="sg-item" data-code>
+            <h3>Notes Above the Header</h3>
+            <div class="sg-demo">
+              <p class="admin-notice">Closing at 3 PM on Friday for inventory.</p>
+              <div class="admin-notice admin-notice--change">
+                <div class="admin-notice__text" id="sg-change-1"><p>Pullwise changed the default for DC trades to PRH; your DC trades now go to PRH.</p></div>
+                <div class="admin-notice__actions"><a class="btn btn--ghost btn--small" href="#messages">Review Distributor Settings</a><button class="btn btn--ghost btn--small" type="button" aria-describedby="sg-change-1">Dismiss</button></div>
+              </div>
+              <div class="admin-notice admin-notice--change">
+                <div class="admin-notice__text" id="sg-change-2"><p>Pullwise changed the default order: PRH now comes before Lunar.</p><p>Pullwise changed the default for DC issues to PRH; your DC issues now go to PRH.</p></div>
+                <div class="admin-notice__actions"><button class="btn btn--ghost btn--small" type="button" aria-describedby="sg-change-2">Dismiss</button><p class="admin-status admin-status--error" role="alert">Not dismissed: check your connection and try again.</p></div>
+              </div>
+            </div>
+            <p class="admin-hint mt-8"><code>.admin-notice</code> is the shop’s own staff notice (Shop Settings → Admin Notice). <code>admin-notice--change</code> goes under it, one per Pullwise default change that moved the shop’s orders (<code>mountChangeNotes</code> in <code>admin/change-notes.js</code>, at most three): a line per setting that still holds in <code>admin-notice__text</code> (<code>default_notes()</code> leaves out what the shop or a newer change has since undone), then <code>admin-notice__actions</code> with <strong>Review Distributor Settings</strong> (owners only, as only they open Shop Settings) and <strong>Dismiss</strong>, which removes the note for the whole shop. A dismiss that fails leaves the note and says why beside the button. After a dismiss, focus goes to the next note’s Dismiss, or the open screen after the last.</p>
           </div>
           <div class="sg-item" data-code>
             <h3>Toasts (Bottom-Right, Auto-Dismiss)</h3>

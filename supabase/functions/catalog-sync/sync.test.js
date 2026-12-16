@@ -169,7 +169,7 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
 
 // The defaults streams, and the order they are copied in
 {
-  assert.deepEqual(LISTS, ['series', 'series_merges', 'artists', 'artist_renames', 'publisher_defaults', 'listings']);
+  assert.deepEqual(LISTS, ['series', 'series_merges', 'artists', 'artist_renames', 'publisher_defaults', 'default_changes', 'listings']);
   assert.deepEqual(FIRST, ['distributors'], 'distributors come before the titles that refer to them');
   assert.deepEqual(STREAMS.distributors, {
     path: 'distributors', select: 'key,name,status,closed_on,default_rank,updated_at', id: 'key', rpc: 'catalog_apply_distributors', label: 'Distributors', optional: true,
@@ -177,6 +177,10 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
   assert.deepEqual(STREAMS.publisher_defaults, {
     path: 'distributor_publisher_defaults', select: 'id,publisher_key,format,distributor,updated_at', id: 'id',
     rpc: 'catalog_apply_publisher_defaults', label: 'Publisher defaults', optional: true,
+  });
+  assert.deepEqual(STREAMS.default_changes, {
+    path: 'default_changes', select: 'id,changes,changed_at,updated_at', id: 'id',
+    rpc: 'catalog_apply_default_changes', label: 'Default changes', optional: true,
   });
   assert.equal(STREAMS.listings.optional, true);
   assert.ok(!STREAMS.items.optional && !STREAMS.series.optional, 'the titles and older lists are not optional');
@@ -196,6 +200,7 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
   assert.equal(summaryAll(quiet, 1), 'Distributor choices: 1 title moved');
   assert.equal(summaryAll(quiet, 3), 'Distributor choices: 3 titles moved');
   assert.equal(summaryAll({ items: { inserted: 2, updated: 0, failed: 0, done: true } }, 3), '2 new, 0 updated; Distributor choices: 3 titles moved');
+  assert.equal(summaryAll({ ...quiet, default_changes: { inserted: 1, updated: 0, failed: 0, done: true } }), 'Default changes: 1 new, 0 updated');
   assert.equal(summaryAll({ ...quiet, distributors: { inserted: 1, updated: 0, failed: 0, done: true } }), 'Distributors: 1 new, 0 updated');
 }
 
@@ -255,7 +260,7 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     assert.equal(params(l[0]).get('or'), null);
     assert.equal(params(l[0]).get('updated_at'), 'lt.2026-12-13T10:00:00.000Z');
     assert.ok(log.urls.filter((u) => !u.includes('item_listings')).every((u) => params(u).get('updated_at') === null), 'until for listings only');
-    assert.deepEqual(log.saves.at(-1).listings, { since: '2026-12-13T10:00:00.050Z' });
+    assert.deepEqual(log.saves.at(-1).listings, { since: '2026-12-13T10:00:00.060Z' });
     assert.equal(lists.listings.done, true);
   }
   // A cursor with no since, or 7 days old, starts over; 6 days old carries on and keeps since
@@ -326,15 +331,16 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     assert.deepEqual(log.applied, ['catalog_apply_distributors']);
   }
   // An old catalog: no distributors or publisher defaults table or column yet. Null for both, no cursor, listings still copy.
-  for (const [label, distributors, defaults] of [
-    ['table and column', 'catalog answered 400: {"code":"42703","message":"column distributors.status does not exist"}', 'catalog answered 404: {"code":"PGRST205"}'],
-    ['relation', 'catalog answered 400: relation "public.distributors" does not exist', 'catalog answered 400: relation "public.distributor_publisher_defaults" does not exist'],
+  for (const [label, distributors, defaults, changes] of [
+    ['table and column', 'catalog answered 400: {"code":"42703","message":"column distributors.status does not exist"}', 'catalog answered 404: {"code":"PGRST205"}', 'catalog answered 404: {"code":"PGRST205"}'],
+    ['relation', 'catalog answered 400: relation "public.distributors" does not exist', 'catalog answered 400: relation "public.distributor_publisher_defaults" does not exist', 'catalog answered 400: relation "public.default_changes" does not exist'],
   ]) {
     const { log, deps } = setup({
       fetchPage: async (url) => {
         log.urls.push(url);
         if (url.includes('/distributors?')) throw new Error(distributors);
         if (url.includes('/distributor_publisher_defaults?')) throw new Error(defaults);
+        if (url.includes('/default_changes?')) throw new Error(changes);
         return url.includes('item_listings') ? page(2) : [];
       },
     });
@@ -343,10 +349,11 @@ assert.equal(summaryAll({ items: { inserted: 0, updated: 0, failed: 0, done: tru
     const lists = await runLists({ catalogUrl: 'https://c', cursors, titlesDone: true, startedAt: T0 }, deps);
     assert.equal(first.distributors, null, label);
     assert.equal(lists.publisher_defaults, null, label);
+    assert.equal(lists.default_changes, null, label);
     assert.equal(lists.listings.inserted ?? 0, 0);
     assert.ok(lists.listings.pages === 1 && lists.listings.done, 'listings still copied: ' + label);
-    assert.ok(!cursors.distributors && !cursors.publisher_defaults, 'no cursor saved for what the catalog lacks');
-    assert.ok(log.saves.every((c) => !c.distributors && !c.publisher_defaults));
+    assert.ok(!cursors.distributors && !cursors.publisher_defaults && !cursors.default_changes, 'no cursor saved for what the catalog lacks');
+    assert.ok(log.saves.every((c) => !c.distributors && !c.publisher_defaults && !c.default_changes));
     assert.ok(lists.series, 'other lists ran');
   }
   // A catalog server error for distributors, or an error from the shop's own database, throws

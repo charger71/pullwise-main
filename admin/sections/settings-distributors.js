@@ -11,15 +11,118 @@ let held = null; // { menu, finish }: the menu changed with keys and not saved y
 /** Is a change waiting? Shop Settings then asks before the screen is left. */
 export const changeWaiting = () => !!held?.menu.isConnected;
 const CAN_TELL_OPEN = CSS.supports('selector(:open)');
-const FORMATS = [['issues', 'Issues From'], ['trades', 'Trades From']];
+export const FORMATS = [['issues', 'Issues From'], ['trades', 'Trades From']];
 
 /** What customers get with this choice in a distributor's menu ('' is the default). A closed one is never ordered from. */
 const effectOf = (d, choice) => {
   if (choice === 'hide' || choice === 'ask_in_store') return choice;
   return d.status === 'active' ? 'order' : 'ask_in_store';
 };
-const select = (ctl, label, options, value) =>
+export const select = (ctl, label, options, value) =>
   `<select data-ctl="${esc(ctl)}" aria-label="${esc(label)}">${options.map(([v, text]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
+
+/** The distributors in order, first choice first, each with its arrows (data-ctl "move:<key>:<-1 or 1>"). */
+export function rankedItems(list) {
+  const arrow = (d, i, by) => `<button class="btn btn--ghost btn--small" type="button" data-move="${by}" data-ctl="${esc(`move:${d.key}:${by}`)}" aria-label="Move ${esc(d.name)} ${by < 0 ? 'up' : 'down'}"${list[i + by] ? '' : ' disabled'}>${by < 0 ? '↑' : '↓'}</button>`;
+  return `<ol class="menu-order menu-order--ranked">${list.map((d, i) => `<li class="menu-order__item"><span class="menu-order__label">${i + 1}. ${esc(d.name)}</span><span class="menu-order__move">${arrow(d, i, -1)}${arrow(d, i, 1)}</span></li>`).join('')}</ol>`;
+}
+
+/**
+ * What a tab of controls that save on their own needs, shared with the catalog's tab (catalog-defaults.js): finding a control
+ * by its data-ctl, keeping focus, waiting, a message beside a control, and menus that wait for the person when changed with keys.
+ * @param {{ pane: Element, box: Element, status: Element, redraw: () => void, reload: () => void }} tab  redraw: draw what is
+ *   saved; reload: read it again, for Check Again
+ */
+export function saveAtOnce({ pane, box, status, redraw, reload }) {
+  const control = (ctl) => $$('[data-ctl]', box).find((n) => n.dataset.ctl === ctl);
+  const focusIsHere = () => [null, document.body].includes(document.activeElement) || pane.contains(document.activeElement);
+  /** Back to the first of these controls that is there and works, unless staff have moved on meanwhile. */
+  const focusOn = (ctls) => focusIsHere() && ctls.map(control).find((n) => n && !n.disabled)?.focus();
+  function wait(text) {
+    $$('button, select', box).forEach((n) => (n.disabled = true));
+    setStatus(status, text);
+  }
+  /** Draw what is saved, with a message beside the control it is about. */
+  function showError(ctls, text, { checkAgain = false } = {}) {
+    setStatus(status, '');
+    redraw();
+    const at = ctls.map(control).find(Boolean)?.closest('[data-slot]') ?? box;
+    const id = uid('dist-error');
+    at.insertAdjacentHTML('beforeend', `<div class="dist-error"><p class="admin-status admin-status--error" role="alert" id="${id}">${esc(text)}</p>${checkAgain ? '<button class="btn btn--ghost btn--small" type="button" data-check>Check Again</button>' : ''}</div>`);
+    $('[data-check]', at)?.addEventListener('click', reload);
+    ctls.map(control).find(Boolean)?.setAttribute('aria-describedby', id);
+    focusOn(ctls);
+    if (!pane.offsetParent) toast(`Distributors: ${text}`, 'error'); // on another tab or screen by now
+  }
+
+  /**
+   * Save a menu's changes with `choose(value, next)`: a pick at once, a change made with keys on the closed menu when Enter is
+   * pressed or the menu is left. Escape puts the saved value back. Where the browser can't say if the menu is open, it waits.
+   */
+  function wireMenu(ctl, choose) {
+    const menu = control(ctl);
+    if (!menu) return;
+    const saved = menu.value;
+    let picked = false; // the last thing done to the menu was a pointer or opening it, not a key on the closed menu
+    let maybeOpen = false; // only for a browser that can't tell
+    const isOpen = () => (CAN_TELL_OPEN ? menu.matches(':open') : maybeOpen);
+    const finish = (next) => {
+      held = null;
+      choose(menu.value, next);
+    };
+    const putBack = () => {
+      held = null;
+      menu.value = saved;
+      setStatus(status, 'Back to what’s saved. Nothing was changed.');
+    };
+    menu.addEventListener('pointerdown', () => (picked = maybeOpen = true));
+    menu.addEventListener('wheel', () => (picked = false), { passive: true }); // turns a closed menu in some browsers
+    menu.addEventListener('keydown', (e) => {
+      const does = menuKey(e.key, { held: held?.menu === menu, open: isOpen() });
+      if (does) {
+        e.preventDefault();
+        return does === 'save' ? finish() : putBack();
+      }
+      picked = CAN_TELL_OPEN && isOpen();
+      maybeOpen = e.key === ' ' || e.key === 'F4' || (e.altKey && e.key.startsWith('Arrow')) || (maybeOpen && !['Enter', 'Escape'].includes(e.key));
+      if (CAN_TELL_OPEN) setTimeout(() => (picked ||= isOpen())); // this key opened it
+    });
+    menu.addEventListener('change', () => {
+      maybeOpen = false;
+      const does = menuChange({ value: menu.value, saved, picked });
+      if (does === 'save') return finish();
+      if (does === 'drop') return held?.menu === menu ? putBack() : undefined;
+      held = { menu, finish };
+      setStatus(status, `“${menu.selectedOptions[0].text}” isn’t saved yet. Press Enter or leave the menu to save it, or Escape to put back what was saved.`);
+    });
+    menu.addEventListener('blur', () => {
+      // A moment later, when it shows why: the window lost focus (still waiting), the screen was closed after asking
+      // (given up), or staff moved on (saved).
+      setTimeout(() => {
+        if (held?.menu !== menu || document.activeElement === menu) return;
+        if (!menu.isConnected) return void (held = null);
+        finish(movedTo());
+      });
+    });
+  }
+
+  const movedTo = () => (box.contains(document.activeElement) ? document.activeElement.dataset.ctl : null);
+  // Another control used before the blur above has finished: the waiting change goes first, and that control waits its turn.
+  for (const type of ['click', 'keydown', 'change']) {
+    box.addEventListener(type, (e) => {
+      if (!held || e.target === held.menu || !box.contains(held.menu)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      held.finish(movedTo());
+    }, { capture: true });
+  }
+
+  return {
+    control, focusIsHere, focusOn, wait, showError, wireMenu,
+    /** Give up a change that waits: the menu it is in is about to be drawn again. */
+    dropHeld: () => (held = null),
+  };
+}
 
 /** Draws the tab in `pane` and loads it. */
 export function mountDistributors(pane, { sb }) {
@@ -31,6 +134,7 @@ export function mountDistributors(pane, { sb }) {
   pane.innerHTML = '<div data-dist></div><p class="admin-status dist-status" role="status"></p>';
   const box = $('[data-dist]', pane);
   const status = $('.dist-status', pane);
+  const { control, focusIsHere, focusOn, wait, showError, wireMenu, dropHeld } = saveAtOnce({ pane, box, status, redraw: draw, reload });
 
   // ---- Reading --------------------------------------------------------------------------------------------------------
   async function load() {
@@ -69,7 +173,7 @@ export function mountDistributors(pane, { sb }) {
   ];
 
   function draw() {
-    held = null;
+    dropHeld();
     if (!s.enabled) {
       box.innerHTML = '<p>Distributor choices aren’t turned on for this shop yet. Contact Pullwise to turn them on.</p>';
       return;
@@ -104,11 +208,10 @@ export function mountDistributors(pane, { sb }) {
   function rankedList() {
     const list = used();
     const own = s.distributors.some((d) => d.set_rank != null);
-    const arrow = (d, i, by) => `<button class="btn btn--ghost btn--small" type="button" data-move="${by}" data-ctl="${esc(`move:${d.key}:${by}`)}" aria-label="Move ${esc(d.name)} ${by < 0 ? 'up' : 'down'}"${list[i + by] ? '' : ' disabled'}>${by < 0 ? '↑' : '↓'}</button>`;
     return `<p class="admin-hint">Books go to the first distributor on this list that carries them, unless the publisher has its own choice below.</p>
       <div data-slot>
       ${list.length
-        ? `<ol class="menu-order menu-order--ranked">${list.map((d, i) => `<li class="menu-order__item"><span class="menu-order__label">${i + 1}. ${esc(d.name)}</span><span class="menu-order__move">${arrow(d, i, -1)}${arrow(d, i, 1)}</span></li>`).join('')}</ol>`
+        ? rankedItems(list)
         : '<p>You aren’t ordering from any distributor.</p>'}
       ${own ? '<button class="btn btn--ghost btn--small mt-8" type="button" data-ctl="order-default" aria-label="Use Default order">Use Default</button>' : '<p class="card__meta mt-8">Default order</p>'}
       </div>
@@ -136,28 +239,6 @@ export function mountDistributors(pane, { sb }) {
     return `<div class="field mt-16"><label for="${id}">Add a Publisher</label><div class="dist-add">
         <select id="${id}" data-ctl="add"><option value="">Pick a publisher</option>${publishers.filter((p) => !shown.has(p.key)).map((p) => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select>
         <button class="btn btn--add" type="button" data-add data-ctl="add-go">${solidIcon('add', 18)} Add</button></div></div>`;
-  }
-
-  // ---- Focus, waiting and errors --------------------------------------------------------------------------------------
-  const control = (ctl) => $$('[data-ctl]', box).find((n) => n.dataset.ctl === ctl);
-  const focusIsHere = () => [null, document.body].includes(document.activeElement) || pane.contains(document.activeElement);
-  /** Back to the first of these controls that is there and works, unless staff have moved on meanwhile. */
-  const focusOn = (ctls) => focusIsHere() && ctls.map(control).find((n) => n && !n.disabled)?.focus();
-  function wait(text) {
-    $$('button, select', box).forEach((n) => (n.disabled = true));
-    setStatus(status, text);
-  }
-  /** Draw what is saved, with a message beside the control it is about. */
-  function showError(ctls, text, { checkAgain = false } = {}) {
-    setStatus(status, '');
-    draw();
-    const at = ctls.map(control).find(Boolean)?.closest('[data-slot]') ?? box;
-    const id = uid('dist-error');
-    at.insertAdjacentHTML('beforeend', `<div class="dist-error"><p class="admin-status admin-status--error" role="alert" id="${id}">${esc(text)}</p>${checkAgain ? '<button class="btn btn--ghost btn--small" type="button" data-check>Check Again</button>' : ''}</div>`);
-    $('[data-check]', at)?.addEventListener('click', reload);
-    ctls.map(control).find(Boolean)?.setAttribute('aria-describedby', id);
-    focusOn(ctls);
-    if (!pane.offsetParent) toast(`Distributors: ${text}`, 'error'); // on another tab or screen by now
   }
 
   // ---- Saving ---------------------------------------------------------------------------------------------------------
@@ -226,68 +307,6 @@ export function mountDistributors(pane, { sb }) {
     save(ctls, formats.map((format) => ['set_shop_publisher_choice', { p_publisher: p.key, p_format: format, p_choice: choice }]), next);
   }
 
-  /**
-   * Save a menu's changes with `choose(value, next)`: a pick at once, a change made with keys on the closed menu when Enter is
-   * pressed or the menu is left. Escape puts the saved value back. Where the browser can't say if the menu is open, it waits.
-   */
-  function wireMenu(ctl, choose) {
-    const menu = control(ctl);
-    if (!menu) return;
-    const saved = menu.value;
-    let picked = false; // the last thing done to the menu was a pointer or opening it, not a key on the closed menu
-    let maybeOpen = false; // only for a browser that can't tell
-    const isOpen = () => (CAN_TELL_OPEN ? menu.matches(':open') : maybeOpen);
-    const finish = (next) => {
-      held = null;
-      choose(menu.value, next);
-    };
-    const putBack = () => {
-      held = null;
-      menu.value = saved;
-      setStatus(status, 'Back to what’s saved. Nothing was changed.');
-    };
-    menu.addEventListener('pointerdown', () => (picked = maybeOpen = true));
-    menu.addEventListener('wheel', () => (picked = false), { passive: true }); // turns a closed menu in some browsers
-    menu.addEventListener('keydown', (e) => {
-      const does = menuKey(e.key, { held: held?.menu === menu, open: isOpen() });
-      if (does) {
-        e.preventDefault();
-        return does === 'save' ? finish() : putBack();
-      }
-      picked = CAN_TELL_OPEN && isOpen();
-      maybeOpen = e.key === ' ' || e.key === 'F4' || (e.altKey && e.key.startsWith('Arrow')) || (maybeOpen && !['Enter', 'Escape'].includes(e.key));
-      if (CAN_TELL_OPEN) setTimeout(() => (picked ||= isOpen())); // this key opened it
-    });
-    menu.addEventListener('change', () => {
-      maybeOpen = false;
-      const does = menuChange({ value: menu.value, saved, picked });
-      if (does === 'save') return finish();
-      if (does === 'drop') return held?.menu === menu ? putBack() : undefined;
-      held = { menu, finish };
-      setStatus(status, `“${menu.selectedOptions[0].text}” isn’t saved yet. Press Enter or leave the menu to save it, or Escape to put back what was saved.`);
-    });
-    menu.addEventListener('blur', () => {
-      // A moment later, when it shows why: the window lost focus (still waiting), the screen was closed after asking
-      // (given up), or staff moved on (saved).
-      setTimeout(() => {
-        if (held?.menu !== menu || document.activeElement === menu) return;
-        if (!menu.isConnected) return void (held = null);
-        finish(movedTo());
-      });
-    });
-  }
-
-  const movedTo = () => (box.contains(document.activeElement) ? document.activeElement.dataset.ctl : null);
-  // Another control used before the blur above has finished: the waiting change goes first, and that control waits its turn.
-  for (const type of ['click', 'keydown', 'change']) {
-    box.addEventListener(type, (e) => {
-      if (!held || e.target === held.menu || !box.contains(held.menu)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      held.finish(movedTo());
-    }, { capture: true });
-  }
-
   function wire() {
     const on = (ctl, event, fn) => control(ctl)?.addEventListener(event, fn);
     for (const d of s.distributors) wireMenu(`mode:${d.key}`, (choice, next) => changeMode(d, choice, next));
@@ -354,8 +373,8 @@ function askOff(d, mode, preview, dists) {
   });
 }
 
-/** Every change to the settings, newest first, a page at a time. */
-function showChanges(sb, dists) {
+/** Every change to the settings, newest first, a page at a time. table: the staff_audit table_name they are logged under. */
+export function showChanges(sb, dists, table = 'distributor_settings') {
   const d = openDialog('All Changes', `<ul class="job-log" data-changes></ul><p class="admin-status" role="status"></p>
     <button class="btn btn--ghost btn--small mt-8" type="button" data-more hidden>Show Older Changes</button>`);
   const list = $('[data-changes]', d);
@@ -366,7 +385,7 @@ function showChanges(sb, dists) {
     more.disabled = true;
     setStatus(status, 'Loading…');
     try {
-      let q = sb.from('staff_audit').select('id,created_at,staff_name,summary').eq('table_name', 'distributor_settings').order('id', { ascending: false }).limit(LOG_PAGE);
+      let q = sb.from('staff_audit').select('id,created_at,staff_name,summary').eq('table_name', table).order('id', { ascending: false }).limit(LOG_PAGE);
       if (last != null) q = q.lt('id', last);
       const rows = await must(q);
       const before = list.children.length;

@@ -11,7 +11,8 @@
 //
 // Restoring titles (items) ends with restore-catalog-sync-reset.sql, which starts the shop's catalog sync over: restored
 // titles come back unlinked from the master catalog, and without it the sync would never send what the catalog added or
-// changed since the backup. The sync position (catalog_sync_state) itself is never restored. Admin -> Staff -> Backup
+// changed since the backup. The sync position (catalog_sync_state) itself is never restored, nor are the master catalog's marker and defaults draft
+// (catalog_marker, default_draft: the marker would make a shop the catalog). Admin -> Staff -> Backup
 // does the same (20270409000000_restore_resyncs_catalog.sql).
 //
 // Each file is its own transaction, with triggers and foreign-key checks switched off while it loads, so the audit
@@ -72,7 +73,7 @@ export function tableSql(name, meta, rows, { replace = false } = {}) {
 // Parents before children, so the files also work in order when foreign keys are checked.
 const FIRST = ['staff', 'settings', 'categories', 'customers', 'items', 'pages', 'events', 'posts', 'surveys'];
 // Never restored: the backup's catalog sync position is an older one, or another shop's.
-const NOT_RESTORED = ['auth_users', 'catalog_sync_state'];
+const NOT_RESTORED = ['auth_users', 'catalog_sync_state', 'catalog_marker', 'default_draft'];
 export const CATALOG_SYNC_RESET = 'begin;\nupdate public.catalog_sync_state set cursor_at = null, cursor_id = null where id = 1;\ncommit;\n';
 
 export function main(argv) {

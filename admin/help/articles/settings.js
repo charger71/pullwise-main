@@ -55,6 +55,26 @@ With the keyboard, a choice in a menu saves when you press **Enter** or leave th
 
 The tab shows who changed it last and when. **All Changes** lists every change, and they're also on **Staff → Change Log** under Distributors.
 
+### When Pullwise Changes a Default
+
+Pullwise sets the default order and the default publisher choices, and sometimes changes one. Wherever you use the default, your shop follows the new one with its next hourly update, and titles that aren't on order yet can move. A note at the top of the admin then says what changed, such as "Pullwise changed the default for DC trades to PRH; your DC trades now go to PRH." There's no note when the change makes no difference to your shop.
+
+- To keep the new default, do nothing. **Dismiss** takes the note away for everyone in the shop.
+- To go your own way, an owner presses **Review Distributor Settings** and sets the order or that publisher's choice. The note goes away once it no longer describes your shop.
+- A setting you've made yourself stays as you set it when a default changes, until you press **Use Default**.
+
+:::catalog
+### Default Changes (Master Catalog)
+
+On the master catalog, **Shop Settings → Distributors** sets the defaults for every shop. Nothing there reaches a shop until you press **Apply**.
+
+1. Change **Default Order** or **Default Publisher Choices**. Each edit is saved as a draft, shared by all the catalog's owners, and listed under "changes not applied". A publisher's trades with no default of their own are **Same as issues**.
+2. Press **Check Reach**. It asks every shop what the draft would do there, without changing anything, and shows the titles that would move and the customers and copies reserved on them. If it hasn't finished after 10 minutes, press **Try Again**.
+3. Press **Apply**. Each shop gets the change with its next hourly update. If a shop couldn't be checked, you're asked before it's applied.
+
+Editing the draft clears the reach, and a reach more than an hour old has to be checked again. **Discard** deletes the whole draft at once, for every owner, without asking. A shop whose rule is off moves nothing now and follows the new defaults when it's switched on.
+:::
+
 ## Locations
 
 A shop with more than one location manages them on **Locations** (Utilities). Each location then gets its own Today tab on the Dashboard, and is picked at the top of Ordering.

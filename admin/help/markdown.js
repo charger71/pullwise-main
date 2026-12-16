@@ -7,6 +7,8 @@
 //   **bold**, *italic*, `code`, [a link](#ordering) or [a page](https://…), Ordering → Place Order
 //   ![What the picture shows](place-order-export)   a screenshot from admin/help/media/<name>.png
 //   > **Tip:** …          a tip, drawn as a callout
+//   :::catalog            from here to a line with only ::: is for the master catalog: a shop's Help leaves it out of the
+//   :::                   guide and the search (partsFor()). Put it around every section about a screen only the catalog has
 //
 // Links that start with # stay in the admin ("#help/place-order", "#customers"); http(s) links open a new tab.
 
@@ -37,8 +39,12 @@ export function inline(text) {
   return parts.join('');
 }
 
+/** The article as this site's Help has it: the :::catalog parts without their marks in the catalog, and not at all in a shop. */
+export const partsFor = (md, isCatalog) =>
+  String(md).replace(/\r\n?/g, '\n').replace(/^:::catalog\n([\s\S]*?)^:::$/gm, (all, part) => (isCatalog ? part : ''));
+
 /**
- * The article as HTML. `shots` lists the screenshots that exist (names without .png); a picture whose file hasn't
+ * The article as HTML. Give it partsFor()'s text. `shots` lists the screenshots that exist (names without .png); a picture whose file hasn't
  * been captured yet is left out rather than drawn broken. Pass null to keep every picture.
  */
 export function render(md, { shots = null } = {}) {

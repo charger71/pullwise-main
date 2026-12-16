@@ -26,9 +26,11 @@ Publishers, series and words to leave out of every import, for things you never 
 
 ![Import → Always Skip](import-skip)
 
+:::catalog
 ## Left Out (Master Catalog)
 
 On the master catalog, **Left Out** lists what the daily PRH and Lunar imports didn't take, and why: ratio covers, store and convention exclusives, retailer bundles, titles on the Always Skip list, and titles whose UPC or ISBN is already on another title from the same distributor. A book a second distributor also lists isn't left out: it's kept as that distributor's listing on the same title. Each run replaces its own list, and emails it (with a CSV) to the address set for the daily imports. Search by title or code to find out why a book isn't in the catalog, and **Export CSV** for a spreadsheet.
+:::
 
 **Recent Runs** keeps a record of each import.
 `;
