@@ -101,6 +101,8 @@ begin
      and not has_function_privilege('anon', 'public.dismiss_default_change(bigint)', 'execute'), 'staff dismiss a note';
   assert not has_function_privilege('authenticated', 'public._effective_choices(text[])', 'execute')
      and not has_function_privilege('authenticated', 'public._with_defaults(jsonb, text)', 'execute')
+     and not has_function_privilege('authenticated', 'public._change_publishers(jsonb)', 'execute')
+     and not has_function_privilege('authenticated', 'public._change_holds(jsonb, jsonb)', 'execute')
      and not has_function_privilege('anon', 'public._effective_choices(text[])', 'execute'), 'the helpers are internal';
   assert has_table_privilege('authenticated', 'public.default_change_notes', 'select')
      and not has_table_privilege('authenticated', 'public.default_change_notes', 'update')
@@ -271,7 +273,7 @@ begin
   assert v -> 2 -> 'effective' = '{"order":["prh","lunar"]}', 'the order note names the shop''s order: ' || (v -> 2);
   assert v -> 0 -> 'effective' = '{"order":["prh","lunar"],"dc:trades":"lunar"}', 'a publisher note: ' || (v -> 0);
   assert v -> 2 -> 'publishers' = '[]', 'an order note has no publishers: ' || (v -> 2)::text;
-  assert v -> 1 -> 'publishers' = '[{"key": "titan comics", "name": "titan comics"}]', 'no titles from a publisher: its key: ' || (v -> 1)::text;
+  assert v -> 1 -> 'publishers' = '[{"key": "titan comics", "name": "Titan"}]', 'no titles from a publisher: its family name, as on the Distributors tab: ' || (v -> 1)::text;
 
   -- One publisher's issues and trades in one change: its name once.
   perform pg_temp.copy(10, '[{"what":"issues","publisher":"dc","from":null,"to":"prh"},{"what":"trades","publisher":"dc","from":"lunar","to":"prh"}]');
@@ -279,6 +281,59 @@ begin
   assert public.settle_default_changes() = 1, 'settled';
   v := pg_temp.default_notes();
   assert jsonb_array_length(v -> 0 -> 'reached') = 2 and v -> 0 -> 'publishers' = '[{"key": "dc", "name": "DC"}]', 'each publisher once: ' || (v -> 0)::text;
+  assert public._change_publishers('[{"what":"issues","publisher":"zenith"}]') = '[{"key": "zenith", "name": "zenith"}]', 'no titles and no family: its key';
+end $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- A note says only what is still true for the shop
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The notes listed, as "id what what, id what": which changes each still has.
+create function pg_temp.listed() returns text language sql as $$
+  select coalesce(string_agg((n.note ->> 'id') || (select string_agg(' ' || (c.ch ->> 'what'), '' order by c.i)
+                                                   from jsonb_array_elements(n.note -> 'reached') with ordinality c (ch, i)), ', ' order by n.i), '-')
+  from jsonb_array_elements(pg_temp.default_notes()) with ordinality n (note, i) $$;
+do $$
+declare
+  v_before text := pg_temp.notes();
+begin
+  -- Now: PRH first; DC issues and trades (10) and Titan issues (7) from PRH. 8 (DC trades to Lunar) and 3 (DC issues to no
+  -- default) are undismissed but replaced by 10. Settled a moment apart, as changed_at is the same here.
+  assert pg_temp.listed() = '10 issues trades, 7 issues, 6 order', 'only the newer of two changes to a setting, and three that remain: ' || pg_temp.listed();
+
+  insert into public.shop_publisher_choices values ('dc', 'trades', 'lunar');
+  assert pg_temp.listed() = '10 issues, 8 trades, 7 issues', 'one of two still true; the shop''s own choice is what 8 said: ' || pg_temp.listed();
+  update public.shop_publisher_choices set distributor = null where publisher_key = 'dc';
+  assert pg_temp.listed() = '10 issues, 7 issues, 6 order', 'DC trades by the shop''s list: no note about them: ' || pg_temp.listed();
+  insert into public.shop_publisher_choices values ('dc', 'issues', 'lunar');
+  assert pg_temp.listed() = '7 issues, 6 order', 'nothing left of 10: ' || pg_temp.listed();
+  delete from public.shop_publisher_choices;
+  assert pg_temp.listed() = '10 issues trades, 7 issues, 6 order', 'back to the defaults: it returns: ' || pg_temp.listed();
+
+  -- The order
+  insert into public.shop_distributors (distributor, rank) values ('lunar', 1), ('prh', 2);
+  assert pg_temp.listed() = '10 issues trades, 7 issues', 'the shop has its own order: ' || pg_temp.listed();
+  delete from public.shop_distributors;
+  -- PRH off: nothing goes there, though it is still the default. The order is now Lunar alone, as the change's is without PRH.
+  insert into public.shop_distributors (distributor, mode) values ('prh', 'ask_in_store');
+  assert pg_temp.listed() = '6 order', 'no note says titles go to a distributor the shop doesn''t order from: ' || pg_temp.listed();
+  insert into public.shop_distributors (distributor, mode) values ('lunar', 'ask_in_store');
+  assert pg_temp.listed() = '-', 'every distributor off: no order to tell: ' || pg_temp.listed();
+  delete from public.shop_distributors;
+
+  -- A default taken away: ranked for issues, issues for trades.
+  perform pg_temp.copy(11, '[{"what":"issues","publisher":"dc","from":"prh","to":null},{"what":"trades","publisher":"dc","from":"prh","to":null}]');
+  update public.distributor_publisher_defaults set distributor = null where publisher_key = 'dc';
+  assert public.settle_default_changes() = 1 and pg_temp.listed() = '11 issues trades, 7 issues, 6 order', 'no default: ' || pg_temp.listed();
+  insert into public.shop_publisher_choices values ('dc', 'trades', null);
+  assert pg_temp.listed() like '11 issues, %', 'trades by the list, not where the issues go: ' || pg_temp.listed();
+  delete from public.shop_publisher_choices;
+
+  -- The rule switched off: the defaults decide nothing here.
+  update public.distributor_rule set enabled = false;
+  assert pg_temp.listed() = '-', 'the rule off: no notes: ' || pg_temp.listed();
+  update public.distributor_rule set enabled = true;
+  assert pg_temp.listed() = '11 issues trades, 7 issues, 6 order', 'on again: ' || pg_temp.listed();
+  assert pg_temp.notes() like v_before || ', 11 %', 'listing them writes nothing: ' || pg_temp.notes();
 end $$;
 
 rollback;

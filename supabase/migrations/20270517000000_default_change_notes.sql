@@ -219,7 +219,7 @@ revoke all on public.default_change_notes from anon, authenticated;
 grant select on public.default_change_notes to authenticated;
 
 -- The publishers some changes are about, for a note: [{ key, name }], named as distributor_publishers() names them (both read
--- _publisher_names()), or by key when the shop has none of their titles. Saved with the note: distributor_publishers() is for
+-- _publisher_names()); when the shop has none of their titles, by family name, then key, as distributor_settings() does. Saved with the note: distributor_publishers() is for
 -- owners, every staff member sees the note, and reading the names goes through all titles. [] without reading them when no
 -- change is about a publisher.
 create function public._change_publishers(p_changes jsonb)
@@ -232,7 +232,7 @@ begin
   if cardinality(v_keys) = 0 then
     return '[]';
   end if;
-  return (select jsonb_agg(jsonb_build_object('key', k.key, 'name', coalesce(n.name, k.key)) order by k.key)
+  return (select jsonb_agg(jsonb_build_object('key', k.key, 'name', coalesce(n.name, public.publisher_family(k.key), k.key)) order by k.key)
           from unnest(v_keys) as k (key) left join public._publisher_names() n on n.key = k.key);
 end;
 $$;
@@ -321,22 +321,47 @@ $$;
 revoke execute on function public.dismiss_default_change(bigint) from public, anon;
 grant execute on function public.dismiss_default_change(bigint) to authenticated;
 
--- The notes staff see: [{ id, changed_at, reached, publishers, effective }], undismissed with something reached, newest first,
--- at most 3. publishers are the names saved with the note, so nothing here reads the titles.
--- effective is what the shop uses now for the reached settings (_effective_choices()), so a note can name the new order.
+-- Is what a change did still so, given what the shop uses now (_effective_choices())? A publisher's setting is still the one the
+-- change set (no default: ranked for issues, issues for trades) and, for a distributor, the shop orders from it. The order is
+-- still the change's, leaving out the distributors the shop doesn't order from; not when it orders from none.
+create function public._change_holds(p_change jsonb, p_effective jsonb)
+returns boolean
+language sql immutable set search_path = public
+as $$
+  select coalesce(case
+    when p_change ->> 'what' = 'order' then
+      (select jsonb_agg(t.key order by t.n) from jsonb_array_elements_text(p_change -> 'to') with ordinality as t (key, n)
+       where p_effective -> 'order' ? t.key) = p_effective -> 'order'
+    else
+      p_effective ->> public._change_key(p_change)
+        = coalesce(p_change ->> 'to', case when p_change ->> 'what' = 'issues' then 'ranked' else 'issues' end)
+      and (p_change ->> 'to' is null or p_effective -> 'order' ? (p_change ->> 'to'))
+  end, false);
+$$;
+revoke execute on function public._change_holds(jsonb, jsonb) from public, anon, authenticated;
+
+-- The notes staff see: [{ id, changed_at, reached, publishers, effective }], undismissed, newest first, at most 3. reached has
+-- only the changes that still hold (_change_holds()), so a note never says what the shop, a newer change or the rule's switch
+-- has since undone; one with none left is not listed, and comes back if the shop goes back to the default. publishers are the
+-- names saved with the note, so nothing here reads the titles. effective is what the shop uses now for the note's settings.
 -- security definer, as _effective_choices() is internal and admin_startup() runs as the signed-in user; [] for anyone not staff.
 create function public.default_notes()
 returns jsonb
 language sql stable security definer set search_path = public
 as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'changed_at', x.changed_at, 'reached', x.reached, 'publishers', x.publishers,
-                                               'effective', public._effective_choices(x.keys))
+                                               'effective', x.effective)
                             order by x.changed_at desc, x.id desc), '[]')
   from (
-    select c.id, c.changed_at, d.reached, d.publishers,
-           (select array_agg(public._change_key(t.ch)) from jsonb_array_elements(d.reached) as t (ch)) as keys
+    select c.id, c.changed_at, h.reached, d.publishers, e.effective
     from public.default_change_notes d join public.default_changes c on c.id = d.change_id
-    where d.dismissed_at is null and d.reached <> '[]' and public.is_staff()
+    cross join lateral (select public._effective_choices(array(
+      select public._change_key(t.ch) from jsonb_array_elements(d.reached) as t (ch))) as effective) e
+    cross join lateral (
+      select jsonb_agg(t.ch order by t.n) as reached from jsonb_array_elements(d.reached) with ordinality as t (ch, n)
+      where public._change_holds(t.ch, e.effective)) h
+    where d.dismissed_at is null and d.reached <> '[]' and h.reached is not null and public.is_staff()
+      and exists (select 1 from public.distributor_rule r where r.id = 1 and r.enabled)
     order by c.changed_at desc, c.id desc
     limit 3
   ) x;

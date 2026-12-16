@@ -1,5 +1,5 @@
 // The notes above the header saying that a Pullwise default change moved the shop's orders (#admin-change-notes): one per
-// change, from admin_startup().default_notes, until someone dismisses it. A dismissed note is gone for the whole shop.
+// change, from admin_startup().default_notes (only what still holds for the shop), until someone dismisses it. A dismissed note is gone for the whole shop.
 
 import { $, esc, uid, must, friendlyError } from './lib.js';
 import { loadDistributors } from './distributors.js';
@@ -17,18 +17,14 @@ export async function mountChangeNotes(box, { sb, isOwner, notes, onEmpty }) {
   if (!Array.isArray(notes) || !notes.length) return;
   // The names only make the note nicer to read: without them it shows the distributors' keys.
   const dists = await loadDistributors(sb).then((d) => d.list, () => []);
-  for (const note of notes) {
-    // A shop that has since turned every distributor off has no order to name.
-    const changes = (note.reached ?? []).filter((c) => c.what !== 'order' || note.effective?.order?.length);
-    if (changes.length) box.append(noteEl(note, changes, dists));
-  }
+  for (const note of notes) box.append(noteEl(note, dists));
 
-  function noteEl(note, changes, dists) {
+  function noteEl(note, dists) {
     const el = document.createElement('div');
     const textId = uid('change-note');
     el.className = 'admin-notice admin-notice--change';
     el.innerHTML = `
-      <div class="admin-notice__text" id="${textId}">${changes.map((c) => `<p>${esc(noteText(c, { dists, publishers: note.publishers, effective: note.effective }))}</p>`).join('')}</div>
+      <div class="admin-notice__text" id="${textId}">${note.reached.map((c) => `<p>${esc(noteText(c, { dists, publishers: note.publishers, effective: note.effective }))}</p>`).join('')}</div>
       <div class="admin-notice__actions">
         ${isOwner ? '<a class="btn btn--ghost btn--small" href="#settings/distributors">Review Distributor Settings</a>' : ''}
         <button class="btn btn--ghost btn--small" type="button" aria-describedby="${textId}">Dismiss</button>
