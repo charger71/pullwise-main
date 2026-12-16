@@ -466,7 +466,8 @@ export function sortableTable(table, { sort = null, dir = 'asc', onSort = null, 
       // A row opened under another (a title's customers) moves with the row above it.
       const under = new Map();
       const rows = [];
-      for (const tr of tbody.rows) tr.matches('.card-expand, .toorder__people') && rows.length ? under.get(rows.at(-1)).push(tr) : (rows.push(tr), under.set(tr, []));
+      // A group's heading row (th scope="colgroup") stays on top; rows sort within their group.
+      for (const tr of tbody.rows) if (!tr.querySelector(':scope > th[scope="colgroup"]')) tr.matches('.card-expand, .toorder__people') && rows.length ? under.get(rows.at(-1)).push(tr) : (rows.push(tr), under.set(tr, []));
       const sign = d === 'asc' ? 1 : -1;
       rows.sort((a, b) => {
         const x = val(a), y = val(b);
@@ -474,6 +475,7 @@ export function sortableTable(table, { sort = null, dir = 'asc', onSort = null, 
         return sign * (num ? number(x) - number(y) : collator.compare(x, y));
       });
       tbody.append(...rows.flatMap((tr) => [tr, ...under.get(tr)]));
+      if (table.matches('.cust-lines')) rows.forEach((tr, i) => tr.classList.toggle('is-alt', i % 2 === 1)); // stripes follow the new order
     }
   };
   let current = { key: sort, dir };
@@ -534,19 +536,20 @@ function listToolbar(table, ths, more, choose, current) {
     if (act) old.before(act);
     old.remove();
   }
-  if (!table.matches('.cards, .titles-table') || table.closest('.dash-card, dialog, .qr-item') || !ths.length) return () => {};
+  if (!table.matches('.cards, .titles-table, .cust-lines') || table.closest('.dash-card, dialog, .qr-item') || !ths.length) return () => {};
   const id = uid('list-sort');
   const cols = [...ths.map((th) => ({ key: th.dataset.key, label: th.dataset.sortLabel ?? th.textContent.trim() })), ...more].filter((c) => c.label);
+  const views = !table.matches('.cust-lines'); // the pull list has no grid: it turns into cards on its own
   const bar = document.createElement('div');
   bar.className = 'list-toolbar';
   bar.innerHTML = `<label class="visually-hidden" for="${id}">Sort list</label>
     <select id="${id}" class="select--small media-toolbar__sort"><option value="" disabled>Sort by…</option>${cols
       .map((c, i) => ['asc', 'desc'].map((d) => `<option value="${i}|${d}">${esc(c.label)} ${d === 'asc' ? '↑' : '↓'}</option>`).join(''))
-      .join('')}</select>
+      .join('')}</select>${!views ? '' : `
     <div class="view-switch" role="group" aria-label="Show list as">
       <button class="icon-btn" type="button" data-view="grid" aria-pressed="false" aria-label="Grid" title="Grid">${solidIcon('grid', 20)}</button>
       <button class="icon-btn" type="button" data-view="list" aria-pressed="false" aria-label="List" title="List">${solidIcon('list', 20)}</button>
-    </div>`;
+    </div>`}`;
   // The results count sits in the toolbar's row (count left, sort + view switch right) instead of on a line of its own.
   let count = null;
   for (let n = wrap.previousElementSibling ?? (wrap === wrap.parentElement?.firstElementChild ? wrap.parentElement.previousElementSibling : null); n && !count; n = n.previousElementSibling) {

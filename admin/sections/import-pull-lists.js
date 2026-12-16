@@ -5,7 +5,7 @@
 // A draft can be left and resumed; nothing touches customers, follows or pull lists until Save. Saving sends no email.
 // Not a screen of its own: import.js mounts it in its Pull lists tab.
 
-import { $, $$, esc, must, setStatus, toast, uid, solidIcon, friendlyError, fetchAll, downloadCsv, fmtDateTime } from '../lib.js';
+import { $, $$, esc, must, setStatus, toast, uid, solidIcon, friendlyError, fetchAll, downloadCsv, fmtDateTime, sortableTable } from '../lib.js';
 import {
   readSheets, detectLayout, describeColumns, buildImport, summarise, leftOverRows, FIELDS, FIELD_LABELS, LAYOUTS,
   SAMPLE_HEADER, SAMPLE_ROWS, LEFT_OVER_HEADER,
@@ -71,18 +71,19 @@ async function loadDrafts() {
       <div class="fold__head"><h2>Drafts<span class="fold__note">Reviews not saved yet</span></h2></div>
       <div class="fold__body">
         <div class="admin-table-wrap"><table class="admin-table cards">
-          <thead><tr><th scope="col">File</th><th scope="col">Started</th><th scope="col" data-sort-label="Last change" title="Last change">Changed</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col" data-sort="text">File</th><th scope="col" data-sort="text" data-first="desc">Started</th><th scope="col" data-sort="text" data-first="desc" data-sort-label="Last change" title="Last change">Changed</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
           <tbody>${rows.map((b) => `
             <tr>
               <td class="card-title">${esc(b.source_name)}</td>
-              <td>${esc(fmtDateTime(b.created_at))}</td>
-              <td>${esc(fmtDateTime(b.updated_at))}</td>
+              <td data-sort="${esc(b.created_at)}">${esc(fmtDateTime(b.created_at))}</td>
+              <td data-sort="${esc(b.updated_at)}">${esc(fmtDateTime(b.updated_at))}</td>
               <td class="card-foot"><button class="btn btn--ghost btn--small" type="button" data-resume="${b.id}">Resume</button> <button class="btn btn--danger btn--small" type="button" data-discard="${b.id}" data-name="${esc(b.source_name)}">Discard</button></td>
             </tr>`).join('')}
           </tbody>
         </table></div>
       </div>
     </section>`;
+  sortableTable($('table', box));
   $$('[data-resume]', box).forEach((b) => b.addEventListener('click', () => openBatch(+b.dataset.resume)));
   $$('[data-discard]', box).forEach((b) => b.addEventListener('click', () => discard(+b.dataset.discard, b.dataset.name)));
 }
@@ -312,7 +313,7 @@ function customerBody(c, lines) {
     ${missing.length ? `<h3 class="mt-16 mb-8">Not Found (${missing.length})</h3><div class="stack gap-12">${missing.map((l) => missingLine(l, saved)).join('')}</div>` : ''}
     ${matched.length ? `<details class="pull-matched mt-16"${review.length || missing.length ? '' : ' open'}><summary>Matched (${matched.length})</summary>
       <div class="admin-table-wrap"><table class="admin-table cards">
-        <thead><tr><th scope="col">In the Sheet</th><th scope="col">Series</th><th scope="col">Copies</th><th scope="col">How</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col" data-sort="text">In the Sheet</th><th scope="col" data-sort="text">Series</th><th scope="col" data-sort="num" data-first="desc">Copies</th><th scope="col" data-sort="text">How</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>${matched.map((l) => `
           <tr>
             <td class="card-title">${esc(l.raw_title)}${l.raw_notes ? `<br><span class="card__meta">${esc(l.raw_notes)}</span>` : ''}</td>
@@ -360,6 +361,7 @@ function searchBox(l, disabled, withSkip = false) {
 }
 
 function wireCustomers(root) {
+  $$('table', root).forEach((t) => sortableTable(t));
   root.addEventListener('change', (e) => {
     const r = e.target.closest('input[type="radio"][data-line]');
     if (r) decide(+r.dataset.line, r.value || null);
@@ -453,6 +455,7 @@ function rerender(ref, focusAfter) {
   const next = tmp.firstElementChild;
   next.open = wasOpen || next.open;
   fold.replaceWith(next);
+  $$('table', next).forEach((t) => sortableTable(t));
   refreshSummary();
   if (focusAfter != null) {
     const target = $('[data-line-box] input, [data-line-box] button', next) ?? $('summary', next);
@@ -505,7 +508,7 @@ function showResults() {
     <h3 class="mt-16 mb-8">Results</h3>
     ${failed.length ? `<div class="admin-actions"><button class="btn btn--primary" type="button" data-pull-retry>Retry ${plural(failed.length, 'Customer')} Not Saved</button></div>` : ''}
     <div class="admin-table-wrap"><table class="admin-table cards">
-      <thead><tr><th scope="col">Customer</th><th scope="col">Result</th><th scope="col" data-sort-label="Follows added" title="Follows added">Follows</th><th scope="col" data-sort-label="Titles added" title="Titles added">Titles</th><th scope="col">Notes</th></tr></thead>
+      <thead><tr><th scope="col" data-sort="text">Customer</th><th scope="col" data-sort="text">Result</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Follows added" title="Follows added">Follows</th><th scope="col" data-sort="num" data-first="desc" data-sort-label="Titles added" title="Titles added">Titles</th><th scope="col" data-sort="text">Notes</th></tr></thead>
       <tbody>${customers.map((c) => `
         <tr${c.status === 'failed' ? ' class="is-overdue"' : ''}>
           <td class="card-title">${c.customer_id && c.status === 'saved' ? `<a href="${adminHash('customers', c.customer_id)}">${esc(fullName(c))}</a>` : esc(fullName(c))}</td>
@@ -516,5 +519,6 @@ function showResults() {
         </tr>`).join('')}
       </tbody>
     </table></div>`;
+  sortableTable($('table', $('[data-pull-results]', work())));
   $('[data-pull-retry]', work())?.addEventListener('click', () => save(failed.map((c) => c.ref)));
 }
