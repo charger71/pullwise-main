@@ -290,6 +290,32 @@ const ALSO = {
       stage.hidden = true;
     }
   },
+  // What only the master catalog has is in its guides and its Help search, and in no shop's
+  'help in a shop and the catalog': async (el) => {
+    const { mount } = await import('./sections/help.js');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const GUIDES = [ // topic, the section's heading, words from it that the guide has nowhere else, a heading every shop keeps
+      ['settings', 'Default Changes (Master Catalog)', 'discard deletes', 'When Pullwise Changes a Default'],
+      ['import', 'Left Out (Master Catalog)', 'retailer bundles', 'Always Skip'],
+    ];
+    for (const isCatalog of [false, true]) {
+      const where = isCatalog ? 'the catalog' : 'a shop';
+      for (const [arg, heading, words, kept] of GUIDES) {
+        await mount(el, { isOwner: true, arg, isCatalog });
+        const headings = [...el.querySelectorAll('.help-article :is(h2, h3)')].map((h) => h.textContent);
+        const text = el.querySelector('.help-article').textContent;
+        if (headings.includes(heading) !== isCatalog || text.toLowerCase().includes(words) !== isCatalog) throw new Error(`in ${where}, the ${arg} guide ${isCatalog ? 'lacks' : 'shows'} "${heading}"`);
+        if (!headings.includes(kept)) throw new Error(`in ${where}, the ${arg} guide lost "${kept}"`);
+        if (text.includes(':::')) throw new Error(`in ${where}, the ${arg} guide shows a mark`);
+        await mount(el, { isOwner: true, isCatalog });
+        const search = el.querySelector('input[type="search"]');
+        search.value = words;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(600); // it waits for the typing to stop, then reads every guide
+        if (el.querySelector(`[data-topic="${arg}"]`).hidden === isCatalog) throw new Error(`in ${where}, searching for "${words}" ${isCatalog ? 'misses' : 'finds'} the ${arg} guide`);
+      }
+    }
+  },
   // The address a note links to
   'settings/distributors': async (el) => {
     sessionStorage.setItem('admin-settings-tab', 'shop'); // the tab left open last

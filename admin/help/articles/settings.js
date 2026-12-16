@@ -63,6 +63,7 @@ Pullwise sets the default order and the default publisher choices, and sometimes
 - To go your own way, an owner presses **Review Distributor Settings** and sets the order or that publisher's choice. The note goes away once it no longer describes your shop.
 - A setting you've made yourself stays as you set it when a default changes, until you press **Use Default**.
 
+:::catalog
 ### Default Changes (Master Catalog)
 
 On the master catalog, **Shop Settings → Distributors** sets the defaults for every shop. Nothing there reaches a shop until you press **Apply**.
@@ -72,6 +73,7 @@ On the master catalog, **Shop Settings → Distributors** sets the defaults for 
 3. Press **Apply**. Each shop gets the change with its next hourly update. If a shop couldn't be checked, you're asked before it's applied.
 
 Editing the draft clears the reach, and a reach more than an hour old has to be checked again. **Discard** deletes the whole draft at once, for every owner, without asking. A shop whose rule is off moves nothing now and follows the new defaults when it's switched on.
+:::
 
 ## Locations
 

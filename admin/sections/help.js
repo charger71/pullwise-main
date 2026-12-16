@@ -4,9 +4,9 @@
 // so a topic whose media hasn't been captured yet shows its words without broken pictures.
 
 import { $, $$, esc, hintFold, debounce } from '../lib.js';
-import { APP_ENABLED } from '../../js/config.js';
+import { APP_ENABLED, IS_CATALOG } from '../../js/config.js';
 import { GROUPS, TOPICS as ALL_TOPICS, CAPTURED } from '../help/topics.js';
-import { render, plain, MEDIA } from '../help/markdown.js';
+import { render, plain, partsFor, MEDIA } from '../help/markdown.js';
 
 // The Notifications screen is only in shops with the app ("app": true in shops.json), so its guide is too.
 const TOPICS = ALL_TOPICS.filter((t) => APP_ENABLED || !t.screens.includes('notifications'));
@@ -18,20 +18,22 @@ const SCREEN_NAMES = {
 };
 const OWNER_ONLY = ['import', 'settings', 'locations', 'backup'];
 
-const articles = new Map(); // id → markdown
-const article = async (id) => {
+const articles = new Map(); // id → markdown, as written
+/** A guide's markdown without what isn't for this site: everything shown or searched comes from here. */
+const article = async (id, isCatalog) => {
   if (!articles.has(id)) articles.set(id, (await import(`../help/articles/${id}.js`)).default);
-  return articles.get(id);
+  return partsFor(articles.get(id), isCatalog);
 };
 const hasVideo = (t) => !!t.video && CAPTURED.videos.includes(t.video);
 
-export async function mount(el, { arg, isOwner }) {
+/** isCatalog: only the smoke test passes it, to see both. */
+export async function mount(el, { arg, isOwner, isCatalog = IS_CATALOG }) {
   const topic = TOPICS.find((t) => t.id === arg);
-  if (topic) return showTopic(el, topic, isOwner);
-  showIndex(el);
+  if (topic) return showTopic(el, topic, isOwner, isCatalog);
+  showIndex(el, isCatalog);
 }
 
-function showIndex(el) {
+function showIndex(el, isCatalog) {
   el.innerHTML = `
     <div class="admin-title-row"><h1>Help</h1></div>
     ${hintFold('Step-by-step guides for every screen, with pictures and short videos. The <strong>?</strong> beside any screen’s title opens a quick summary of that screen, with a link to its full guide here.')}
@@ -58,7 +60,7 @@ function showIndex(el) {
   const search = debounce(async () => {
     const q = form.elements.q.value.trim().toLowerCase();
     if (q && !words) {
-      words = new Map(await Promise.all(TOPICS.map(async (t) => [t.id, `${t.title} ${t.summary} ${plain(await article(t.id).catch(() => ''))}`.toLowerCase()])));
+      words = new Map(await Promise.all(TOPICS.map(async (t) => [t.id, `${t.title} ${t.summary} ${plain(await article(t.id, isCatalog).catch(() => ''))}`.toLowerCase()])));
     }
     const terms = q.split(/\s+/).filter(Boolean);
     let shown = 0;
@@ -74,12 +76,12 @@ function showIndex(el) {
   form.elements.q.addEventListener('input', search);
 }
 
-async function showTopic(el, topic, isOwner) {
+async function showTopic(el, topic, isOwner, isCatalog) {
   const i = TOPICS.indexOf(topic);
   const [prev, next] = [TOPICS[i - 1], TOPICS[i + 1]];
   let body;
   try {
-    body = render(await article(topic.id), { shots: CAPTURED.shots });
+    body = render(await article(topic.id, isCatalog), { shots: CAPTURED.shots });
   } catch {
     body = '<p class="form-error">Couldn’t open this guide. Reload the page and try again.</p>';
   }

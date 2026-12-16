@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { render, inline, plain } from './markdown.js';
+import { render, inline, plain, partsFor } from './markdown.js';
 import { TOPICS, GROUPS, topicForScreen, CAPTURED } from './topics.js';
 import { SHOTS, VIDEOS, WALKTHROUGHS } from '../../tools/help-capture/walkthroughs.mjs';
 import { allowed, toVtt, vttTime, readMs, mediaList } from '../../tools/help-capture/capture.mjs';
@@ -48,6 +48,17 @@ assert.match(html, /<p>Plain text on two lines<\/p>/);
 assert.match(render('![x](not-captured)', { shots: null }), /not-captured\.png/, 'shots: null keeps every picture');
 assert.equal(plain('## A [link](#x) and ![pic](y) **bold**'), 'A link and pic bold');
 
+// ---- What only the master catalog shows -----------------------------------------------------------------------------
+const marked = 'Before\n\n:::catalog\n## Catalog Only\n\nSecret\n:::\n\nAfter\n\n:::catalog\nAgain\n:::\n\nLast';
+assert.equal(plain(partsFor(marked, false)), 'Before After Last', 'a shop gets what is around the marks, and between two of them');
+assert.equal(plain(partsFor(marked, true)), 'Before Catalog Only Secret After Again Last', 'the catalog gets it all, without the marks');
+for (const [id, heading, kept] of [['settings', 'Default Changes (Master Catalog)', 'When Pullwise Changes a Default'], ['import', 'Left Out (Master Catalog)', 'Recent Runs']]) {
+  const text = (await import(`./articles/${id}.js`)).default;
+  const [shop, catalog] = [false, true].map((isCatalog) => render(partsFor(text, isCatalog)) + plain(partsFor(text, isCatalog)));
+  assert.ok(!shop.includes(heading) && catalog.includes(heading), `${id}: only the catalog has ${heading}`);
+  assert.ok(shop.includes(kept) && catalog.includes(kept), `${id}: both have ${kept}`);
+}
+
 // ---- Topics and articles --------------------------------------------------------------------------------------------
 const ids = TOPICS.map((t) => t.id);
 assert.equal(new Set(ids).size, ids.length, 'topic ids are unique');
@@ -66,6 +77,8 @@ for (const t of TOPICS) {
   const text = (await import(file)).default;
   assert.equal(typeof text, 'string', `${t.id}: the article exports its Markdown as the default`);
   assert.ok(text.trim().length > 200, `${t.id}: the article is nearly empty`);
+  for (const isCatalog of [false, true]) assert.ok(!partsFor(text, isCatalog).includes(':::'), `${t.id}: a :::catalog mark without its ::: end, or one that isn't alone on its line`);
+  assert.ok(!/\(Master Catalog\)/.test(partsFor(text, false)), `${t.id}: a (Master Catalog) section needs a :::catalog mark around it`);
   for (const [, name] of text.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) assert.ok(SHOTS.includes(name), `${t.id}: picture ${name} isn't made by any walk-through in tools/help-capture/walkthroughs.mjs`);
   for (const [, href] of text.matchAll(/\]\((#[^)]*)\)/g)) {
     const [screen, detail] = href.slice(1).split('/');
