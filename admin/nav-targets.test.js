@@ -32,6 +32,10 @@ assert.equal(matchTargets('foc next', targetsFor(titles, { today: '2026-12-16' }
 const label = readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<label [^>]*for="admin-search-q">([^<]+)</)[1];
 assert.ok(readFileSync(new URL('style-guide.html', import.meta.url), 'utf8').includes(`for="sg-hsearch">${label}<`), `the style guide's search box is not labelled "${label}"`);
 
+// So is the design system's header preview (tools/design-system/admin-components.mjs).
+const preview = readFileSync(new URL('../tools/design-system/admin-components.mjs', import.meta.url), 'utf8');
+assert.ok(preview.includes(`for="ds-hsearch">${label}<`), `the design system's search box is not labelled "${label}"`);
+
 for (const tab of TABS) {
   const file = readFileSync(new URL(`sections/${tab.screen}.js`, import.meta.url), 'utf8');
   const [, attr, value] = tab.selector.match(/^\[(data-[a-z]+)="(.*)"\]$/);
