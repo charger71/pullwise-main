@@ -1,6 +1,8 @@
-// The screens and tabs the header search can find, and the matching. No imports, so Node can test it.
+// The screens and tabs the header search can find, and the matching. Imports only js/dates.js, so Node can test it.
 // A tab is its screen's tab button, picked by the attribute the screen gives it. Tabs a shop may not have (Can't Order,
 // Approvals, the per-location dashboard tabs) are left out.
+
+import { focLabel } from '../js/dates.js';
 
 const tabs = (screen, attr, list, only) => list.map(([label, value]) => ({ screen, label, selector: `[data-${attr}="${value}"]`, ...(only && { only }) }));
 
@@ -24,12 +26,13 @@ export const TABS = [
 ];
 
 /** Everything that can be found: the menu's screens ([{ screen, label }]) first, then the tabs this person has. */
-export function targetsFor(screens, { isOwner = false, isCatalog = false } = {}) {
+export function targetsFor(screens, { isOwner = false, isCatalog = false, today = new Date().toLocaleDateString('en-CA') } = {}) {
+  const named = (t) => (t.selector === '[data-weektab="foc"]' ? focLabel(today) : t.label); // that tab's name changes on Wednesdays
   const menu = new Map(screens.map((s) => [s.screen, s.label]));
   const allowed = (t) => t.only === 'anyone' || (menu.has(t.screen) && (t.only !== 'owner' || isOwner) && (t.only !== 'catalog' || isCatalog));
   return [
     ...screens.map((s) => ({ screen: s.screen, label: s.label, tab: null, selector: null })),
-    ...TABS.filter(allowed).map((t) => ({ screen: t.screen, label: menu.get(t.screen) ?? 'Staff', tab: t.label, selector: t.selector })),
+    ...TABS.filter(allowed).map((t) => ({ screen: t.screen, label: menu.get(t.screen) ?? 'Staff', tab: named(t), selector: t.selector })),
   ];
 }
 

@@ -163,6 +163,8 @@ async function search() {
 function choose(i) {
   const o = options[i];
   if (!o) return;
+  clearTimeout(timer); // a search still pending or running must not reopen the list over what was chosen
+  run++;
   setOpen(false);
   input().blur();
   o.open();
