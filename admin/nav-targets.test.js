@@ -1,0 +1,29 @@
+// What the header search can find besides customers and titles: the menu's screens and their tabs.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { TABS, targetsFor, matchTargets } from './nav-targets.js';
+
+const menu = [{ screen: 'reservations', label: 'Ordering' }, { screen: 'customers', label: 'Customers' }, { screen: 'analytics', label: 'Analytics' }];
+const t = targetsFor(menu, { isOwner: false, isCatalog: false });
+const names = (q) => matchTargets(q, t).map((x) => [x.tab, x.label].filter(Boolean).join(' · '));
+
+assert.deepEqual(names('cust'), ['Customers', 'All Customers · Customers', 'Customers · Analytics']);
+assert.deepEqual(names('place ord'), ['Place Order · Ordering']);
+assert.deepEqual(names('PLACE'), ['Place Order · Ordering']);
+assert.deepEqual(names('reorder'), ['Re-order · Ordering']);
+assert.deepEqual(names('c'), [], 'one character finds nothing');
+assert.ok(matchTargets('or', t).length <= 6);
+assert.deepEqual(names('shop'), [], 'a screen not in the menu is not found, nor are its tabs');
+assert.deepEqual(names('my acc'), ['My Account · Staff'], 'everyone has My Account');
+assert.deepEqual(names('change log'), []);
+
+const catalog = targetsFor([{ screen: 'import', label: 'Import' }], { isOwner: true, isCatalog: true });
+assert.equal(matchTargets('left out', catalog).length, 1, 'the catalog has Left Out');
+assert.equal(matchTargets('left out', targetsFor([{ screen: 'import', label: 'Import' }], { isOwner: true, isCatalog: false })).length, 0);
+
+for (const tab of TABS) {
+  const file = readFileSync(new URL(`sections/${tab.screen}.js`, import.meta.url), 'utf8');
+  const [, attr, value] = tab.selector.match(/^\[(data-[a-z]+)="(.*)"\]$/);
+  assert.ok(file.includes(`${attr}="${value}"`), `${tab.screen} has no tab ${tab.selector}`);
+}
+console.log('nav targets ok');
