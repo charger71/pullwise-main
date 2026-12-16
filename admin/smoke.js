@@ -210,6 +210,40 @@ const OPEN_MORE = {
       const running = { reach: { version: null, at: null, started_at: new Date().toISOString(), shops: null } };
       let look;
       window.setTimeout = (fn, ms, ...args) => (ms === 10000 ? void (look = fn) : realTimeout(fn, ms, ...args));
+      // A check that doesn't start: its bar shows why, so the status line says it only to screen readers
+      const why = 'GitHub didn’t start the check (503).';
+      const line = pane.querySelector('.dist-status');
+      const toasts = () => [...document.querySelectorAll('#toasts .toast--error')].filter((t) => t.textContent === `Distributors: ${why}`).length;
+      window.fetch = async () => new Response(JSON.stringify({ error: why }), { status: 502 });
+      answers.start_default_reach = () => chain('', false, null, 2);
+      said(running);
+      ctl('check').click();
+      await settle();
+      if (!pane.querySelector('.draft-bar').textContent.includes(why)) throw new Error('a check that did not start did not show why beside its button');
+      if (line.textContent !== why || !line.classList.contains('admin-status--error')) throw new Error(`a check that did not start left “${line.textContent}” in the status line, not why as an error`);
+      if (line.firstElementChild?.className !== 'visually-hidden') throw new Error('why a check did not start shows twice');
+      if (toasts()) throw new Error('why a check did not start came up as a toast with its tab showing');
+      focusIs('check', 'a check that did not start');
+      // The same in a fresh copy of the tab: answer is what the database says after it, leave what happens while it waits
+      const checkIn = async (answer, leave) => {
+        const tab = document.createElement('div');
+        el.append(tab);
+        said({});
+        mountCatalogDefaults(tab, { sb });
+        await settle();
+        said(answer);
+        tab.querySelector('[data-ctl="check"]').click();
+        leave?.(tab);
+        await settle();
+        tab.remove();
+        return tab.querySelector('.dist-status');
+      };
+      // Someone else discarded the draft meanwhile: there is no bar to show why, so the status line does
+      const alone = await checkIn({ draft: null, reach: null });
+      if (alone.textContent !== why || alone.firstElementChild) throw new Error('why a check did not start does not show once its draft is gone');
+      // The owner is on another tab by the time the answer is in: a toast says why
+      await checkIn(running, (tab) => (tab.hidden = true));
+      if (toasts() !== 1) throw new Error('a check that did not start did not say why in a toast on another tab');
       window.fetch = async () => new Response('{"started":true}', { status: 202 });
       answers.start_default_reach = () => chain('', false, null, 2);
       said(running);

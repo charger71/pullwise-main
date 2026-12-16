@@ -93,6 +93,8 @@ begin
   assert has_function_privilege('service_role', 'public.default_change_preview(jsonb)', 'execute')
      and not has_function_privilege('authenticated', 'public.default_change_preview(jsonb)', 'execute')
      and not has_function_privilege('anon', 'public.default_change_preview(jsonb)', 'execute'), 'the preview is for the service role';
+  assert (select p.proconfig @> array['search_path=public', 'statement_timeout=60s'] from pg_proc p
+          where p.oid = 'public.default_change_preview(jsonb)'::regprocedure), 'the preview has a minute, set in its header for the Data API';
   assert has_function_privilege('service_role', 'public.catalog_apply_default_changes(jsonb)', 'execute')
      and not has_function_privilege('authenticated', 'public.catalog_apply_default_changes(jsonb)', 'execute'), 'the copy is for the service role';
   assert has_function_privilege('service_role', 'public.settle_default_changes()', 'execute')

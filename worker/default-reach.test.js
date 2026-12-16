@@ -46,7 +46,11 @@ assert.equal(await status(req('POST', { version: 2.5 }), f), 400);
 assert.equal(await status(req('POST', {}), f), 400);
 assert.ok(!f.calls.some((c) => c.url.includes('api.github.com')));
 assert.equal((await defaultReach(req(), shop, env, fake({ owner: false }))).status, 403);
-assert.equal(await status(req(), fake(), { GITHUB_REPO: 'me/repo' }), 404);
+f = fake();
+res = await defaultReach(req(), shop, { GITHUB_REPO: 'me/repo' }, f);
+assert.equal(res.status, 404);
+assert.deepEqual(await res.json(), { error: 'Checking the reach from here isn’t set up yet (the Worker’s GITHUB_TOKEN secret).' });
+assert.equal(f.calls.length, 0);
 
 // GitHub refusing the dispatch.
 assert.equal(await status(req(), fake({ dispatch: 403 })), 502);

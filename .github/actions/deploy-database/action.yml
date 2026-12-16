@@ -32,15 +32,18 @@ runs:
         # The master catalog this shop syncs from, read from shops.json (empty for the catalog itself).
         CATALOG_URL=$(node -p 'const c = require("./shops.json").shops.find((s) => s.catalog); c && c.id !== process.env.SHOP ? c.supabaseUrl : ""')
         CATALOG_KEY=$(node -p 'const c = require("./shops.json").shops.find((s) => s.catalog); c && c.id !== process.env.SHOP ? c.anonKey : ""')
+        # Only the shop whose own entry says catalog: true. An empty CATALOG_URL can also mean shops.json names no catalog.
+        IS_CATALOG=$(node -p 'require("./shops.json").shops.some((s) => s.id === process.env.SHOP && s.catalog === true)')
         # Without SUPABASE_DB_PASSWORD the CLI mints a temporary login role through the access token.
         [ -n "$SUPABASE_DB_PASSWORD" ] || unset SUPABASE_DB_PASSWORD
         supabase link --project-ref "$REF"
         echo "::group::Migrations for $SHOP"
         supabase db push --linked --include-seed --yes
-        if [ -z "$CATALOG_URL" ]; then
+        if [ "$IS_CATALOG" = true ]; then
           # This is the master catalog: only it may change the distributor defaults (catalog_defaults migration).
           # Through the Management API query endpoint, as tools/order-rule.mjs runs SQL; the body is not printed.
-          curl -sS -f -o /dev/null -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+          # Marking twice changes nothing, so any failed request is tried again.
+          curl -sS -f --retry 3 --retry-all-errors -o /dev/null -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
             --data '{"query":"select public.mark_catalog();"}'
           echo "Marked the master catalog"

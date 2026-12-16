@@ -13,7 +13,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 
 export async function defaultReach(request, shop, env, fetchFn = fetch) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
-  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json(404, { error: 'Running the imports from here isn’t set up yet (the Worker’s GITHUB_TOKEN secret).' });
+  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json(404, { error: 'Checking the reach from here isn’t set up yet (the Worker’s GITHUB_TOKEN secret).' });
 
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!token) return json(401, { error: 'Sign in again.' });

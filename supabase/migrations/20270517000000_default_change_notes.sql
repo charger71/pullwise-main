@@ -89,9 +89,11 @@ revoke execute on function public._with_defaults(jsonb, text) from public, anon,
 -- to move, held or locked isn't the change's doing); customers and copies count the open lines on them, as
 -- distributor_off_preview() counts them. Writes nothing: the new defaults are tried in a block that is rolled back. A defaults
 -- row another transaction is writing (the hourly copy) is waited for at most 5 s, then the call fails with lock_not_available.
+-- It runs the whole rule twice, and the job calls it through the Data API, which would stop it after 8 s. The API applies a
+-- statement_timeout from the function's header before it makes the call; one set in the body would come too late.
 create function public.default_change_preview(p_changes jsonb)
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public set statement_timeout = '60s'
 as $$
 declare
   v_keys    text[];

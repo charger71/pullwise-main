@@ -225,7 +225,8 @@ export function mountCatalogDefaults(pane, { sb }) {
   // ---- Saving ---------------------------------------------------------------------------------------------------------
   /**
    * Do one thing with the draft and draw what the database says is saved. run: answers with catalog_defaults(); done: what to
-   * say after; ctls: where focus goes, the first one still there; next: the control staff had moved on to, if any.
+   * say after, or { error } when it didn't work after all; ctls: where focus goes, the first one still there;
+   * next: the control staff had moved on to, if any.
    */
   const act = (ctls, text, run, done, next) => (lastSave = actNow(ctls, text, run, done, next).catch((err) => console.error(err)));
   async function actNow(ctls, text, run, done, next) {
@@ -240,10 +241,14 @@ export function mountCatalogDefaults(pane, { sb }) {
       busy = false;
     }
     const said = done();
+    const message = said.error ?? said;
+    const kind = said.error ? 'error' : 'ok';
     draw();
-    setStatus(status, said, 'ok');
+    setStatus(status, message, kind);
+    // Where the bar shows the reason beside its button, the status line only tells screen readers. The next message replaces it.
+    if (said.error && $('[data-bar]', box).textContent.includes(message)) status.innerHTML = `<span class="visually-hidden">${esc(message)}</span>`;
     focusOn([next, ...ctls]);
-    if (!pane.offsetParent) toast(`Distributors: ${said}`); // on another tab or screen by now
+    if (!pane.offsetParent) toast(`Distributors: ${message}`, kind); // on another tab or screen by now
   }
   /** Read it all again whatever went wrong: a refusal often means the draft changed, and after a timeout only this tells. */
   async function failed(ctls, err) {
@@ -282,13 +287,14 @@ export function mountCatalogDefaults(pane, { sb }) {
   }
   function checkReach() {
     // While it runs, focus waits on the count: on Discard, a second Enter would delete the owners' shared draft.
+    let text; // why it didn't start
     act(['check', 'count', 'discard'], 'Starting the check…', async () => {
       const version = await rpc('start_default_reach', { p_version: s.draft.version });
-      const text = await startJob(version);
+      text = await startJob(version);
       const got = await rpc('catalog_defaults');
       notStarted = text && got.reach ? { at: got.reach.started_at, text } : null;
       return got;
-    }, () => (notStarted ? '' : 'Checking every shop…'));
+    }, () => (text ? { error: text } : 'Checking every shop…'));
   }
 
   async function applyDraft() {
