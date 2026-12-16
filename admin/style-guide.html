@@ -1007,6 +1007,17 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <div class="sg-demo"><div class="sg-row"><span class="toast" style="position:static">Title marked arrived</span><span class="toast toast--error" style="position:static">Not saved: network error</span><span class="toast toast--ok" style="position:static">New chat message from Sam <a class="toast__link" href="#chat">Open chat</a></span></div></div>
             <p class="admin-hint mt-8">Call <code>toast('message')</code> or <code>toast('message', 'error')</code> from <code>lib.js</code>; do not build these by hand. For news from another screen (a visitor’s chat message), pass a link as the third argument, <code>toast('New chat message from Sam', 'ok', { href, text: 'Open chat' })</code>: it adds <code>.toast__link</code> and stays up 10 seconds. A toast disappears, so whatever it reports must also be reachable another way (the Chat menu item’s count).</p>
           </div>
+          <div class="sg-item" data-code>
+            <h3>Update Notice</h3>
+            <div class="sg-demo">
+              <div class="admin-update" role="status" style="position:static">
+                <span>The site was updated while this page was open.</span>
+                <button class="btn btn--primary btn--small" type="button">Reload</button>
+                <button class="btn btn--ghost btn--small" type="button">Later</button>
+              </div>
+            </div>
+            <p class="admin-hint mt-8">One bar, written once in <code>admin/index.html</code> and fixed at the bottom left (here shown in place). <code>admin.js</code> shows it when a new version goes live while the page is open (<code>watchForUpdates</code>). It is a <code>role="status"</code> region, so it is announced without taking focus, which could land a keystroke meant for a field on Reload.</p>
+          </div>
         </section>
 
         <!-- ===================================================== -->
@@ -1108,6 +1119,7 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
                 </div>
               </div>
             </div>
+            <p class="admin-hint mt-8">Writing to a customer is built already: <code>openEmailDialog</code> opens the compose box as a dialog (any link with <code>data-email-to</code> does it), <code>mountEmailForm</code> puts the same form on a page (Customers → Messages), and <code>loadSentMessages</code> lists what staff sent them, newest first.</p>
           </div>
           <div class="sg-item" data-code>
             <h3>Camera: Scan Pickup Code</h3>
@@ -1272,6 +1284,8 @@ cards--slim   a narrow action (an icon button)       card-expand   a row that ho
             <li><strong>Series merge</strong> (<code>sections/series.js</code>): tick series to merge and pick one to keep; rows show <code>is-merge</code> / <code>is-keep</code> (see <a href="#tables">Row states</a>).</li>
             <li><strong>QR codes</strong> (<code>sections/qr.js</code>, <code>.qr-item</code>): a fold per code with its form beside a 260px preview (<code>role="img"</code>); a code opened from a link (<code>#qr/&lt;slug&gt;</code>) flashes once.</li>
             <li><strong>Survey questions</strong> (<code>sections/surveys.js</code>, <code>.sq-head</code>): a fold per question with the answer type under the question in its header.</li>
+            <li><strong>Staff Sign In</strong> (<code>.admin-login</code> in <code>admin/index.html</code>): a <code>panel</code> at most 420px wide, centred, with a smaller <code>h1</code>. It holds the sign-in form (an error in <code>form-error</code>, “Forgot Your Password?” as an <code>admin-link-button</code>) and, from a reset link, the new-password form.</li>
+            <li><strong>Footer</strong> (<code>.admin-footer</code>, also in <code>admin/index.html</code>): small muted centred text under every screen: <code>admin-footer__name</code> “Powered by Pullwise”, the version and a Style guide link. It is left off printouts.</li>
           </ul>
           <p class="sg-do"><strong>Do</strong> add a screen here when you give it a layout of its own, with the file, the class and why the shared pieces didn't fit.</p>
         </section>
@@ -1337,6 +1351,17 @@ text-muted · text-danger · text-success · text-right · font-mono · nowrap</
             <li><strong>Query builders:</strong> never return a Supabase query from an <code>async</code> function; it runs early and breaks <code>.range()</code>.</li>
             <li><strong>New component?</strong> Add it to this page in the same commit. <code>npm test</code> (<code>admin/consistency.test.js</code>) fails if a shared component is missing here, if text contrast drops below 4.5:1 in either theme, if a screen adds a one-off button height, a raw color, a bare spacing value or corner, or uses <code>--border</code> as a color, or if a button or pill class has no style.</li>
           </ul>
+          <div class="sg-item">
+            <h3>Shared Helpers</h3>
+            <p>All from <code>lib.js</code>. Use these before writing your own.</p>
+            <ul class="sg-rules">
+              <li><code>setStatus(el, text, kind)</code>: the text of an <code>admin-status</code> line; <code>kind</code> is <code>'ok'</code>, <code>'error'</code> or left out.</li>
+              <li><code>fetchAll(make)</code>: every row of a query. One request returns at most 1,000 rows, so a plain select stops there. <code>make()</code> builds a fresh query each time, with an <code>.order()</code> that ends on a unique column.</li>
+              <li><code>downloadCsv(filename, header, rows, { textColumns })</code>: every spreadsheet download. It stops typed text running as a formula, and columns named in <code>textColumns</code> (UPCs) stay exactly as text.</li>
+              <li><code>listLocations(sb)</code>: the shop’s locations when it has two or more, else none. <code>addLocationFilter(sb, form, state, id, onReset)</code> adds the Location field to a list’s filter form.</li>
+              <li>Customer email: <code>openEmailDialog({ to, name, customerId })</code>, <code>mountEmailForm(box, …)</code> and <code>loadSentMessages(sb, box, sum, …)</code>. See Dialogs.</li>
+            </ul>
+          </div>
           <div class="sg-item">
             <h3>Deliberate Exceptions</h3>
             <ul class="sg-rules">
