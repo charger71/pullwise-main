@@ -7,10 +7,13 @@
 -- restore_apply_all sets app.restoring for its transaction, as for event_signup_email_trigger. Function bodies are the
 -- latest ones with only the lines noted here added.
 
--- restore_apply_all as in 20270507000000, plus the item_creators line.
+-- A full restore also takes longer than the 8 s the API gives a signed-in request (7.5 s for one shop on a developer's
+-- Mac), so it was likely to be stopped. The API applies a statement_timeout from the function's header before the call.
+
+-- restore_apply_all as in 20270507000000, plus the item_creators line and the time limit.
 create or replace function public.restore_apply_all(p_tables text[], p_replace boolean default false)
 returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public set statement_timeout = '60s'
 as $$
 declare
   v_tables   text[];

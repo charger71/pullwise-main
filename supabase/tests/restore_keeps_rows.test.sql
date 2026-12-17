@@ -74,6 +74,13 @@ begin
   assert (select count(*) from public.item_creators) = 2, 'creators are rebuilt when they are not ticked';
 end $$;
 
+-- A full restore takes longer than the 8 s the API gives a signed-in request, so the function sets its own limit.
+do $$
+begin
+  assert (select 'statement_timeout=60s' = any (proconfig) from pg_proc where oid = 'public.restore_apply_all(text[], boolean)'::regprocedure),
+    'restore_apply_all has its own time limit';
+end $$;
+
 -- Outside a restore the rules still run.
 select set_config('app.restoring', '', true);
 do $$
