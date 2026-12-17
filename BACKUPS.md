@@ -72,6 +72,9 @@ Not included:
    can hit the database's time limit; restore fewer tables at a time if it says so. Every restore is recorded in the job
    log and listed under **Backup → Log** (who, add or replace, what each table got, or which table failed).
 
+Restored rows come back as they were: a paused customer's lines, who last changed each line, its location, and titles
+you had unhidden are all kept (the rules for new rows don't run during a restore).
+
 Not restored: the staff list (add people under Admin → Staff), the staff change log and the job log (kept as the record of
 what was done), and the one thing Replace never touches: customers' sign-ins. Tick **customer sign-ins** together with customers and the accounts come back with the same ids and passwords, so nobody has to sign up again; they load first, are only ever added (an account that exists already, by id or email, is never changed) and their email-login records are rebuilt. A backup made before 2027-03-07 has no password hashes: those accounts come back without a password and each customer uses Forgot password once. The command-line `tools/restore.mjs` still skips sign-ins. Restoring event signups doesn't re-send their confirmation emails.
 
@@ -119,8 +122,8 @@ new project, such as the master catalog, can start with an existing shop's title
 1. In the old site's admin, **Staff → Backup → Download backup** (owners).
 2. In the new project's admin, **Restore**, pick the file, and tick only the catalog tables:
    **categories, items, series_catalog, series_aliases, creator_catalog, creator_aliases**. Leave everything else
-   unticked (customers, reservations, staff… stay with the old shop). Don't tick item_creators: it is rebuilt from
-   the titles' credits as they load.
+   unticked (customers, reservations, staff… stay with the old shop). item_creators is rebuilt from the titles' credits
+   as they load; if you tick it too, the backup's copy replaces that.
 3. Choose **Replace** if the new project has no titles yet (its starting categories are swapped for the backup's, so
    every title keeps its category), otherwise **Add missing rows**.
 
