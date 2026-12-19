@@ -6,7 +6,7 @@
 // and shown under "Recent changes".
 // The Unclaimed tab and the pickup indicator (account state, pause, books waiting) read staff_pickup_summary().
 
-import { $, $$, esc, uid, must, toast, setStatus, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, debounce, customerFilter, titleFilter, formatPhone, solidIcon, findGuestMatches, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, mountEmailForm, addLocationFilter, openDialog, loadScript, toListTop } from '../lib.js';
+import { $, $$, esc, uid, must, titleLink, toast, setStatus, isPhone, hintFold, fmtDate, fmtDateTime, itemName, downloadCsv, sortableTable, debounce, customerFilter, titleFilter, formatPhone, solidIcon, findGuestMatches, friendlyError, fromError, anyOf, emailMatch, digitsMatch, loadSentMessages, mountEmailForm, addLocationFilter, openDialog, loadScript, toListTop } from '../lib.js';
 import { LINE_STATUS, LINE_STATUS_SHORT, lineStatusChoices } from '../../js/labels.js';
 import { todayIn, stampIn, holdUntil as holdDate, cutoffPassed } from '../../js/dates.js';
 import { seriesFollowFacts, alsoText, staffAskText, NEVER_ADDED, followKindText, followName } from '../../js/series-follow.js';
@@ -1071,7 +1071,7 @@ function lineRow(l, c, staffNames, alt = false) {
   const tip = `Last updated ${fmtDateTime(l.updated_at)}${l.updated_via ? ` by ${whoLabel(l, c, staffNames)}` : ''}`;
   const rowClass = [l.status === 'cancelled' && 'is-hidden', alt && 'is-alt'].filter(Boolean).join(' ');
   return `<tr${rowClass ? ` class="${rowClass}"` : ''}${autoAddedRecently(l) ? ' data-auto-new' : ''} title="${esc(tip)}">
-    <td class="cl-title" data-sort="${esc(name)}">${autoAddedRecently(l) ? `<span class="pill pill--new" title="Added automatically by a follow on ${esc(fmtDateTime(l.created_at))}">New</span> ` : ''}${esc(name)}${l.updated_via && l.updated_via !== 'customer' ? `<br><span class="cust-updated">Updated ${esc(fmtDateTime(l.updated_at))} by ${esc(whoLabel(l, c, staffNames))}</span>` : ''}${closed ? '<br><span class="cust-warn">Order cutoff has passed — the order may already be in</span>' : ''}${l.cap === 'over_cap' ? `<br><span class="cust-warn">Over the weekly limit: not ordered until approved</span> <button class="admin-link-button" type="button" data-approve-cap="${l.id}">Approve</button>` : l.cap === 'approved' ? '<br><span class="cust-updated">Approved over the weekly limit</span>' : ''}</td>
+    <td class="cl-title" data-sort="${esc(name)}">${autoAddedRecently(l) ? `<span class="pill pill--new" title="Added automatically by a follow on ${esc(fmtDateTime(l.created_at))}">New</span> ` : ''}${l.item ? titleLink(l.item_id, name) : esc(name)}${l.updated_via && l.updated_via !== 'customer' ? `<br><span class="cust-updated">Updated ${esc(fmtDateTime(l.updated_at))} by ${esc(whoLabel(l, c, staffNames))}</span>` : ''}${closed ? '<br><span class="cust-warn">Order cutoff has passed — the order may already be in</span>' : ''}${l.cap === 'over_cap' ? `<br><span class="cust-warn">Over the weekly limit: not ordered until approved</span> <button class="admin-link-button" type="button" data-approve-cap="${l.id}">Approve</button>` : l.cap === 'approved' ? '<br><span class="cust-updated">Approved over the weekly limit</span>' : ''}</td>
     <td class="nowrap cl-out" data-sort="${esc(l.item?.release_date ?? '')}">${fmtDate(l.item?.release_date, { month: 'short', day: 'numeric' })}</td>
     <td class="cl-qty"><label class="visually-hidden" for="cq-${l.id}">Copies of ${esc(name)}</label>
       <input id="cq-${l.id}" class="cust-qty" type="number" inputmode="numeric" min="1" max="100" value="${l.quantity}" data-qty="${l.id}"></td>
@@ -1177,7 +1177,7 @@ async function searchTitles(el, c, text) {
   box.innerHTML = data.length
     ? `<ul class="cust-results">${data
         .map((i) => `<li>
-          <span><strong>${esc(itemName(i))}</strong><br><span class="card__meta">${esc([i.publisher, i.release_date && `Out ${fmtDate(i.release_date, { month: 'short', day: 'numeric' })}`, i.foc_date && `FOC ${fmtDate(i.foc_date, { month: 'short', day: 'numeric' })}`, !orderable(i) && UNORDERABLE_NOTE].filter(Boolean).join(' · '))}${cutoffPassed(i) ? ' <span class="cust-warn">cutoff passed</span>' : ''}</span></span>
+          <span>${titleLink(i.id, itemName(i))}<br><span class="card__meta">${esc([i.publisher, i.release_date && `Out ${fmtDate(i.release_date, { month: 'short', day: 'numeric' })}`, i.foc_date && `FOC ${fmtDate(i.foc_date, { month: 'short', day: 'numeric' })}`, !orderable(i) && UNORDERABLE_NOTE].filter(Boolean).join(' · '))}${cutoffPassed(i) ? ' <span class="cust-warn">cutoff passed</span>' : ''}</span></span>
           <span class="cust-results__act">
             <label class="visually-hidden" for="aq-${i.id}">Copies</label><input id="aq-${i.id}" class="cust-qty" type="number" min="1" max="100" value="1">
             <button class="btn btn--add btn--small" type="button" data-add="${i.id}" aria-label="Add ${esc(itemName(i))} to pull list">${solidIcon('add', 16)} Add</button>
