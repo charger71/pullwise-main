@@ -3,7 +3,7 @@
 // Read-only. Dashboard → Trends shows three of these cards for a quick look: it imports them from here,
 // so the two screens always match.
 
-import { $, $$, esc, must, fmtDate, fmtDateTime, itemName, STATUS_LABELS, sortableTable, friendlyError, setupTabs, toListTop, hintSlot, formatPhone, openEmailDialog } from '../lib.js';
+import { $, $$, esc, must, titleLink, fmtDate, fmtDateTime, itemName, STATUS_LABELS, sortableTable, friendlyError, setupTabs, toListTop, hintSlot, formatPhone, openEmailDialog } from '../lib.js';
 import { moneySummary } from '../money.js';
 import { addDays, weekStart, todayIn, dayIn } from '../../js/dates.js';
 import { APP_ENABLED } from '../../js/config.js';
@@ -225,7 +225,7 @@ export function renderTop(box, top) {
       .map((r) => `<tr>
         <td class="dash-top__rank">${r.rank}</td>
         <td class="dash-top__cover">${r.item.cover_url ? `<img class="thumb thumb--sm" src="${esc(r.item.cover_url)}" alt="" loading="lazy">` : '<span class="thumb thumb--sm thumb--none" aria-hidden="true"></span>'}</td>
-        <td><strong>${esc(itemName(r.item))}</strong>${r.item.publisher ? `<br><span class="card__meta">${esc(r.item.publisher)}</span>` : ''}</td>
+        <td>${titleLink(r.item.id, itemName(r.item))}${r.item.publisher ? `<br><span class="card__meta">${esc(r.item.publisher)}</span>` : ''}</td>
         <td class="nowrap">${r.item.release_date ? fmtDate(r.item.release_date, { month: 'short', day: 'numeric' }) : ''}</td>
         <td class="dash-top__n">${r.copies}</td></tr>`)
       .join('');

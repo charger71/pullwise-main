@@ -4,7 +4,7 @@
 // Customers following a merged-away series move to the one you keep, and future imports of the
 // old title land on it too.
 
-import { $, $$, esc, must, hintFold, toast, setStatus, openDialog, sortableTable, debounce, solidIcon, friendlyError, setupTabs, fetchAll, fmtDate, toListTop, hintSlot } from '../lib.js';
+import { $, $$, esc, must, titleLink, hintFold, toast, setStatus, openDialog, sortableTable, debounce, solidIcon, friendlyError, setupTabs, fetchAll, fmtDate, toListTop, hintSlot } from '../lib.js';
 import { imageField } from '../images.js';
 import { SITE_URL } from '../../js/config.js';
 import { seriesLink } from '../../js/follow-link.js';
@@ -365,7 +365,7 @@ function mountArtists(el, sb, isOwner) {
           : 'Titles that credit this person.'} ${rows.length.toLocaleString()} ${rows.length === 1 ? 'title' : 'titles'}; faded ones are hidden on the site.</p>
           ${rows.length ? `<div class="admin-table-wrap"><table class="admin-table cards"><thead><tr><th scope="col">Cover</th><th scope="col" data-sort="text">Title</th><th scope="col" data-sort-label="Publisher" title="Publisher">Pub.</th><th scope="col" data-sort-label="Release" title="Release">Out</th></tr></thead><tbody>${rows
             .map((t) => `<tr${t.hidden ? ' class="is-hidden"' : ''}><td>${t.cover_url ? `<img class="thumb thumb--sm" src="${esc(t.cover_url)}" alt="" loading="lazy">` : ''}</td>
-              <td class="card-title"><strong>${esc(t.title)}${t.issue_number ? ` #${esc(t.issue_number)}` : ''}</strong>${t.variant ? `<br><span class="card__meta">${esc(t.variant)}</span>` : ''}</td>
+              <td class="card-title">${titleLink(t.id, `${t.title}${t.issue_number ? ` #${t.issue_number}` : ''}`)}${t.variant ? `<br><span class="card__meta">${esc(t.variant)}</span>` : ''}</td>
               <td class="card-key">${esc(t.publisher)}</td><td class="nowrap card-key card-label" data-sort="${esc(t.release_date ?? '')}">${t.release_date ? fmtDate(t.release_date) : ''}</td></tr>`)
             .join('')}</tbody></table></div>` : '<p class="empty">No titles.</p>'}`;
         if (rows.length) sortableTable($('.dialog__body table', dlg));

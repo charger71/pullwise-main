@@ -1541,7 +1541,7 @@ async function renderReorders(body) {
     results.innerHTML = data.length
       ? `<ul class="cust-results">${data
           .map((i) => `<li>
-          <span><strong>${esc(itemName(i))}</strong><br><span class="card__meta">${esc([i.publisher, i.release_date && `${i.release_date > today() ? 'Out' : 'Released'} ${fmtDate(i.release_date, { month: 'short', day: 'numeric', year: 'numeric' })}`, STATUS_LABELS[i.status], distributorName(i.distributor ?? null), i.upc || i.isbn || i.sku, !orderable(i) && UNORDERABLE_NOTE].filter(Boolean).join(' · '))}</span></span>
+          <span>${titleLink(i.id, itemName(i))}<br><span class="card__meta">${esc([i.publisher, i.release_date && `${i.release_date > today() ? 'Out' : 'Released'} ${fmtDate(i.release_date, { month: 'short', day: 'numeric', year: 'numeric' })}`, STATUS_LABELS[i.status], distributorName(i.distributor ?? null), i.upc || i.isbn || i.sku, !orderable(i) && UNORDERABLE_NOTE].filter(Boolean).join(' · '))}</span></span>
           <span class="cust-results__act">
             <label class="visually-hidden" for="rq-${i.id}">Copies</label><input id="rq-${i.id}" class="cust-qty" type="number" min="1" max="100" value="1">
             <button class="btn btn--add btn--small" type="button" data-ro-add="${i.id}" aria-label="Re-order ${esc(itemName(i))}">${solidIcon('add', 16)} Re-order</button>

@@ -518,8 +518,8 @@ const crumbHeading = () => {
   h1.dataset.shown = text;
 };
 $('#section').addEventListener('keydown', tabKeys);
-// A title's name drawn with titleLink (lib.js) opens its Title Info dialog on any screen, without leaving it.
-$('#section').addEventListener('click', async (e) => {
+// A title's name drawn with titleLink (lib.js) opens its Title Info dialog on any screen, or from a dialog, without leaving it.
+document.addEventListener('click', async (e) => {
   const link = e.target.closest('[data-title-info]');
   if (!link) return;
   const { showTitleInfo } = await import('./sections/titles.js');
