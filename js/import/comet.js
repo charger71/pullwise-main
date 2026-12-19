@@ -49,6 +49,9 @@ export function formatType({ code, coverType, category } = {}) {
   return undefined;
 }
 
+/** A digital edition (e-book EL, digital download DN or DG): nothing to order or hand over, so the catalog leaves it out. */
+export const isDigitalFormat = (code) => ['EL', 'DN', 'DG'].includes(String(code ?? '').trim().toUpperCase());
+
 /** A page count: a whole number from 1 to 9999. */
 export function pageCount(v) {
   const s = String(v ?? '').trim();

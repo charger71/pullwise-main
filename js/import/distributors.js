@@ -6,7 +6,7 @@
 // done by readWorkbook(), which takes SheetJS and JSZip as parameters so the
 // same code works in Node and the browser.
 
-import { mediaRating, seriesFacts, formatType, pageCount } from './comet.js';
+import { mediaRating, seriesFacts, formatType, pageCount, isDigitalFormat } from './comet.js';
 
 // ---------------------------------------------------------------------------
 // Workbook reading
@@ -485,6 +485,9 @@ function parseLunar(header, body) {
   return { items, skipped, columnsRenamed: renamed, columnsMissing: missing };
 }
 
+// E-books and digital downloads have nothing to order: left out of the catalog (Import → Left Out says so).
+const DIGITAL = 'Digital edition';
+
 // PRH's Format column: HC hardcover, TR trade paperback (CB comics, BX box sets and the rest keep their plain title).
 const BINDING = { HC: 'Hardcover', TR: 'Paperback' };
 
@@ -501,7 +504,7 @@ function parsePRH(header, body) {
     const sku = clean(r[c.code]);
     const rawTitle = clean(r[c.title]);
     if (!sku || !rawTitle) continue;
-    const reason = skipReason(rawTitle);
+    const reason = (isDigitalFormat(cell(r, 'format')) && DIGITAL) || skipReason(rawTitle);
     if (reason) {
       skipped.push({ sku, title: rawTitle, reason });
       continue;
@@ -594,7 +597,7 @@ export function parsePrhApi(records, { exclusions } = {}) {
     const sku = clean(r.isbnStr ?? r.isbn);
     const rawTitle = clean(r.title);
     if (!sku || !rawTitle || !PRH_COMICS.has(r.graphicCategory)) continue;
-    const reason = (r.coverVariantDesc === 'Incentive Variant' && 'Incentive / ratio variant') || skipReason(rawTitle);
+    const reason = (isDigitalFormat(r.format?.code) && DIGITAL) || (r.coverVariantDesc === 'Incentive Variant' && 'Incentive / ratio variant') || skipReason(rawTitle);
     if (reason) {
       skipped.push({ sku, title: rawTitle, reason });
       continue;

@@ -66,6 +66,13 @@ assert.equal(week.items[0].cover.url, 'https://images.penguinrandomhouse.com/cov
 assert.deepEqual(week.skipped.map((s) => s.reason), ['Incentive / ratio variant', 'Incentive / ratio variant', 'Listed twice in this sheet', 'Excluded publisher: Dark Horse']);
 assert.equal(week.items.some((i) => i.title.includes('Murder')), false, 'prose PRH also distributes is left out');
 
+// E-books and digital downloads are left out
+{
+  const d = parsePrhApi([rec('9798217386475', 'Power Rangers Green #5', { format: { code: 'EL' } }), rec('84428401346805011', 'Power Rangers Green #5 CVR A')]);
+  assert.deepEqual(d.items.map((i) => i.sku), ['84428401346805011']);
+  assert.deepEqual(d.skipped.map((s) => [s.sku, s.reason]), [['9798217386475', 'Digital edition']]);
+}
+
 console.log('prh api tests passed');
 
 // COMET facts from the API record

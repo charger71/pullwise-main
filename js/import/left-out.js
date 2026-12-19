@@ -6,6 +6,7 @@ export const REASONS = {
   ratio: 'Ratio / incentive cover',
   exclusive: 'Store or convention exclusive',
   bundle: 'Retailer bundle',
+  digital: 'Digital edition',
   alwaysSkip: 'Always Skip list',
   duplicate: 'Same UPC or ISBN as another title',
 };
@@ -16,6 +17,7 @@ const GROUPS = [
   [/^Incentive \/ ratio variant$/, REASONS.ratio],
   [/^Store \/ convention exclusive$/, REASONS.exclusive],
   [/^Retailer bundle$/, REASONS.bundle],
+  [/^Digital edition$/, REASONS.digital],
   [/^(Excluded (publisher|series): |Title contains |Mature title \(excluded\))/, REASONS.alwaysSkip, true],
 ];
 // A title listed twice in one sheet still comes in once: it isn't left out.
