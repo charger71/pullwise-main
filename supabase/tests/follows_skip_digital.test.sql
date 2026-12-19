@@ -85,5 +85,13 @@ begin
   assert exists (select 1 from public.pull_list_exclusions x join public.customers c on c.id = x.customer_id where c.first_name = 'Bo' and x.item_id = ebook), 'and it is remembered';
 end $$;
 
+-- 20270521000000_hide_digital_editions.sql: the e-books already imported are hidden, paper titles are not.
+update public.items set hidden = false where title = 'RANGERS';
+update public.items set hidden = true where public.is_digital_format(primary_format_type) and not hidden;
+do $$ begin
+  assert (select count(*) from public.items where title = 'RANGERS' and hidden) = 2, 'both e-books hidden';
+  assert not exists (select 1 from public.items where title = 'RANGERS' and primary_format_type = 'CB' and hidden), 'paper stays';
+end $$;
+
 rollback;
 select 'follows_skip_digital: ok' as result;

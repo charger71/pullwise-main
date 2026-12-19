@@ -6,6 +6,7 @@ const skipped = [
   { sku: 'A1', title: 'ARCHIE #2 CVR D INC 1:10 DAVID LOPEZ VAR', reason: 'Incentive / ratio variant' },
   { sku: 'A2', title: 'BLADE RUNNER #1 SDCC EXCLUSIVE FOIL VAR', reason: 'Store / convention exclusive' },
   { sku: 'A3', title: 'BATMAN #1 RETAILER BUNDLE', reason: 'Retailer bundle' },
+  { sku: 'A10', title: 'POWER RANGERS GREEN #5', reason: 'Digital edition' },
   { sku: 'A4', title: 'SIX OF US #2 (CVR A)', reason: 'Excluded publisher: Dark Horse' },
   { sku: 'A5', title: 'SAGA #74', reason: 'Excluded series: SAGA' },
   { sku: 'A6', title: 'SPAWN #400 ANT VAR', reason: 'Title contains “ant”' },
@@ -22,6 +23,7 @@ assert.equal(by.A1.reason, REASONS.ratio);
 assert.equal(by.A1.detail, null, 'a plain rule needs no detail');
 assert.equal(by.A2.reason, REASONS.exclusive);
 assert.equal(by.A3.reason, REASONS.bundle);
+assert.equal(by.A10.reason, REASONS.digital);
 for (const sku of ['A4', 'A5', 'A6', 'A7']) assert.equal(by[sku].reason, REASONS.alwaysSkip, sku);
 assert.equal(by.A4.detail, 'Excluded publisher: Dark Horse', 'the Always Skip rule that matched is kept');
 assert.equal(by.A8, undefined, 'a title listed twice still comes in once, so it is not left out');

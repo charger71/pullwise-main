@@ -177,4 +177,11 @@ console.log('renamed and missing columns ok');
   assert.equal(p.series_type, undefined, 'series facts are for comics only');
   assert.equal(p.page_count, undefined);
 }
+// Digital editions (e-book EL, download DN or DG) are left out of a PRH sheet.
+{
+  const sheet = parseSheet([prhHead, ['9798217386475', 'POWER RANGERS GREEN #5', '', '', 'BOOM! Studios', '$4.99', 'EL', '', '2026-12-16'],
+                                     ['84428401346805011', 'POWER RANGERS GREEN #5', '', '', 'BOOM! Studios', '$4.99', 'CB', '2026-11-16', '2026-12-23']]);
+  assert.deepEqual(sheet.items.map((i) => i.sku), ['84428401346805011'], 'only the paper comic is imported');
+  assert.deepEqual(sheet.skipped.map((s) => [s.sku, s.reason]), [['9798217386475', 'Digital edition']]);
+}
 console.log('comet facts ok');
